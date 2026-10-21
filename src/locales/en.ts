@@ -984,6 +984,8 @@ export default {
     notificationsNeedInstallHint: 'See how to add it',
     notificationsDenied: 'Notifications are blocked. Allow them in your browser site settings.',
     pushActive: 'Arrives even when the app is closed',
+    pushLost: "Notifications won't arrive while the app is closed anymore.",
+    pushLostOpen: 'Open settings',
     pushTabOnly: 'Arrives only while the app is open',
     dailyCapacity: 'Hours available per day',
     dailyCapacityRecent_one: 'Last 2 weeks: {{time}} logged on average on days with logs ({{count}} day)',

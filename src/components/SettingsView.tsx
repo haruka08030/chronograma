@@ -97,7 +97,9 @@ function MainSettings({ onOpenIntegrations, onOpenData }: { onOpenIntegrations: 
         ? 'settings-appearance'
         : settingsScrollTarget === 'install'
           ? 'settings-app'
-          : 'settings-account'
+          : settingsScrollTarget === 'notifications'
+            ? 'settings-rhythm'
+            : 'settings-account'
     document.getElementById(id)?.scrollIntoView({ block: 'start' })
     clearSettingsScrollTarget()
   }, [settingsScrollTarget, clearSettingsScrollTarget])

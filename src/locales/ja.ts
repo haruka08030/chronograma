@@ -955,6 +955,8 @@ export default {
     notificationsDenied: 'ブラウザで通知がブロックされています。サイトの設定から許可してください。',
     pushActive: 'アプリを閉じていても届きます',
     pushTabOnly: 'アプリを開いている間だけ届きます',
+    pushLost: 'アプリを閉じている間は、通知が届かなくなっています。',
+    pushLostOpen: '設定を見る',
     dailyCapacity: '1 日に使える時間',
     dailyCapacityRecent: '直近 2 週、記録のある日の平均は {{time}}（{{count}} 日）',
     capacityHours: '{{count}} 時間',
