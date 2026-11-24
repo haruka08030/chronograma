@@ -699,6 +699,7 @@ export default {
     hint: '予定の名前で科目を選んでいます。違うときは右で選び直します。',
   },
   eventCard: {
+    openPlan: '予定 {{range}} を開く',
     more: 'その他の操作',
     google: 'Google カレンダー',
     googleColor: 'Google の色に戻す',
@@ -2041,6 +2042,8 @@ export default {
     empty: 'To-Do がありません',
   },
   weekCalendar: {
+    mergedPlanRest: '予定',
+    mergedPlanRestAria: '予定、{{title}}、{{range}}（記録とずれた時間）',
     freeTime: '空き {{free}}',
     freeTimeOver: '空き {{free}} / {{planned}}',
     freeTimeOverShort: '{{free}}/{{planned}}',

@@ -13,7 +13,7 @@ import { checkRecordTimes, planRecordOn } from '../../lib/planCheck'
 import { endDateFor } from '../../lib/completeWithLogDraft'
 import { DEFAULT_GOOGLE_EVENT_HEX } from '../../lib/googleColors'
 import { planHex } from '../../lib/planVisual'
-import { habitSlotsOnDay } from '../../lib/habitSlots'
+import { habitSlotsOnDay, parseHabitSlotId } from '../../lib/habitSlots'
 import { habitDayStatus, type HabitRecordIndex } from '../../lib/habitTiming'
 import { appTimeZone, fromAppWall, instantFromWall, isAppToday, isNowOnDay } from '../../lib/timeZone'
 import { SELECTED_COLUMN, TODAY_COLUMN } from '../../lib/dayMarker'
@@ -21,6 +21,8 @@ import { toDateKey } from '../../lib/dateKey'
 import { formatDate } from '../../lib/dateFormat'
 import { planTraces } from '../../lib/movedPlans'
 import { minutesToTime } from '../../lib/clockTime'
+import { timeRange } from '../../lib/timeRange'
+import type { MergedPlanLink } from '../../hooks/useCalendarCards'
 import { blockGeometry, type TimeBlockTask } from './timeBlockGeometry'
 import { CreateGhost, NowIndicator, SlotCheck, TimeBlock } from './TimeBlock'
 import { OnboardingPlaceSlot } from './OnboardingPlaceSlot'
@@ -69,6 +71,7 @@ export const WeekDayColumn = memo(function WeekDayColumn({
   handleBlockPointerDown,
   openPopup,
   registerBlockStops,
+  registerMergedPlans,
   dropPreview,
   handleDragEnter,
   handleDragOver,
@@ -121,6 +124,8 @@ export const WeekDayColumn = memo(function WeekDayColumn({
   openPopup: TimelineDrag['openPopup']
   /** この日の列ごとのブロックの上下を知らせる（動かす・伸び縮みさせる端を境目で止める） */
   registerBlockStops?: (dateKey: string, stops: Record<CreateIntent, BlockStop[]>) => void
+  /** この日の列の、記録と 1 つにまとめた予定（記録の id → 予定）を知らせる。タイルを押す・右クリック・長押しで予定に進む（#727） */
+  registerMergedPlans?: (dateKey: string, plans: ReadonlyMap<string, MergedPlanLink>) => void
   /** この日の列に出す To-Do を落とす枠（ほかの日なら null） */
   dropPreview: DropPreview | null
   handleDragEnter: TimelineDrop['handleDragEnter']
@@ -135,7 +140,7 @@ export const WeekDayColumn = memo(function WeekDayColumn({
   googleDragRef: MutableRefObject<CalendarEvent | null>
   allDayMoveKey: string | null
   unscheduleHover: boolean
-  openCard: (taskId: string, el?: Element | null) => void
+  openCard: (taskId: string, el?: Element | null, plan?: MergedPlanLink) => void
   openGoogleCard: (eventId: string, el?: Element | null) => void
   /** 習慣の枠のカード */
   openHabitCard: (slotId: string, el?: Element | null) => void
@@ -234,7 +239,7 @@ export const WeekDayColumn = memo(function WeekDayColumn({
         seg,
       )
       if (!rec) return
-      mergedPlanOf.set(rec.id, { planned: seg, ...check(rec) })
+      mergedPlanOf.set(rec.id, { planId, planned: seg, ...check(rec) })
       mergedPlanIds.add(planId)
     }
     for (const t of dayTimed) {
@@ -259,6 +264,37 @@ export const WeekDayColumn = memo(function WeekDayColumn({
     }
   }
   const shownLogs = dayLogs
+  /** まとめたタイル（記録の id）→ 予定。タイルを押した記録のカードから予定へ進む */
+  const mergedLinks = new Map(
+    [...mergedPlanOf].map(([recId, m]) => [recId, { planId: m.planId, startTime: m.planned.startTime, endTime: m.planned.endTime }]),
+  )
+  // まとめた予定のうち、記録が覆っていない時間（15 分以上）は予定の列に点線の枠で残す（記録を動かしても予定の時間が見える、#727）。
+  // 記録とは重ならないので、タイルは 2 列にまたがったまま
+  const mergedPlanRests = [...mergedPlanOf].flatMap(([recId, m]) => {
+    const rec = dayLogs.find((l) => l.id === recId)
+    const recSeg = rec ? (logSegmentClockOnDay(rec, key) ?? { startTime: rec.startTime!, endTime: rec.endTime! }) : null
+    if (!rec || !recSeg) return []
+    const span = (seg: { startTime: string; endTime: string }) => {
+      const s0 = timeToMinutes(seg.startTime)
+      const e0 = timeToMinutes(seg.endTime)
+      return [s0, e0 <= s0 ? 24 * 60 : e0] as const
+    }
+    const [ps, pe] = span(m.planned)
+    const [rs, re] = span(recSeg)
+    return [
+      [ps, Math.min(pe, rs)],
+      [Math.max(ps, re), pe],
+    ]
+      .filter(([a, b]) => b - a >= 15)
+      .map(([a, b], i) => ({
+        id: `planrest-${m.planId}-${i}`,
+        planId: m.planId,
+        title: rec.title,
+        startTime: minutesToTime(a),
+        endTime: minutesToTime(b),
+        planned: m.planned,
+      }))
+  })
   /** 作る・動かす・落とす枠の横位置。未来の予定は全幅 */
   const previewClass = (lane: CreateIntent | null | undefined, top: number) =>
     lane !== 'log' && fullFromTop !== undefined && top >= fullFromTop ? 'left-0.5 right-0.5' : laneClass(lane)
@@ -279,6 +315,10 @@ export const WeekDayColumn = memo(function WeekDayColumn({
           false,
         ),
       })),
+    ...mergedPlanRests.map((r) => ({
+      id: r.id,
+      ...blockGeometry({ id: r.id, title: r.title, startTime: r.startTime, endTime: r.endTime, completed: false }, key, false),
+    })),
     ...daySleepSlots.map(({ id, seg }) => ({
       id,
       ...blockGeometry({ id, title: '', startTime: seg.startTime, endTime: seg.endTime, completed: false }, key, false),
@@ -320,14 +360,24 @@ export const WeekDayColumn = memo(function WeekDayColumn({
   const laneStops = (lane: CreateIntent): BlockStop[] =>
     (lane === 'log'
       ? logBlocks
-      : [...planBlocks.filter((b) => !b.id.startsWith('moved-')), ...logBlocks.filter((b) => mergedPlanOf.has(b.id))]
+      : [
+          ...planBlocks.filter((b) => !b.id.startsWith('moved-') && !b.id.startsWith('planrest-')),
+          ...logBlocks.filter((b) => mergedPlanOf.has(b.id)),
+        ]
     ).map((b) => ({ id: b.id, top: b.top, bottom: b.top + b.span }))
   const createStops = (lane: CreateIntent): CreateStop[] => laneStops(lane)
   // 動かす・伸び縮みさせるときも同じブロックで止める（描くたびに知らせ直す）
   useEffect(() => {
     registerBlockStops?.(key, { schedule: laneStops('schedule'), log: laneStops('log') })
+    registerMergedPlans?.(key, mergedLinks)
   })
   const planStyle = (id: string) => blockStyles.get(`plan:${id}`)
+  /** まとめた予定のカードを、押した所（点線の枠）の横に出す */
+  const openPlanAt = (planId: string, el: Element) => {
+    if (parseHabitSlotId(planId)) openHabitCard(planId, el)
+    else if (planId.startsWith('event-')) openGoogleCard(planId.slice('event-'.length), el)
+    else openCard(planId, el)
+  }
   const logStyle = (id: string) => blockStyles.get(`log:${id}`)
 
   return (
@@ -477,6 +527,29 @@ export const WeekDayColumn = memo(function WeekDayColumn({
         )
       })}
 
+      {mergedPlanRests.map((r) => {
+        const geo = blockGeometry({ id: r.id, title: r.title, startTime: r.startTime, endTime: r.endTime, completed: false }, key, false)
+        const range = timeRange(r.planned.startTime, r.planned.endTime)
+        return (
+          <button
+            key={r.id}
+            type="button"
+            data-merged-plan-rest
+            className="absolute flex items-start gap-1 overflow-hidden rounded-[5px] border border-dashed border-zinc-300 px-1 pt-0.5
+              text-left text-[10px] leading-tight text-zinc-400 hover:border-zinc-400 focus-visible:border-accent-500 focus-visible:outline-none
+              dark:border-zinc-600 dark:text-zinc-500 dark:hover:border-zinc-500"
+            style={{ left: 2, right: 2, ...planStyle(r.id), top: geo.top + 1, height: Math.max(geo.height - 2, 14) }}
+            {...tip(t('weekCalendar.mergedPlanRestAria', { title: r.title, range }), { name: true })}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => openPlanAt(r.planId, e.currentTarget)}
+          >
+            <span className="min-w-0 truncate">{r.title}</span>
+            {/* 週表示は列が狭いので題名だけ（「予定」はヒント・読み上げで分かる） */}
+            {mode === 'columns' && <span className="shrink-0">{t('weekCalendar.mergedPlanRest')}</span>}
+          </button>
+        )
+      })}
+
       {dayTimed.map((t) => {
         if (mergedPlanIds.has(t.id)) return null
         // ✓ は「終わった」（#638）。To-Do はいつも出して完了。予定（バイト・授業）は始まってから出して記録にする（Google の予定と同じ）
@@ -557,7 +630,7 @@ export const WeekDayColumn = memo(function WeekDayColumn({
                   endDate: t.endDate,
                 })
               }}
-              onOpenDetail={() => openCard(t.id)}
+              onOpenDetail={() => openCard(t.id, undefined, mergedLinks.get(t.id))}
             />
             {merged && (
               <SlotCheck
@@ -810,4 +883,4 @@ function checkTodoOnTimeline(
 /** 記録した予定と 1 つにまとめた記録のタイルの ✓（押すと予定の ✓ と同じく外す） */
 type MergedCheck = { label: string; uncheck: () => void }
 /** 1 つにまとめた記録のタイル（#724）: 元の予定の時刻と ✓ */
-type MergedPlan = MergedCheck & { planned: { startTime: string; endTime: string } }
+type MergedPlan = MergedCheck & { planId: string; planned: { startTime: string; endTime: string } }

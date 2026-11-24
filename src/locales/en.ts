@@ -726,6 +726,7 @@ export default {
     hint: 'The course is picked from the event name. If it’s wrong, pick another on the right.',
   },
   eventCard: {
+    openPlan: 'Open plan {{range}}',
     more: 'More options',
     google: 'Google Calendar',
     googleColor: 'Use Google color',
@@ -2137,6 +2138,8 @@ export default {
     empty: 'No tasks',
   },
   weekCalendar: {
+    mergedPlanRest: 'planned',
+    mergedPlanRestAria: 'Plan, {{title}}, {{range}} (time the record didn’t cover)',
     freeTime: 'Free {{free}}',
     freeTimeOver: 'Free {{free}} / {{planned}}',
     freeTimeOverShort: '{{free}}/{{planned}}',

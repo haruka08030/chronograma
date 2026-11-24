@@ -8,13 +8,19 @@ import { parseSleepSlotId } from '../lib/sleepSchedule'
 const CARD_OPEN_EVENT = 'chronograma:calendar-card-open'
 
 /**
+ * 記録と 1 つのタイルにまとめた予定（#724）。タイルのカード（記録）から開く（#727）。
+ * `planId` はタイムラインのブロックの id（アプリの予定・To-Do は task の id、習慣の枠は枠の id、Google の予定は `event-<id>`）
+ */
+export type MergedPlanLink = { planId: string; startTime: string; endTime: string }
+
+/**
  * カレンダーで予定・To-Do・Google の予定を押したときの小さなカード（どの表示でも同じ。Google カレンダーと同じ）と、
  * 習慣の枠のカードとメニュー、週タイムラインの空き時間の作成カードの位置。描くのは `CalendarCards`
  */
 export function useCalendarCards(gridRef?: RefObject<HTMLDivElement | null>) {
   const openDetail = openTaskDetail
   // 予定を押したときのカード / 空き時間の作成カード（Google カレンダー風）
-  const [eventCard, setEventCard] = useState<{ taskId: string; anchor: AnchorRect } | null>(null)
+  const [eventCard, setEventCard] = useState<{ taskId: string; anchor: AnchorRect; plan?: MergedPlanLink } | null>(null)
   const [createAnchor, setCreateAnchor] = useState<AnchorRect | null>(null)
   const [googleCard, setGoogleCard] = useState<{ eventId: string; anchor: AnchorRect } | null>(null)
   const [habitCard, setHabitCard] = useState<{ habitId: string; dateKey: string; anchor: AnchorRect } | null>(null)
@@ -34,19 +40,33 @@ export function useCalendarCards(gridRef?: RefObject<HTMLDivElement | null>) {
     return () => window.removeEventListener(CARD_OPEN_EVENT, onOtherOpen)
   }, [ownId])
   const announce = useCallback(() => window.dispatchEvent(new CustomEvent(CARD_OPEN_EVENT, { detail: ownId })), [ownId])
-  /** 押した所（`el`。無ければタイムラインのブロック）の横にカードを出す。どちらも無ければ詳細 */
+  /** 押した所（`el`。無ければタイムラインのブロック）の横にカードを出す。どちらも無ければ詳細。`plan` は記録とまとめた予定（カードから開ける） */
   const openCard = useCallback(
-    (taskId: string, el?: Element | null) => {
+    (taskId: string, el?: Element | null, plan?: MergedPlanLink) => {
       const anchor = rectOf(el ?? gridRef?.current?.querySelector(`[data-block-id="${CSS.escape(taskId)}"]`) ?? null)
       setGoogleCard(null)
       setHabitCard(null)
       announce()
-      if (anchor) setEventCard({ taskId, anchor })
+      if (anchor) setEventCard({ taskId, anchor, ...(plan ? { plan } : {}) })
       else openDetail(taskId)
     },
     [openDetail, gridRef, announce],
   )
   const closeCard = useCallback(() => setEventCard(null), [])
+  /** 記録とまとめた予定のカードを、記録のカードと同じ位置に出す（予定のタイルは描いていないので、まとめたタイルの位置） */
+  const openPlanCard = useCallback(
+    (planId: string, anchor: AnchorRect) => {
+      setEventCard(null)
+      setGoogleCard(null)
+      setHabitCard(null)
+      announce()
+      const slot = parseHabitSlotId(planId)
+      if (slot) setHabitCard({ ...slot, anchor })
+      else if (planId.startsWith('event-')) setGoogleCard({ eventId: planId.slice('event-'.length), anchor })
+      else setEventCard({ taskId: planId, anchor })
+    },
+    [announce],
+  )
   const openGoogleCard = useCallback(
     (eventId: string, el?: Element | null) => {
       // 終日の行のチップはグリッドの外にあるので、画面全体から探す
@@ -118,6 +138,7 @@ export function useCalendarCards(gridRef?: RefObject<HTMLDivElement | null>) {
     setEventCard,
     openCard,
     closeCard,
+    openPlanCard,
     openDetailFromCard,
     googleCard,
     setGoogleCard,

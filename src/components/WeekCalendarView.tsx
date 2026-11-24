@@ -53,7 +53,7 @@ import { useWeekBuckets } from '../hooks/useWeekBuckets'
 import { useStableRows } from '../hooks/useStableRows'
 import { useHolidayName } from '../hooks/useHolidayName'
 import { useWeekScrollPosition } from '../hooks/useWeekScrollPosition'
-import { useCalendarCards } from '../hooks/useCalendarCards'
+import { useCalendarCards, type MergedPlanLink } from '../hooks/useCalendarCards'
 import { useWeekEdgeFlip } from '../hooks/useWeekEdgeFlip'
 import { useSwipeNav } from '../hooks/useSwipeNav'
 import { useTouchContextMenu } from '../hooks/useTouchContextMenu'
@@ -219,15 +219,27 @@ export function WeekCalendarView({
     setCreateAnchorFromEl,
   } = cards
 
-  /** ブロックを押したとき: 習慣の枠・Google の予定・予定と記録のカード */
+  // 日ごとの列の、記録と 1 つのタイルにまとめた予定（記録の id → 予定。列が描くたびに知らせる、#727）
+  const mergedPlansRef = useRef(new Map<string, ReadonlyMap<string, MergedPlanLink>>())
+  const registerMergedPlans = useCallback((dateKey: string, plans: ReadonlyMap<string, MergedPlanLink>) => {
+    mergedPlansRef.current.set(dateKey, plans)
+  }, [])
+  const mergedPlanOf = useCallback((recordId: string): MergedPlanLink | undefined => {
+    for (const day of mergedPlansRef.current.values()) {
+      const link = day.get(recordId)
+      if (link) return link
+    }
+    return undefined
+  }, [])
+  /** ブロックを押したとき: 習慣の枠・Google の予定・予定と記録のカード（まとめたタイルは記録のカードから予定へ進める） */
   const openBlockCard = useCallback(
     (id: string) => {
       if (parseHabitSlotId(id)) openHabitCard(id)
       else if (openSleepCard(id)) return
       else if (id.startsWith('event-')) openGoogleCard(id.slice('event-'.length))
-      else openCard(id)
+      else openCard(id, undefined, mergedPlanOf(id))
     },
-    [openCard, openGoogleCard, openHabitCard, openSleepCard],
+    [openCard, openGoogleCard, openHabitCard, openSleepCard, mergedPlanOf],
   )
 
   // ref だけを読むので作り直さない（フックの中の useCallback が描くたびに作り直されないように）
@@ -246,7 +258,9 @@ export function WeekCalendarView({
    * 書き込める Google の予定はコピーだけ（ほかはカードと編集画面）。記録・書き込めない Google の予定には出さない。出したときだけ true
    */
   const openBlockMenu = useCallback(
-    (id: string, x: number, y: number): boolean => {
+    (blockId: string, x: number, y: number): boolean => {
+      // 記録と 1 つにまとめたタイルは、予定のメニュー（記録にはメニューが無い。予定のタイルは描いていない）
+      const id = mergedPlanOf(blockId)?.planId ?? blockId
       if (openHabitMenu(id, x, y)) return true
       // 睡眠の予定の枠はメニューの代わりにカード（同じ操作がカードにある）
       if (openSleepCard(id)) return true
@@ -266,7 +280,7 @@ export function WeekCalendarView({
       openTaskMenu({ kind: 'event', x, y, taskId: id, brief: true })
       return true
     },
-    [openHabitMenu, openSleepCard, setEventCard, setGoogleCard],
+    [openHabitMenu, openSleepCard, setEventCard, setGoogleCard, mergedPlanOf],
   )
   // タッチの長押し: メニューを出せないもの（記録・書き込めない Google の予定）は押したときと同じカード
   const onBlockLongPress = useCallback(
@@ -541,6 +555,7 @@ export function WeekCalendarView({
     handleBlockPointerDown: timelineDrag.handleBlockPointerDown,
     openPopup: timelineDrag.openPopup,
     registerBlockStops,
+    registerMergedPlans,
     handleDragEnter: timelineDrop.handleDragEnter,
     handleDragOver: timelineDrop.handleDragOver,
     handleDragLeave: timelineDrop.handleDragLeave,
