@@ -1420,6 +1420,7 @@ export default {
     signIn: 'Sign in',
     checking: 'Checking sign-in status…',
     signedIn: 'Signed in',
+    signedInNotice: 'Signed in as {{email}}',
     tagline: 'A timetable that shows the gap between plan and reality',
     intro: 'Sign in to sync your data across devices.',
     signInWithGoogle: 'Sign in with Google',
@@ -2330,6 +2331,8 @@ export default {
   googleSettings: {
     title: 'Google Calendar',
     notConnected: 'Not connected',
+    notConnectedHelp: 'Signing in with Google doesn’t connect your calendar. Connect it to see your Google events next to your records.',
+    connectedNotice: 'Connected to Google Calendar',
     disconnectConfirm: 'Disconnect Google Calendar? Your events stay in Google Calendar (they just stop showing here).',
   },
   googleDeleted: {

@@ -43,7 +43,7 @@ export function GoogleCalendarSettings() {
           </div>
         </SettingsRow>
       ) : (
-        <SettingsRow label={t('googleSettings.notConnected')}>
+        <SettingsRow label={t('googleSettings.notConnected')} help={t('googleSettings.notConnectedHelp')}>
           <button
             type="button"
             className={buttonClass({ variant: 'secondary', size: 'md' })}

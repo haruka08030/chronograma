@@ -361,12 +361,14 @@ export function AccountMenu() {
   }
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef} className="relative flex items-center justify-between gap-3">
+      {/* 押す前に、何のためのログインか分かるように（#729） */}
+      <p className={`min-w-0 ${HINT_TEXT} ${PHRASE_WRAP}`}>{t('account.intro')}</p>
       <button
         type="button"
         onClick={() => (open ? closeSignIn() : setOpen(true))}
         aria-expanded={open}
-        className={buttonClass({ variant: 'secondary', size: 'sm' })}
+        className={buttonClass({ variant: 'secondary', size: 'sm' }, 'shrink-0')}
       >
         {t('account.signIn')}
       </button>
@@ -378,8 +380,7 @@ export function AccountMenu() {
             className={`fixed left-0 top-0 z-50 w-[min(100vw-2rem,20rem)] p-3 ${POPOVER_PANEL}`}
             onClick={(e) => e.stopPropagation()}
           >
-            <p className={`mb-1 text-sm font-medium ${PHRASE_WRAP}`}>{t('account.tagline')}</p>
-            <p className={`mb-3 ${HINT_TEXT}`}>{t('account.intro')}</p>
+            <p className={`mb-3 text-sm font-medium ${PHRASE_WRAP}`}>{t('account.tagline')}</p>
             {/* Google が主。メールは Supabase の送信数が少なく届かないことがあるので、控えめに下へ */}
             {!codeSentTo && googleSignIn && (
               <GoogleSignInButton onClick={() => void handleGoogle()} disabled={pending || redirecting} className="w-full">

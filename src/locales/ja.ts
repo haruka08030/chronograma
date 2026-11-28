@@ -1347,6 +1347,7 @@ export default {
     signIn: 'ログイン',
     checking: 'ログイン状態を確認中…',
     signedIn: 'ログイン中',
+    signedInNotice: 'ログインしました（{{email}}）',
     tagline: '予定と実際のずれが見える時間割',
     intro: 'ログインすると、複数の端末でデータが同期されます。',
     signInWithGoogle: 'Google でログイン',
@@ -2234,6 +2235,8 @@ export default {
   googleSettings: {
     title: 'Google カレンダー',
     notConnected: '未接続',
+    notConnectedHelp: 'Google でログインしていても、カレンダーは別につなぎます。つなぐと Google の予定が記録と並びます。',
+    connectedNotice: 'Google カレンダーとつなぎました',
     disconnectConfirm:
       'Google カレンダーとの接続を解除しますか？ Google カレンダーの予定はそのまま残ります（このアプリには出なくなります）。',
   },

@@ -4,7 +4,8 @@ import { googleConnectionState, handleGoogleOAuthCallback, hasGoogleOAuthCallbac
 import i18n from '../i18n/config'
 import { isNetworkErrorMessage, otpRateLimit } from '../lib/errorMessages'
 import { setErrorReportUser } from '../lib/errorReport'
-import { markOAuthSignInStarted, pendingAuthLinkError } from '../lib/authLinkError'
+import { markOAuthSignInStarted, pendingAuthLinkError, takeOAuthSignInReturn } from '../lib/authLinkError'
+import { clearPendingEmailCode, pendingEmailCode } from '../lib/pendingEmailCode'
 import { shouldReturnToEmailCode } from '../lib/pendingEmailCode'
 import {
   AUTH_TOKEN_KEY,
@@ -92,6 +93,8 @@ async function handleGoogleAuthSideEffects(event: AuthChangeEvent, userId: strin
         if (connected) {
           rememberGoogleConnected(userId)
           googleCheckedFor = userId
+          // 戻ってきただけでは、つながったか分からない（#729）
+          useTaskStore.getState().showMoveBanner({ key: 'googleSettings.connectedNotice' })
           return
         }
       }
@@ -136,6 +139,19 @@ async function handleGoogleAuthSideEffects(event: AuthChangeEvent, userId: strin
   } catch {
     useTaskStore.getState().setGoogleConnected(false)
   }
+}
+
+/**
+ * いま自分でログインし終えたか（開き直して戻ったセッションでは false）。
+ * Google はログインに出たしるしを持って戻ってきたとき、メールはリンク・コードを送った宛先が残っている間の SIGNED_IN
+ */
+function signInJustFinished(event: AuthChangeEvent): boolean {
+  if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && takeOAuthSignInReturn()) return true
+  if (event === 'SIGNED_IN' && pendingEmailCode('signIn')) {
+    clearPendingEmailCode('signIn')
+    return true
+  }
+  return false
 }
 
 /** 最後にログインしていた人。SIGNED_OUT のときはもうセッションが無いので、控えの持ち主はここから取る */
@@ -222,6 +238,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           lastUserId = s.user.id
           lastAccessToken = s.access_token
           sessionSeq++
+        }
+
+        if (s && signInJustFinished(event)) {
+          // Google のログインではメールも届かないので、ログインできたことをここで知らせる（#729）
+          useTaskStore.getState().showMoveBanner({ key: 'account.signedInNotice', params: { email: s.user.email ?? '' } })
         }
 
         if (s && GOOGLE_AUTH_EVENTS.has(event)) {
