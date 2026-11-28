@@ -310,6 +310,26 @@ describe('useSupabaseSync', () => {
     expect(useTaskStore.getState().onboardingDone).toBe(false)
   })
 
+  it('前にこの端末で案内を終えていても、アカウントも手元も空なら初めての同期で案内を出し直す', async () => {
+    useTaskStore.setState({ onboardingDone: true, onboardingCompleted: true, onboardingFinishedOn: '2026-01-01' })
+
+    signIn('u1')
+    await untilSynced()
+
+    expect(useTaskStore.getState().onboardingDone).toBe(false)
+    expect(useTaskStore.getState().onboardingFinishedOn).toBe(null)
+  })
+
+  it('手元にデータがあれば、アカウントが空でも案内は出し直さない', async () => {
+    useTaskStore.setState({ onboardingDone: true })
+    useTaskStore.getState().addTask('手元のタスク')
+
+    signIn('u1')
+    await untilSynced()
+
+    expect(useTaskStore.getState().onboardingDone).toBe(true)
+  })
+
   it('別の人に替わったら、前の人のデータを手元にも次の人のアカウントにも残さない', async () => {
     db.tables.lists!.push({ ...inboxRow }, { ...inboxRow, user_id: 'u2' })
     db.tables.tasks!.push(taskRow('a1', { title: 'u1 task' }), taskRow('b1', { user_id: 'u2', title: 'u2 task' }))

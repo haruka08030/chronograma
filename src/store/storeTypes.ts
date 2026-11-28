@@ -469,6 +469,8 @@ export interface TaskState {
   finishOnboarding: () => void
   /** 3 ステップをやり終えて案内を閉じる（終えたあとの誘いを出せるようにする） */
   completeOnboarding: () => void
+  /** はじめの案内を出し直す（前に使った端末で、データの無い新しいアカウントに初めて同期したとき） */
+  restartOnboarding: () => void
   dismissInstallNudge: () => void
   dismissHint: (id: string) => void
   dismissSignInNudge: () => void

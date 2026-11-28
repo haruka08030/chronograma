@@ -744,8 +744,12 @@ export function useSupabaseSync() {
 
       if (!baseline) {
         // この端末で初めての同期
-        // アカウントにもうデータがある人（別の端末で使っていた人）には、はじめの案内を出さない
-        if (hasExistingData(remote) && !useTaskStore.getState().onboardingDone) useTaskStore.getState().finishOnboarding()
+        // アカウントにもうデータがある人（別の端末で使っていた人）には、はじめの案内を出さない。
+        // アカウントにも手元にもデータが無ければ初めての人。前にこの端末で案内を終えていても出し直す（終えた印は端末に残るため）
+        const store = useTaskStore.getState()
+        if (hasExistingData(remote)) {
+          if (!store.onboardingDone) store.finishOnboarding()
+        } else if (store.onboardingDone && !hasExistingData(store)) store.restartOnboarding()
         // ログインする前に作ったデータ（持ち主がまだいない）。アカウントにもデータがあれば、送る前に入れてよいか確かめる
         const madeBeforeSignIn = useTaskStore.getState().dataOwner === null
         let local = withoutDuplicateDefaults(localSnapshot(), remote)
