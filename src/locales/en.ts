@@ -716,6 +716,7 @@ export default {
     startTime: 'Start',
     endTime: 'End',
     destGoogle: 'Google Calendar',
+    destCalendar: 'Google Calendar · {{name}}',
   },
   courseTasks: {
     heading: 'Assignments for this course',
@@ -2334,6 +2335,13 @@ export default {
     notConnectedHelp: 'Signing in with Google doesn’t connect your calendar. Connect it to see your Google events next to your records.',
     connectedNotice: 'Connected to Google Calendar',
     disconnectConfirm: 'Disconnect Google Calendar? Your events stay in Google Calendar (they just stop showing here).',
+  },
+  googleCalendars: {
+    mine: 'My calendars',
+    others: 'Other calendars',
+    calendar: 'Calendar',
+    busy: 'Busy',
+    reconnectForShared: 'To show calendars shared with you or that you subscribed to, reconnect',
   },
   googleDeleted: {
     moved: 'Moved {{count}} events deleted in Google to the trash',

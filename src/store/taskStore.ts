@@ -205,6 +205,8 @@ export const useTaskStore = create<TaskState>()(
         googleReconnectNeeded: false,
         googleCanWrite: false,
         googlePushFailed: 0,
+        googleCalendars: [],
+        googleFullAccess: null,
         activeTimer: null,
         activeTimerUpdatedAt: null as string | null,
         sleepTimer: null as SleepTimer | null,

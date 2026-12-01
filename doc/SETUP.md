@@ -140,7 +140,7 @@ Google の両方からログインすると、Supabase が同じアカウント�
 1. **Google Cloud Console**
    で次の2点（開発中はスコープの手動追加は不要。アプリが OAuth URL
    に自動付与する。一般公開には OAuth 同意画面に
-   `calendar.events.owned`・`calendar.calendarlist.readonly` を登録し（理由は
+   `calendar.events`・`calendar.calendarlist.readonly` を登録し（理由は
    [`doc/GOOGLE_VERIFICATION.md`](./GOOGLE_VERIFICATION.md)）、プライバシーポリシー（`/privacy.html`）の
    URL を添えて Google の審査を受ける）:
    - **APIs & Services → Library** で **Google Calendar API** を有効化

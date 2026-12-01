@@ -29,7 +29,7 @@
   <nav><a href="/">← Chronograma に戻る</a><a href="/terms.html">利用規約</a><a href="#en">English</a></nav>
 
   <h1>プライバシーポリシー</h1>
-  <p class="meta">制定日：2026年11月24日　運営者：杉山遥</p>
+  <p class="meta">制定日：2026年11月24日　改定日：2026年12月1日　運営者：杉山遥</p>
 
   <p>Chronograma（以下「本サービス」）は、予定と実際のずれが見える時間割のアプリです。本サービスがどの情報を扱い、どこに置き、どう使うかを説明します。広告は表示せず、アクセス解析のツールも使っていません。利用者の情報を売ることはありません。</p>
 
@@ -52,8 +52,8 @@
   <ul>
     <li>Google が発行するリフレッシュトークンとアクセストークン、許可された範囲（スコープ）を、暗号化してサーバーに保存します。ブラウザからは読み出せないようにしています。</li>
     <li>予定の一覧は、画面に表示するときにその都度 Google から取得し、サーバーには保存しません。すばやく表示するため、取得した予定は端末の中に最長 7 日保存し、ログアウトと連携の解除のときに消します。</li>
-    <li>次の情報だけは、複数の端末で同じ表示にするためにサーバーに保存します：時間が過ぎてから消した予定（題名・日時・色など。「やらなかった予定」として残すため）、予定にアプリで付けた色（予定の ID・題名・色）、予定を動かして記録した自分の時間（予定の ID・時刻）、授業の科目とつないだ予定の名前。</li>
-    <li>Google カレンダーに書き込むのは、利用者が本サービスで予定を作成・変更・削除したとき（Google に送る設定の予定だけ）です。それ以外の予定は変更しません。読み書きするのはメインのカレンダーだけです。</li>
+    <li>次の情報だけは、複数の端末で同じ表示にするためにサーバーに保存します：時間が過ぎてから消した予定（題名・日時・色など。「やらなかった予定」として残すため）、予定にアプリで付けた色（予定の ID・題名・色）、予定を動かして記録した自分の時間（予定の ID・時刻）、授業の科目とつないだ予定の名前、表示するカレンダーの選択（カレンダーの ID と表示するかどうか）。</li>
+    <li>Google カレンダーに書き込むのは、利用者が本サービスで予定を作成・変更・削除したとき（Google に送る設定の予定だけ）です。それ以外の予定は変更しません。読み取るのは、利用者が Google カレンダーで見られるカレンダー（自分のカレンダー・共有されたカレンダー・登録したカレンダー）の一覧（名前・色）と、そのうち本サービスで表示するように選んだカレンダーの予定です。書き込むのは、利用者が選んだ、書き込みの権限があるカレンダーだけです。</li>
     <li>Google カレンダーで消された予定のうち、本サービスから送った予定は、本サービスでもゴミ箱に入れます。</li>
   </ul>
 
@@ -105,13 +105,13 @@
 
   <section class="lang" id="en" lang="en">
     <h1>Privacy Policy</h1>
-    <p class="meta">Effective: November 24, 2026 · Operator: Haruka Sugiyama</p>
+    <p class="meta">Effective: November 24, 2026 · Last updated: December 1, 2026 · Operator: Haruka Sugiyama</p>
     <p>Chronograma ("the Service") is a timetable app that shows the gap between plan and reality. This page explains what information it handles, where it is kept and how it is used. The Service shows no ads, uses no analytics tools and never sells your information. If this English text and the Japanese text differ, the Japanese text prevails.</p>
 
     <h2>1. Information we handle</h2>
     <p><strong>Without signing in</strong>, everything you enter stays in your browser (localStorage and IndexedDB) and is never sent to us. Automatic backups also stay on the device.</p>
     <p><strong>When you sign in to sync</strong>, we store: your email address (to send sign-in links and identify your account); if you sign in with Google, your Google account's email address, name, profile picture URL and account ID (used only to identify your account); the content you enter (lists, tasks with their notes, dates, times, places, tags and colors, time records, sleep records, habits and the dates you completed them, daily moods, timetables, terms, classes and absence counts, payment and deadline dates, event templates, add-on and display settings); messages you send from Settings → Contact &amp; feedback, with the app version and browser (to reply and improve the Service; deleted with your account); if you turn on notifications, the device's push subscription, time zone, language, reminder times and the IDs of tasks already notified that day; error reports linked to your account (the error message and location, the type of screen, app version and browser, read by the operator only to fix problems, with secrets such as tokens removed before sending); and the app versions used for sync with when they were first and last seen (to check that outdated versions are not running).</p>
-    <p><strong>Google Calendar (optional)</strong>: we store the refresh token and access token Google issues and the granted scopes, encrypted, on the server; the browser cannot read them. The list of events is fetched from Google each time it is shown and is not stored on our server. To show events quickly, fetched events are kept on your device for up to 7 days and removed when you sign out or disconnect. Only the following is stored on our server so that your devices show the same thing: events deleted after their start time (title, time, color and similar, to keep them as "skipped" events), colors you give events in the app (event ID, title, color), your own times for events you moved (event ID, times), and the names of events you link to a class. We write to your calendar only when you create, edit or delete an event in the Service (only events set to be sent to Google), and we read and write only your primary calendar. Events the Service sent to Google that are deleted in Google Calendar are also moved to the trash in the Service.</p>
+    <p><strong>Google Calendar (optional)</strong>: we store the refresh token and access token Google issues and the granted scopes, encrypted, on the server; the browser cannot read them. The list of events is fetched from Google each time it is shown and is not stored on our server. To show events quickly, fetched events are kept on your device for up to 7 days and removed when you sign out or disconnect. Only the following is stored on our server so that your devices show the same thing: events deleted after their start time (title, time, color and similar, to keep them as "skipped" events), colors you give events in the app (event ID, title, color), your own times for events you moved (event ID, times), the names of events you link to a class, and which calendars you choose to show (calendar ID and whether to show it). We write to your calendar only when you create, edit or delete an event in the Service (only events set to be sent to Google). We read the list of calendars you can see in Google Calendar (your own, shared with you and subscribed; names and colors) and the events of the calendars you choose to show, and we write only to calendars you pick that you have permission to change. Events the Service sent to Google that are deleted in Google Calendar are also moved to the trash in the Service.</p>
     <p><strong>Notion (optional)</strong>: we store the integration token, database ID and status settings you enter, server-side only. We read the rows that need action and update a row's status when you complete its task.</p>
     <p><strong>Canvas and Moodle (optional)</strong>: we store your school's Canvas or Moodle URL and the access token or calendar feed URL you enter, encrypted and server-side only. We read assignment names, due dates, course names and links to create tasks; with a Canvas token, completing a task also marks the assignment complete in Canvas. Moodle and calendar feed connections are read-only.</p>
 

@@ -17,10 +17,22 @@ import {
   upsertEvent,
 } from './deleted.ts'
 import { needsReseal, openSecret, requireSecretKey, sealSecret, SecretKeyMissingError, secretContext } from '../_shared/secretBox.ts'
+import {
+  type CalendarInfo,
+  type CalendarListEntry,
+  calendarsToRead,
+  eventEditable,
+  PRIMARY,
+  readCalendarId,
+  readVisibility,
+  toCalendars,
+} from './calendars.ts'
 
-// 自分のカレンダーの予定の読み書き（events.owned）＋カレンダーの色の取得（calendarlist.readonly）。
-// 使うのは primary カレンダーだけなので、いちばん狭いものにしている。`src/lib/googleCalendar.ts` とそろえる
-const SCOPES = 'https://www.googleapis.com/auth/calendar.events.owned https://www.googleapis.com/auth/calendar.calendarlist.readonly'
+// 見られるカレンダー（自分の・共有された・登録した）の予定の読み書き（calendar.events）＋カレンダーの一覧と色（calendarlist.readonly）。
+// Google カレンダーと同じく全部のカレンダーを出すため（#730）。`src/lib/googleCalendar.ts` とそろえる
+const SCOPES = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly'
+/** 自分のもの以外（共有された・登録した）のカレンダーも読める許可。前の版でつないだ `calendar.events.owned` は自分のカレンダーだけ */
+const FULL_SCOPES = ['https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/calendar']
 /** 予定を書き換えられるスコープ。前の版でつないだ接続は calendar.events を持っている */
 const WRITE_SCOPES = [
   'https://www.googleapis.com/auth/calendar.events.owned',
@@ -44,6 +56,10 @@ type CalendarEvent = {
   /** 自分が主催者、またはゲストに変更が許されている（= このアプリから動かせる） */
   editable: boolean
   htmlLink?: string
+  /** primary 以外のカレンダーの予定だけ。そのカレンダーの ID */
+  calendarId?: string
+  /** 空き時間だけ見えるカレンダーの予定（題名が無い） */
+  busy?: boolean
 }
 
 type GoogleEventItem = {
@@ -61,7 +77,7 @@ type GoogleEventItem = {
   colorId?: string
   recurringEventId?: string
   htmlLink?: string
-  organizer?: { self?: boolean }
+  organizer?: { self?: boolean; email?: string }
   guestsCanModify?: boolean
   locked?: boolean
 }
@@ -90,7 +106,26 @@ function formatHmInTz(iso: string, timeZone: string): string {
   return `${intlPart(parts, 'hour')}:${intlPart(parts, 'minute')}`
 }
 
-function normalizeEvents(items: GoogleEventItem[], timeZone: string): CalendarEvent[] {
+/** 予定を読んだカレンダー（primary のときは ID を付けない） */
+type Source = { calendar: CalendarInfo; rawId: string }
+
+const PRIMARY_SOURCE: Source = {
+  calendar: {
+    id: PRIMARY,
+    name: '',
+    color: null,
+    colorId: null,
+    accessRole: 'owner',
+    primary: true,
+    shown: true,
+    googleShown: true,
+    readable: true,
+  },
+  rawId: PRIMARY,
+}
+
+function normalizeEvents(items: GoogleEventItem[], timeZone: string, source: Source = PRIMARY_SOURCE): CalendarEvent[] {
+  const { calendar } = source
   return items.map((item) => {
     const isAllDay = !item.start.dateTime
     const startDt = item.start.dateTime ?? item.start.date!
@@ -108,9 +143,10 @@ function normalizeEvents(items: GoogleEventItem[], timeZone: string): CalendarEv
       endTime = formatHmInTz(endDt, timeZone)
     }
 
+    const busy = calendar.accessRole === 'freeBusyReader' && !item.summary
     return {
       id: item.id,
-      summary: item.summary ?? '(無題)',
+      summary: busy ? '' : (item.summary ?? '(無題)'),
       description: item.description,
       start: startDt,
       end: endDt,
@@ -121,8 +157,10 @@ function normalizeEvents(items: GoogleEventItem[], timeZone: string): CalendarEv
       colorId: item.colorId,
       recurringEventId: item.recurringEventId,
       // 主催者でなくても guestsCanModify なら動かせる。organizer が無い（自分だけの予定）も自分のもの
-      editable: !item.locked && (item.organizer?.self !== false || item.guestsCanModify === true),
+      editable: eventEditable(item, calendar, source.rawId),
       htmlLink: item.htmlLink,
+      ...(calendar.primary ? {} : { calendarId: calendar.id }),
+      ...(busy ? { busy: true } : {}),
     }
   })
 }
@@ -169,28 +207,57 @@ async function fetchCalendarColor(accessToken: string): Promise<{ calendarColor:
   }
 }
 
+/** calendarList の 1 ページ */
+type CalendarListPage = { items?: CalendarListEntry[]; nextPageToken?: string }
+
+/** カレンダーの一覧（消した・外したものも含めて読み、`toCalendars` で外す）。読めなければ null（primary だけで続ける） */
+async function fetchCalendarList(accessToken: string): Promise<CalendarListEntry[] | null> {
+  try {
+    const { items } = await collectEventPages<CalendarListEntry>(async (pageToken) => {
+      const params = new URLSearchParams({ maxResults: '250' })
+      if (pageToken) params.set('pageToken', pageToken)
+      const res = await fetch(`${CALENDAR_API}/users/me/calendarList?${params}`, { headers: { Authorization: `Bearer ${accessToken}` } })
+      if (!res.ok) {
+        const body = await res.text()
+        throw new GoogleApiError('calendar', res.status, parseGoogleErrorReasons(body), body)
+      }
+      return (await res.json()) as CalendarListPage
+    })
+    return items
+  } catch (e) {
+    console.error('[google] calendar list failed', e instanceof Error ? e.message : String(e))
+    return null
+  }
+}
+
+/** API の URL に入れるカレンダー（primary はそのまま） */
+const calendarPath = (calendarId: string) => `${CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}`
+
 /** 保存してある接続を読む操作（回数制限を数えるのと同時に読み始める） */
-const CONNECTION_ACTIONS = new Set(['status', 'events', 'create', 'update', 'delete', 'upsert'])
+const CONNECTION_ACTIONS = new Set(['status', 'events', 'calendars', 'create', 'update', 'delete', 'upsert', 'move'])
 
 async function fetchGoogleEvents(
   accessToken: string,
   timeMin: string,
   timeMax: string,
   timeZone: string,
+  source: Source = PRIMARY_SOURCE,
 ): Promise<{ events: CalendarEvent[]; deletedPushed: DeletedPushed[]; skipped: SkippedEvent[]; truncated: boolean }> {
+  // 消された予定（アプリから送った予定・やらなかった予定）を見るのは primary だけ
+  const primary = source.calendar.primary
   const load = async (pageToken: string | undefined) => {
     const params = new URLSearchParams({
       timeMin,
       timeMax,
       singleEvents: 'true',
       // Google で消されたアプリの予定を見つける（アプリでもゴミ箱に入れる）
-      showDeleted: 'true',
+      showDeleted: primary ? 'true' : 'false',
       orderBy: 'startTime',
       // 1 ページの上限（2500）。続きは nextPageToken でたどる
       maxResults: '2500',
     })
     if (pageToken) params.set('pageToken', pageToken)
-    const res = await fetch(`${CALENDAR_API}/calendars/primary/events?${params}`, { headers: { Authorization: `Bearer ${accessToken}` } })
+    const res = await fetch(`${calendarPath(source.rawId)}/events?${params}`, { headers: { Authorization: `Bearer ${accessToken}` } })
     if (!res.ok) {
       const body = await res.text()
       throw new GoogleApiError('calendar', res.status, parseGoogleErrorReasons(body), body)
@@ -209,6 +276,18 @@ async function fetchGoogleEvents(
     }
   })
 
+  if (!primary) {
+    return {
+      events: normalizeEvents(
+        items.filter((i) => i.status !== 'cancelled'),
+        timeZone,
+        source,
+      ),
+      deletedPushed: [],
+      skipped: [],
+      truncated,
+    }
+  }
   const { live, deletedPushed, deletedOthers } = splitDeleted(items)
   const skipped = await findSkipped(accessToken, deletedOthers, timeZone)
   return { events: normalizeEvents(live, timeZone), deletedPushed, skipped, truncated }
@@ -280,10 +359,9 @@ async function writeGoogleEvent(
   method: 'POST' | 'PATCH' | 'DELETE',
   eventId: string | null,
   fields: Record<string, unknown> | null,
+  calendarId: string = PRIMARY,
 ): Promise<GoogleEventItem | null> {
-  const path = eventId
-    ? `${CALENDAR_API}/calendars/primary/events/${encodeURIComponent(eventId)}`
-    : `${CALENDAR_API}/calendars/primary/events`
+  const path = eventId ? `${calendarPath(calendarId)}/events/${encodeURIComponent(eventId)}` : `${calendarPath(calendarId)}/events`
   const res = await fetch(path, {
     method,
     headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
@@ -299,11 +377,34 @@ async function writeGoogleEvent(
   return (await res.json()) as GoogleEventItem
 }
 
+/** 予定を別のカレンダーへ移す（Google の「カレンダー」を変えるのと同じ。ID はそのまま） */
+async function moveGoogleEvent(accessToken: string, from: string, eventId: string, to: string): Promise<GoogleEventItem> {
+  // 行き先は本当の ID が要る（`primary` は受け付けない）
+  let destination = to
+  if (to === PRIMARY) {
+    const res = await fetch(`${CALENDAR_API}/users/me/calendarList/primary`, { headers: { Authorization: `Bearer ${accessToken}` } })
+    if (!res.ok) {
+      const body = await res.text()
+      throw new GoogleApiError('calendar', res.status, parseGoogleErrorReasons(body), body)
+    }
+    destination = ((await res.json()) as { id: string }).id
+  }
+  const res = await fetch(`${calendarPath(from)}/events/${encodeURIComponent(eventId)}/move?${new URLSearchParams({ destination })}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}` },
+  })
+  if (!res.ok) {
+    const body = await res.text()
+    throw new GoogleApiError('calendar', res.status, parseGoogleErrorReasons(body), body)
+  }
+  return (await res.json()) as GoogleEventItem
+}
+
 /** `deleted.ts` に渡す書き込み（PATCH はその ID、POST は新しく作る） */
 const eventWriter =
-  (accessToken: string, eventId: string) =>
+  (accessToken: string, eventId: string, calendarId: string = PRIMARY) =>
   async (method: 'PATCH' | 'POST', fields: Record<string, unknown>): Promise<GoogleEventItem> =>
-    (await writeGoogleEvent(accessToken, method, method === 'PATCH' ? eventId : null, fields))!
+    (await writeGoogleEvent(accessToken, method, method === 'PATCH' ? eventId : null, fields, calendarId))!
 
 /**
  * 利用上限の文言。"too many requests" を含めておくと、古いクライアントも「少し待って」と出し、連携も外さない
@@ -332,6 +433,11 @@ type Connection = {
 
 function hasWriteScope(scope: string | null | undefined): boolean {
   return (scope ?? '').split(/\s+/).some((s) => WRITE_SCOPES.includes(s))
+}
+
+/** 自分のもの以外のカレンダーも読める許可か */
+function hasFullAccess(scope: string | null | undefined): boolean {
+  return (scope ?? '').split(/\s+/).some((s) => FULL_SCOPES.includes(s))
 }
 
 // Server-Timing の名前: auth（ログイン確認）・rate（回数制限）・db（接続の読み込み）・token（Google のアクセストークン）・
@@ -541,7 +647,8 @@ Deno.serve(
           try {
             await timing.time('token', () => refreshGoogleAccessToken(row.refresh_token))
             // canWrite: 予定を書き換える許可があるか（カレンダーを開かなくても、アプリの予定を Google に送れるか分かる）
-            return jsonResponse({ connected: true, canWrite: hasWriteScope(row.scope) })
+            // fullAccess: 共有された・登録したカレンダーも読めるか（前の許可なら「もう一度接続する」で広げる）
+            return jsonResponse({ connected: true, canWrite: hasWriteScope(row.scope), fullAccess: hasFullAccess(row.scope) })
           } catch (e) {
             // 取り消された・期限切れのときだけ「切れた」と返す。通信の失敗や Google の一時的なエラー、
             // サーバーの設定ミスでは切れた扱いにしない。行は消さない（消すと、ほかの端末で切れたことが分からず未接続に見える）。
@@ -550,6 +657,29 @@ Deno.serve(
             if (classifyGoogleError(e) === 'auth_expired') return jsonResponse({ connected: false, stale: true })
             console.error('[google] status refresh failed', message)
             return jsonResponse({ connected: true, error: 'Google is temporarily unavailable' })
+          }
+        }
+
+        if (action === 'calendars') {
+          const { row, error: fetchError } = await connection!
+          if (fetchError) {
+            console.error('[google] load connection failed', fetchError.message)
+            return errorResponse(500, 'Failed to load Google connection')
+          }
+          if (!row?.refresh_token) return errorResponse(409, NOT_CONNECTED_MESSAGE, 'google_not_connected')
+          try {
+            const fullAccess = hasFullAccess(row.scope)
+            const entries = await withAccessToken(accessDeps(row), (accessToken) =>
+              timing.time('color', () => fetchCalendarList(accessToken)),
+            )
+            if (!entries) return errorResponse(502, 'Google Calendar request failed', 'google_failed')
+            return jsonResponse({ calendars: toCalendars(entries, readVisibility(body.visibility), fullAccess), fullAccess })
+          } catch (e) {
+            const kind = classifyGoogleError(e)
+            if (kind === 'rate_limited') return errorResponse(429, RATE_LIMITED_MESSAGE, RATE_LIMITED_CODE)
+            if (kind === 'auth_expired') return errorResponse(409, AUTH_EXPIRED_MESSAGE, 'google_auth_expired')
+            console.error('[google] calendars failed', e instanceof Error ? e.message : String(e))
+            return errorResponse(502, 'Google Calendar request failed', 'google_failed')
           }
         }
 
@@ -572,26 +702,65 @@ Deno.serve(
 
           try {
             const timeZone = (body.timeZone as string | undefined)?.trim() || 'UTC'
-            // 予定に個別の色が無いときはカレンダー自体の色になるので、それも返す（colorId の方が確実に色を特定できるので両方）。
-            // 予定と色は互いに関係しないので同時に聞く
-            const [{ events, deletedPushed, skipped, truncated }, { calendarColor, calendarColorId }] = await withAccessToken(
-              accessDeps(row),
-              (accessToken) =>
-                Promise.all([
-                  timing.time('events', () => fetchGoogleEvents(accessToken, timeMin, timeMax, timeZone)),
-                  timing.time('color', () => fetchCalendarColor(accessToken)),
-                ]),
-            )
+            // 前の版のクライアントは `visibility` を送らない（primary だけ読む）
+            const listing = body.visibility !== undefined
+            const fullAccess = hasFullAccess(row.scope)
+            const result = await withAccessToken(accessDeps(row), async (accessToken) => {
+              // 予定（primary）とカレンダーの一覧は互いに関係しないので同時に聞く。ほかのカレンダーは一覧が来てから
+              const [primaryResult, entries] = await Promise.all([
+                timing.time('events', () => fetchGoogleEvents(accessToken, timeMin, timeMax, timeZone)),
+                listing
+                  ? timing.time('color', () => fetchCalendarList(accessToken))
+                  : timing.time('color', async () => {
+                      const { calendarColor, calendarColorId } = await fetchCalendarColor(accessToken)
+                      return [
+                        {
+                          id: PRIMARY,
+                          primary: true,
+                          accessRole: 'owner',
+                          backgroundColor: calendarColor ?? undefined,
+                          colorId: calendarColorId ?? undefined,
+                        },
+                      ] as CalendarListEntry[]
+                    }),
+              ])
+              const calendars = toCalendars(entries ?? [], readVisibility(body.visibility), fullAccess)
+              const primaryInfo = calendars.find((c) => c.primary)!
+              // primary を出さない（アプリでチェックを外した）ときも、消された予定・やらなかった予定は見る
+              const others = listing ? calendarsToRead(calendars).filter((c) => !c.primary) : []
+              const failed: string[] = []
+              const otherEvents = await timing.time('others', () =>
+                Promise.all(
+                  others.map(async (calendar) => {
+                    try {
+                      return (await fetchGoogleEvents(accessToken, timeMin, timeMax, timeZone, { calendar, rawId: calendar.id })).events
+                    } catch (e) {
+                      // 1 つのカレンダーが読めなくても、ほかは出す（その日の予定が欠けたことはカレンダーの印で分かる）
+                      if (classifyGoogleError(e) === 'auth_expired') throw e
+                      console.error('[google] calendar events failed', e instanceof Error ? e.message : String(e))
+                      failed.push(calendar.id)
+                      return []
+                    }
+                  }),
+                ),
+              )
+              return { primaryResult, calendars, primaryInfo, otherEvents: otherEvents.flat(), failed }
+            })
+            const { primaryResult, calendars, primaryInfo, otherEvents, failed } = result
+            const { deletedPushed, skipped, truncated } = primaryResult
+            const events = [...(primaryInfo.shown ? primaryResult.events : []), ...otherEvents]
             // truncated: 上限までページをたどっても続きがあった（範囲の後ろの予定が欠けている）
             // deletedPushed: Google で消されたアプリの予定の ID（アプリでもゴミ箱に入れる）
             // skipped: 開始を過ぎてから消された予定（アプリにやらなかった予定として残す、#528）
+            // calendars: カレンダーの一覧（色・出すか・読めるか）。前の版のクライアントには primary の色だけ（calendarColor）
             return jsonResponse({
               events,
               deletedPushed,
               skipped,
               truncated,
-              calendarColor,
-              calendarColorId,
+              calendarColor: primaryInfo.color,
+              calendarColorId: primaryInfo.colorId,
+              ...(listing ? { calendars, failedCalendars: failed, fullAccess } : {}),
               connected: true,
               canWrite: hasWriteScope(row.scope),
             })
@@ -613,7 +782,7 @@ Deno.serve(
           }
         }
 
-        if (action === 'create' || action === 'update' || action === 'delete' || action === 'upsert') {
+        if (action === 'create' || action === 'update' || action === 'delete' || action === 'upsert' || action === 'move') {
           const { row, error: fetchError } = await connection!
           if (fetchError) {
             console.error('[google] load connection failed', fetchError.message)
@@ -625,6 +794,10 @@ Deno.serve(
           if (action !== 'create' && !eventId) return errorResponse(400, 'eventId is required')
           // upsert の ID はアプリが決める（Google の ID に使える英小文字 a〜v と数字、5〜1024 文字）
           if (action === 'upsert' && !/^[a-v0-9]{5,1024}$/.test(eventId!)) return errorResponse(400, 'eventId is invalid')
+          // どのカレンダーの予定か（無ければ primary）。アプリの予定を送る upsert はいつも primary
+          const calendarId = action === 'upsert' ? PRIMARY : readCalendarId(body.calendarId)
+          const destination = action === 'move' ? readCalendarId(body.destination) : null
+          if (!calendarId || (action === 'move' && !destination)) return errorResponse(400, 'calendarId is invalid')
           try {
             const timeZone = (body.timeZone as string | undefined)?.trim() || 'UTC'
             const fields = action === 'delete' ? null : pickEventFields(body.fields)
@@ -634,12 +807,25 @@ Deno.serve(
             const item = await withAccessToken(accessDeps(row), (accessToken) =>
               timing.time('write', () => {
                 if (action === 'upsert') return upsertEvent(eventWriter(accessToken, eventId!), eventId!, fields!, revive)
+                if (action === 'move') return moveGoogleEvent(accessToken, calendarId, eventId!, destination!)
                 // 出ている予定を直す: Google で消されていたら戻さない
-                if (action === 'update') return patchExisting(eventWriter(accessToken, eventId!), fields!, true)
-                return writeGoogleEvent(accessToken, action === 'create' ? 'POST' : 'DELETE', action === 'create' ? null : eventId, fields)
+                if (action === 'update') return patchExisting(eventWriter(accessToken, eventId!, calendarId), fields!, true)
+                return writeGoogleEvent(
+                  accessToken,
+                  action === 'create' ? 'POST' : 'DELETE',
+                  action === 'create' ? null : eventId,
+                  fields,
+                  calendarId,
+                )
               }),
             )
-            return jsonResponse({ ok: true, event: item ? normalizeEvents([item], timeZone)[0] : null })
+            // 返す予定の ID は、書いた（移したなら移した先の）カレンダーのもの。役割は書けたので書き込める扱い
+            const at = action === 'move' ? destination! : calendarId
+            const source: Source = {
+              calendar: { ...PRIMARY_SOURCE.calendar, id: at, primary: at === PRIMARY, accessRole: 'writer' },
+              rawId: at,
+            }
+            return jsonResponse({ ok: true, event: item ? normalizeEvents([item], timeZone, source)[0] : null })
           } catch (e) {
             if (e instanceof GoogleEventDeletedError) return errorResponse(409, DELETED_MESSAGE, 'google_deleted')
             const kind = classifyGoogleError(e)

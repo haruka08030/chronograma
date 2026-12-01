@@ -7,7 +7,9 @@ import { TimeRangeFields } from '../TimeRangeFields'
 import { googleEventTiming, movedGoogleEventTiming, requestGoogleWriteAccess } from '../../lib/googleCalendar'
 import {
   canEditGoogleEvent,
+  canMoveGoogleEvent,
   canSetMyEventTime,
+  moveGoogleEvent,
   removeGoogleEvent,
   renameGoogleEvent,
   setMyGoogleEventTime,
@@ -41,6 +43,7 @@ import { useExitGhost } from '../../hooks/useExitGhost'
 import { skippedEventById } from '../../hooks/useShownCalendarEvents'
 import { SKIPPED_EVENT_CLASS } from '../ui/rowStateClass'
 import { timeRange } from '../../lib/timeRange'
+import { calendarOf, writableCalendars } from '../../lib/googleCalendars'
 
 const WIDTH = 320
 
@@ -59,6 +62,7 @@ export function GoogleEventPopover({ eventId, anchor, onClose }: { eventId: stri
   const event = liveEvent ?? (skippedEntry ? skippedEventById(eventId) : null)
   const removeSkippedEvent = useTaskStore((s) => s.removeSkippedEvent)
   const googleCanWrite = useTaskStore((s) => s.googleCanWrite)
+  const googleCalendars = useTaskStore((s) => s.googleCalendars)
   const activeTimer = useTaskStore((s) => s.activeTimer)
   const now = useNow()
   const openRecordPrompt = useTaskStore((s) => s.openRecordPrompt)
@@ -118,6 +122,10 @@ export function GoogleEventPopover({ eventId, anchor, onClose }: { eventId: stri
   const colorButtonLabel = colorName ? t('common.withNote', { title: t('labels.changeColor'), note: colorName }) : t('labels.changeColor')
   const dateText = df.monthDayWeekdayLong(event.date)
   const editable = canEditGoogleEvent(event, googleCanWrite)
+  // カレンダーが 2 つ以上あるときだけ、どのカレンダーの予定かを出す。書き込めるカレンダーの間なら移せる（Google と同じ）
+  const calendar = googleCalendars.find((c) => c.id === calendarOf(event))
+  const calendarName = googleCalendars.length > 1 && calendar?.name ? calendar.name : null
+  const moveTargets = canMoveGoogleEvent(event, googleCanWrite) ? writableCalendars(googleCalendars) : []
   const timeEditable = canSetMyEventTime(event)
   const held = event.held ? heldText(event.held, event.date, df.shortDate) : null
   // Google の説明は HTML のことがあるので、メモと同じテキストに直して出す
@@ -316,10 +324,32 @@ export function GoogleEventPopover({ eventId, anchor, onClose }: { eventId: stri
               startDisabled={!!activeTimer && !activeTimer.taskId && activeTimer.taskTitle === event.summary}
             />
           )}
-          <p className={`mt-1 ${META_TEXT}`}>
-            {skipped ? `${t('googleEdit.skipped')} · ${t('eventCard.google')}` : t('eventCard.google')}
-            {editable && recurring && ` · ${t('googleEdit.thisEventOnly')}`}
-          </p>
+          {moveTargets.length > 1 && calendar ? (
+            <label className={`mt-1 flex items-center gap-1.5 ${META_TEXT}`}>
+              <span className="shrink-0">{t('eventCard.google')}</span>
+              <select
+                value={calendar.id}
+                onChange={(e) => {
+                  void moveGoogleEvent(event, e.target.value)
+                  onClose()
+                }}
+                aria-label={t('googleCalendars.calendar')}
+                className="min-w-0 rounded-md bg-transparent py-0.5 outline-none hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              >
+                {moveTargets.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name || t('eventCard.google')}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p className={`mt-1 ${META_TEXT}`}>
+              {skipped ? `${t('googleEdit.skipped')} · ${t('eventCard.google')}` : t('eventCard.google')}
+              {calendarName && ` · ${calendarName}`}
+              {editable && recurring && ` · ${t('googleEdit.thisEventOnly')}`}
+            </p>
+          )}
           {skipped && <p className={`mt-1 ${HINT_TEXT}`}>{t('googleEdit.skippedHint')}</p>}
           {!googleCanWrite && !skipped && (
             <p className={`mt-1 ${HINT_TEXT}`}>

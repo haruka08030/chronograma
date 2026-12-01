@@ -35,11 +35,11 @@ describe('inferEventDestination', () => {
   })
 
   it('同じ名前の Google の予定があれば Google', () => {
-    expect(inferEventDestination('ゼミ', [], [gEvent('ゼミ')], [])).toEqual({ kind: 'google' })
+    expect(inferEventDestination('ゼミ', [], [gEvent('ゼミ')], [])).toEqual({ kind: 'google', calendarId: 'primary' })
   })
 
   it('全角半角・大文字小文字・空白の違いは同じ名前、部分一致はしない', () => {
-    expect(inferEventDestination(' ｍｔｇ ', [], [gEvent('MTG')], [])).toEqual({ kind: 'google' })
+    expect(inferEventDestination(' ｍｔｇ ', [], [gEvent('MTG')], [])).toEqual({ kind: 'google', calendarId: 'primary' })
     expect(inferEventDestination('移動', [appEvent('新宿へ移動')], [gEvent('移動する')], [])).toBeNull()
   })
 
@@ -50,7 +50,10 @@ describe('inferEventDestination', () => {
 
   it('両方あれば日付の新しいほう（同じなら作った時刻、同じ日時ならアプリ）', () => {
     const tasks = [appEvent('バイト', { scheduledDate: '2026-10-11' })]
-    expect(inferEventDestination('バイト', tasks, [gEvent('バイト', { date: '2026-10-12' })], [])).toEqual({ kind: 'google' })
+    expect(inferEventDestination('バイト', tasks, [gEvent('バイト', { date: '2026-10-12' })], [])).toEqual({
+      kind: 'google',
+      calendarId: 'primary',
+    })
     expect(inferEventDestination('バイト', tasks, [gEvent('バイト', { date: '2026-10-10' })], [])).toEqual({ kind: 'app', listId: 'work' })
     expect(inferEventDestination('バイト', tasks, [gEvent('バイト', { date: '2026-10-11' })], [])).toEqual({ kind: 'app', listId: 'work' })
     const two = [
@@ -72,5 +75,12 @@ describe('inferEventDestination', () => {
       kind: 'app',
       listId: 'work',
     })
+  })
+})
+
+describe('inferEventDestination: カレンダー（#730）', () => {
+  it('Google の予定ならその予定のカレンダー', () => {
+    const e = { ...gEvent('サークル'), id: 'club@group.calendar.google.com/abc', calendarId: 'club@group.calendar.google.com' }
+    expect(inferEventDestination('サークル', [], [e], [])).toEqual({ kind: 'google', calendarId: 'club@group.calendar.google.com' })
   })
 })

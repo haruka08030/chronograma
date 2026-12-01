@@ -1,4 +1,5 @@
 /** ストア（`taskStore.ts`）の状態と操作の型。中身は `slices/*.ts` に分けて書く */
+import type { GoogleCalendarInfo } from '../lib/googleCalendars'
 import type { SleepPrefs } from '../lib/sleepPrefs'
 import type { SleepPlan, SleepSchedule } from '../lib/sleepSchedule'
 import type { Task } from '../types/task'
@@ -165,6 +166,10 @@ export interface TaskState {
   googleCanWrite: boolean
   /** 何度送っても Google に送れなかったアプリの予定の数（`lib/googlePushQueue.ts`） */
   googlePushFailed: number
+  /** Google のカレンダーの一覧（#730、`lib/googleCalendars.ts`）。最後に取れたもの。端末だけ（保存しない） */
+  googleCalendars: GoogleCalendarInfo[]
+  /** 共有された・登録したカレンダーも読める許可か。分からなければ null（前の許可なら設定に「もう一度接続する」） */
+  googleFullAccess: boolean | null
 
   activeTimer: ActiveTimer | null
   /** 手元でタイマーを始めた・止めた時刻（端末間でどちらに合わせるかを比べる、`timerSync.ts`）。同期で届いた変更では付けない */
@@ -346,6 +351,10 @@ export interface TaskState {
   setGoogleConnectionError: (error: string | null) => void
   setGoogleReconnectNeeded: (needed: boolean) => void
   setGoogleCanWrite: (canWrite: boolean) => void
+  /** カレンダーの一覧と許可（取れたときだけ） */
+  setGoogleCalendars: (calendars: GoogleCalendarInfo[], fullAccess: boolean | null) => void
+  /** カレンダーを出す・出さない（`addons.googleCalendars`。Google のチェックと同じにしたら覚えない） */
+  setGoogleCalendarShown: (calendarId: string, shown: boolean) => void
   setGooglePushFailed: (count: number) => void
 
   /** 足した習慣の id を返す */

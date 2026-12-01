@@ -7,6 +7,7 @@ import { normalizeSleepDays, normalizeSleepSchedule, type SleepDays, type SleepS
 import { courseKey } from './courseLinks'
 import { merge3, merge3ById, merge3Record, merge3Set, type Side } from './settingMerge'
 import { normalizeEventColorChoices, type EventColorChoices } from './googleEventColors'
+import { normalizeCalendarVisibility, type CalendarVisibility } from './googleCalendars'
 
 /**
  * 追加機能（#453）。生活まわりの機能（学校・引き落とし …）は使う人だけがオンにし、オフの機能は普段の画面に出さない。
@@ -44,6 +45,11 @@ export type Addons = {
   sleepSchedule?: SleepSchedule
   /** その朝だけの睡眠の予定（#660、`SleepDays`）。無いのは変えた日が無い・前の版のアプリが送った値 */
   sleepDays?: SleepDays
+  /**
+   * Google のカレンダーのチェックをアプリで変えたもの（#730、`lib/googleCalendars.ts`。カレンダー ID → 出すか）。
+   * 無いカレンダーは Google のチェックのまま。無いのは変えていない・前の版のアプリが送った値
+   */
+  googleCalendars?: CalendarVisibility
 }
 
 export const DEFAULT_ADDONS: Addons = { enabled: {}, dues: [], googleSkip: [], absenceCourses: [], school: null }
@@ -77,6 +83,7 @@ export function normalizeAddons(raw: unknown): Addons {
     ...('googleEventColors' in x ? { googleEventColors: normalizeEventColorChoices(x.googleEventColors) } : {}),
     ...('sleepSchedule' in x ? { sleepSchedule: normalizeSleepSchedule(x.sleepSchedule) } : {}),
     ...('sleepDays' in x ? { sleepDays: normalizeSleepDays(x.sleepDays) } : {}),
+    ...('googleCalendars' in x ? { googleCalendars: normalizeCalendarVisibility(x.googleCalendars) } : {}),
   }
 }
 
@@ -124,14 +131,22 @@ export type AddonsSyncPlan = {
 /**
  * 両方の端末で変えた追加機能の設定を中身ごとに合わせる（`base` は前回合わせた版。無ければ両方にあるものを残す）。
  * オン・オフは機能ごと、引き落とし・期限は id ごと、Google に送らない名前・欠席の一覧の授業は名前の集合、学校は学期ごと（`mergeSchool`）、
- * Google の予定に付けた色は予定・繰り返しごと。
+ * Google の予定に付けた色は予定・繰り返しごと、Google のカレンダーのチェックはカレンダーごと。
  * 両方が別の値に変えたものだけ `prefer` の側（新しいほう）。知らない項目（後の版で足すもの）は `prefer` の側のまま
  */
 export function mergeAddons(base: Addons | null, l: Addons, r: Addons, prefer: Side, onConflict?: () => void): Addons {
   const [first, second] = prefer === 'l' ? [l, r] : [r, l]
   const extra: Record<string, unknown> = { ...second, ...first }
   for (const k of Object.keys(extra)) {
-    if (k === 'enabled' || k === 'dues' || k === 'googleSkip' || k === 'absenceCourses' || k === 'school' || k === 'googleEventColors')
+    if (
+      k === 'enabled' ||
+      k === 'dues' ||
+      k === 'googleSkip' ||
+      k === 'absenceCourses' ||
+      k === 'school' ||
+      k === 'googleEventColors' ||
+      k === 'googleCalendars'
+    )
       continue
     const bx = base as Record<string, unknown> | null
     extra[k] = merge3(bx?.[k], (l as Record<string, unknown>)[k], (r as Record<string, unknown>)[k], prefer)
@@ -149,6 +164,17 @@ export function mergeAddons(base: Addons | null, l: Addons, r: Addons, prefer: S
             base?.googleEventColors ?? null,
             l.googleEventColors ?? {},
             r.googleEventColors ?? {},
+            prefer,
+            onConflict,
+          ),
+        }
+      : {}),
+    ...(l.googleCalendars || r.googleCalendars
+      ? {
+          googleCalendars: merge3Record(
+            base?.googleCalendars ?? null,
+            l.googleCalendars ?? {},
+            r.googleCalendars ?? {},
             prefer,
             onConflict,
           ),

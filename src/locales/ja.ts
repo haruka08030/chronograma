@@ -690,6 +690,7 @@ export default {
     startTime: '開始',
     endTime: '終了',
     destGoogle: 'Google カレンダー',
+    destCalendar: 'Google カレンダー · {{name}}',
   },
   courseTasks: {
     heading: 'この科目の課題',
@@ -2239,6 +2240,13 @@ export default {
     connectedNotice: 'Google カレンダーとつなぎました',
     disconnectConfirm:
       'Google カレンダーとの接続を解除しますか？ Google カレンダーの予定はそのまま残ります（このアプリには出なくなります）。',
+  },
+  googleCalendars: {
+    mine: 'マイカレンダー',
+    others: '他のカレンダー',
+    calendar: 'カレンダー',
+    busy: '予定あり',
+    reconnectForShared: '共有されたカレンダー・登録したカレンダーも出すには、もう一度接続してください',
   },
   googleDeleted: {
     moved: 'Google で消された予定を {{count}} 件ゴミ箱に移しました',

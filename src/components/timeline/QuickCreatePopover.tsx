@@ -15,7 +15,8 @@ import { useLogDraft } from '../../hooks/useLogDraft'
 import { addGoogleEvent } from '../../lib/googleEventEdit'
 import { inferEventDestination } from '../../lib/eventDestination'
 import { googleSkipKey } from '../../lib/googleSkip'
-import { DEFAULT_GOOGLE_EVENT_HEX } from '../../lib/googleColors'
+import { calendarColorHex, DEFAULT_GOOGLE_EVENT_HEX } from '../../lib/googleColors'
+import { PRIMARY_CALENDAR, writableCalendars } from '../../lib/googleCalendars'
 import { appTimeZone, gmtLabel, zoneCityName, zoneLongName, zoneOptionLabel } from '../../lib/timeZone'
 import { timesPatchFromZone } from '../../lib/taskTimeZone'
 import { TimeZonePicker } from '../TimeZonePicker'
@@ -45,19 +46,23 @@ import { timeRange } from '../../lib/timeRange'
 
 const WIDTH = 340
 let lastListId: string = INBOX_LIST_ID
-/** リストの欄で「Google カレンダー」を選んだとき（予定だけ。Google の予定として作る） */
-const GOOGLE_TARGET = '__google__'
+/** リストの欄で Google のカレンダーを選んだとき（予定だけ。Google の予定として作る）。後ろにカレンダー ID */
+const GOOGLE_TARGET = '__google__:'
 /** 「◯◯を置く」の文の中で題名の入る所の目印 */
 const FIT_TITLE = '\u0001'
 
-/** 作るもの（Google カレンダーのクイック作成の「予定 / タスク」と同じ切り替え）と、予定を Google に作るか。端末に覚える */
-type QuickCreateChoice = { kind: 'todo' | 'event'; eventToGoogle: boolean }
+/** 作るもの（Google カレンダーのクイック作成の「予定 / タスク」と同じ切り替え）と、予定を Google に作るか・どのカレンダーか。端末に覚える */
+type QuickCreateChoice = { kind: 'todo' | 'event'; eventToGoogle: boolean; googleCalendarId?: string }
 const CHOICE_KEY = 'chronograma-quick-create-v1'
 
 function readChoice(): QuickCreateChoice {
   try {
     const raw = JSON.parse(globalThis.localStorage?.getItem(CHOICE_KEY) ?? 'null') as Partial<QuickCreateChoice> | null
-    return { kind: raw?.kind === 'event' ? 'event' : 'todo', eventToGoogle: raw?.eventToGoogle === true }
+    return {
+      kind: raw?.kind === 'event' ? 'event' : 'todo',
+      eventToGoogle: raw?.eventToGoogle === true,
+      ...(typeof raw?.googleCalendarId === 'string' ? { googleCalendarId: raw.googleCalendarId } : {}),
+    }
   } catch {
     return { kind: 'todo', eventToGoogle: false }
   }
@@ -127,6 +132,13 @@ export function QuickCreatePopover({
   )
   const inferredGoogle = inferred?.kind === 'google' && googleWritable
   const toGoogle = asEvent && googleWritable && (inferred ? inferredGoogle : choice.eventToGoogle)
+  // 作れるカレンダー（書き込めるもの。一覧をまだ取っていなければ primary だけ）。名前から分かればその予定のカレンダー、無ければ前に選んだもの
+  const googleCalendars = useTaskStore((s) => s.googleCalendars)
+  const googleTargets = useMemo(() => writableCalendars(googleCalendars), [googleCalendars])
+  const canTarget = (id: string | undefined): id is string => !!id && (id === PRIMARY_CALENDAR || googleTargets.some((c) => c.id === id))
+  const wantedCalendar = inferred?.kind === 'google' ? inferred.calendarId : choice.googleCalendarId
+  const googleCalendarId = canTarget(wantedCalendar) ? wantedCalendar : PRIMARY_CALENDAR
+  const googleTarget = googleTargets.find((c) => c.id === googleCalendarId)
   // 予定・To-Do の名前の候補と、同じ名前の一番新しいものの色（ラベル）。自分でラベルを選んだらそちらのまま（#704）
   const presets = useTaskStore((s) => s.timeLogTagPresets)
   const labelColors = useTaskStore((s) => s.logCategoryColors)
@@ -202,7 +214,7 @@ export function QuickCreatePopover({
     const name = title.trim() || t('quickCreate.untitled')
     saveChoice(choice)
     if (toGoogle) {
-      void addGoogleEvent(name, { date: dateKey, startTime, endTime, timeZone: zone })
+      void addGoogleEvent(name, { date: dateKey, startTime, endTime, timeZone: zone }, undefined, googleCalendarId)
       onClose()
       return
     }
@@ -276,7 +288,9 @@ export function QuickCreatePopover({
 
   const df = useDateFormat()
   const { style, sheet } = useAnchoredCard(ref, anchor, WIDTH)
-  const listColor = toGoogle ? DEFAULT_GOOGLE_EVENT_HEX : (plannable.find((l) => l.id === listId)?.color ?? '#7986CB')
+  const listColor = toGoogle
+    ? (calendarColorHex(googleTarget?.color, googleTarget?.colorId) ?? DEFAULT_GOOGLE_EVENT_HEX)
+    : (plannable.find((l) => l.id === listId)?.color ?? '#7986CB')
 
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- ダイアログの中のキー（Esc で閉じる）をまとめて受ける
@@ -448,15 +462,20 @@ export function QuickCreatePopover({
           <span className="gc-dot h-3 w-3 shrink-0 rounded-full" style={colorVars(listColor)} aria-hidden />
           <span className="sr-only">{t('quickCreate.list')}</span>
           <select
-            value={toGoogle ? GOOGLE_TARGET : listId}
+            value={toGoogle ? `${GOOGLE_TARGET}${googleCalendarId}` : listId}
             onChange={(e) => {
               const v = e.target.value
+              const google = v.startsWith(GOOGLE_TARGET)
               // Google の予定のカレンダー選びと同じく、予定の作成先はリストの欄で選ぶ（To-Do のリスト選びでは変えない）
               if (asEvent) {
-                setChoice((c) => ({ ...c, eventToGoogle: v === GOOGLE_TARGET }))
+                setChoice((c) => ({
+                  ...c,
+                  eventToGoogle: google,
+                  ...(google ? { googleCalendarId: v.slice(GOOGLE_TARGET.length) } : {}),
+                }))
                 setPickedFor(nameKey)
               }
-              if (v !== GOOGLE_TARGET) setListId(v)
+              if (!google) setListId(v)
             }}
             className="min-w-0 flex-1 rounded-md bg-transparent py-1 outline-none hover:bg-zinc-50 dark:hover:bg-zinc-700"
           >
@@ -465,7 +484,18 @@ export function QuickCreatePopover({
                 {displayListName(l.id, l.name)}
               </option>
             ))}
-            {asEvent && googleWritable && <option value={GOOGLE_TARGET}>{t('googleEdit.destGoogle')}</option>}
+            {asEvent &&
+              googleWritable &&
+              (googleTargets.length > 1 ? (
+                // カレンダーが 2 つ以上あれば、Google と同じくカレンダーごとに選ぶ（選んだ後もリストと見分けられるよう「Google カレンダー · 名前」）
+                googleTargets.map((c) => (
+                  <option key={c.id} value={`${GOOGLE_TARGET}${c.id}`}>
+                    {c.name ? t('googleEdit.destCalendar', { name: c.name }) : t('googleEdit.destGoogle')}
+                  </option>
+                ))
+              ) : (
+                <option value={`${GOOGLE_TARGET}${PRIMARY_CALENDAR}`}>{t('googleEdit.destGoogle')}</option>
+              ))}
           </select>
         </label>
       )}

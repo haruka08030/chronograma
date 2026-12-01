@@ -166,7 +166,7 @@ describe('QuickCreatePopover: 予定の作成先を名前から選ぶ（#626）'
     const input = view.getByPlaceholderText(i18n.t('quickCreate.titlePlaceholder'))
     fireEvent.change(input, { target: { value: '移動' } })
     const select = view.container.querySelector('select')!
-    fireEvent.change(select, { target: { value: '__google__' } })
+    fireEvent.change(select, { target: { value: '__google__:primary' } })
     expect(selectedText(view)).toBe(google())
   })
 

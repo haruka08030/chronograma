@@ -6,6 +6,7 @@ import { isSupabaseConfigured } from '../../lib/supabase'
 import { SettingsGroup, SettingsRow } from './SettingsPrimitives'
 import { buttonClass } from '../ui/buttonClass'
 import { ERROR_TEXT } from '../ui/textClass'
+import { GoogleCalendarList } from './GoogleCalendarList'
 
 /** Google カレンダー連携。カレンダー画面では接続中を点でしか示さないので、状態の確認と切断はここで行う */
 export function GoogleCalendarSettings() {
@@ -54,6 +55,7 @@ export function GoogleCalendarSettings() {
           </button>
         </SettingsRow>
       )}
+      {user && connected && <GoogleCalendarList />}
       {user && connected && pushFailed > 0 && (
         <SettingsRow label={t('googlePush.failed', { count: pushFailed })}>
           <button type="button" className={buttonClass({ variant: 'secondary', size: 'md' })} onClick={retryGooglePush}>
