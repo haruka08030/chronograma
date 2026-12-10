@@ -8,9 +8,10 @@ import { fetchCanvasStatus } from '../../lib/canvas'
 import { DisclosureButton } from '../ui/Disclosure'
 import { NotionSettings } from './NotionSettings'
 import { CanvasSettings } from './CanvasSettings'
+import { ApiTokenSettings } from './ApiTokenSettings'
 
 /**
- * 連携のページの「その他の連携」（Notion・Canvas）。多くの人には関係ないので畳んでおき、
+ * 連携のページの「その他の連携」（Notion・Canvas・AI から使う API トークン）。多くの人には関係ないので畳んでおき、
  * どちらかをつないでいる人には開いて出す（開け閉めしたあとはその人の選んだまま）
  */
 export function MoreIntegrations() {
@@ -59,6 +60,7 @@ export function MoreIntegrations() {
         <div className="mt-4 space-y-8">
           <NotionSettings />
           <CanvasSettings />
+          <ApiTokenSettings />
         </div>
       )}
     </section>

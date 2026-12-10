@@ -85,7 +85,7 @@ interface HabitRow {
   ended_on?: string | null
 }
 
-interface TaskRow {
+export interface TaskRow {
   id: string
   user_id: string
   list_id: string
@@ -289,7 +289,7 @@ export function parseReminders(raw: unknown): TaskReminder[] | null {
 }
 
 /** サーバーの行をタスクに（記録の分類は category。前の版の端末が書いた行は tags の先頭から） */
-function rowToTask(row: TaskRow): Task {
+export function rowToTask(row: TaskRow): Task {
   const task = withLogCategory(rowToTaskFields(row))
   // 前の版の端末が作った「なんとなく」の記録はゴミ箱に入れて読む（記録の無い時間に戻す）
   if (task.kind === 'log' && row.is_vague === true) task.deletedAt ??= row.updated_at
@@ -368,7 +368,7 @@ function listToRow(userId: string, list: TaskList): ListRow {
   }
 }
 
-function taskToRow(userId: string, task: Task): TaskRow {
+export function taskToRow(userId: string, task: Task): TaskRow {
   return {
     id: task.id,
     user_id: userId,

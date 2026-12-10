@@ -961,8 +961,17 @@ main に出すとき（DB と Edge Function は main へのマージでは出な
   - 新しく提出済みになったものは、取り込みの直後に画面の下で 1 回だけ「終わりましたか？［完了にする］［まだ］」と聞く（何件か一度ならまとめて 1 回。答えなければ 12 秒で閉じる。見ているタブだけ数える）
   - 提出済みは端末間で同期せず、この端末に人ごとに覚える（`lib/canvasSubmitted.ts`、`CanvasSubmittedToast`）
 - Canvas・Moodle の接続は 1 人 5 校まで。学校のサイトの応答は 5 MB まで読む（`canvas/body.ts`）。名前が引けない・内部を指す宛先には送らない
-- Edge Function の呼び出しは利用者ごとに 10 分あたり Google 600・Notion 300・Canvas 300 回まで、Canvas の接続は 1 時間 20 回・アカウントの削除は 1 時間 10 回まで（`_shared/rateLimit.ts`）。超えると 429 で、Notion / Canvas は `*_rate_limited` の文言。数えられないとき（`hit_rate_limit` の失敗）も 429 で止める
+- Edge Function の呼び出しは利用者ごとに 10 分あたり Google 600・Notion 300・Canvas 300・agent 300 回まで、Canvas の接続は 1 時間 20 回・agent のトークンの発行・一覧・取り消しは 1 時間 60 回・アカウントの削除は 1 時間 10 回まで（`_shared/rateLimit.ts`）。超えると 429 で、Notion / Canvas は `*_rate_limited` の文言。数えられないとき（`hit_rate_limit` の失敗）も 429 で止める
 - Google が断った理由は本文の `reason` で分ける（`supabase/functions/google-calendar/googleError.ts`）。利用上限（403 の `rateLimitExceeded` / `userRateLimitExceeded` / `quotaExceeded` / `dailyLimitExceeded`、429）は 429 の `google_rate_limited` で連携を残す（予定の読み取りは一度だけ待ってやり直す）。取り消し・期限切れ（`invalid_grant`・401）と許可不足（`insufficientPermissions`）は 409 でつなぎ直し、他人の予定は 409 の `google_read_only`、それ以外は 502 で連携を残す
+
+### AI から使う（API トークン）
+
+- 設定「外部連携 › その他の連携 › API トークン」で、名前を付けて発行・取り消す。1 人 10 個まで（取り消したものは数えない）。一覧には名前・先頭 8 文字（`chg_ABCD1234_…`）・最終使用の日
+- 発行したトークンはその場で 1 回だけ出す（コピー）。閉じたら二度と出ない。取り消すときは確認してから
+- トークンでできるのは Edge Function `agent` の action だけ（リスト・いつか・To-Do を読む、追加・変更・完了）。トークンを作る・取り消すのはログインしたアプリからだけ。取り消したトークンは知らないトークンと同じ 401
+- AI が書いた行はアプリで書いた行と同じ形で、ほかの端末と同じく同期で届く。To-Do はリストを決めなければ未分類（To-Do）の先頭、いつかはやりたい（`tier: dream` なら夢）。いつか・チェックリストには日付を付けない
+- リストは id か名前（アプリの @リスト と同じく大文字小文字・全角半角だけ同じに数える完全一致）。同じ名前が 2 つあれば候補を返して書かない。リストは作らない
+- しないこと: 削除・ほかのリスト・親への移動・繰り返しの To-Do の完了（次の回を作るため）・チェックリストの完了・時間帯のある To-Do の実行日の変更。読んだ後にアプリで変えた行は書かない（409）
 
 ### 行の上限
 

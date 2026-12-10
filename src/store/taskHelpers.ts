@@ -165,15 +165,8 @@ export function patchChangesTask(task: Task, patch: TaskPatch): boolean {
   return false
 }
 
-export function orderForNewSiblingAtFront(tasks: Task[], listId: string, parentId: string | null, sectionId: string | null = null): number {
-  const siblings = tasks.filter((t) => {
-    if (t.listId !== listId || t.parentId !== parentId) return false
-    if (parentId !== null) return true
-    return t.sectionId === (sectionId ?? null)
-  })
-  if (siblings.length === 0) return 0
-  return Math.min(...siblings.map((t) => t.order)) - 1
-}
+/** 兄弟の先頭に入れる位置。Edge Function `agent` と同じ関数（`supabase/functions/_shared/taskRow.ts`） */
+export { orderForNewSiblingAtFront } from '../../supabase/functions/_shared/taskRow.ts'
 
 export function makeTask(
   fields: {

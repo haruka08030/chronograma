@@ -128,7 +128,7 @@
 | 場所 | 役割 |
 | --- | --- |
 | `supabase/migrations/` | スキーマの正本（番号順、一覧は `README.md`） |
-| `supabase/functions/` | Edge Function: `daily-reminders`（Web Push の送信、`schedule.ts`・`batch.ts`・`dues.ts`・`wrapUp.ts`・`payload.ts`）・`google-calendar`・`notion`・`canvas`（Canvas・Moodle、`moodle.ts`・`feedUrl.ts`・`ical.ts`・`body.ts`）・`account`（アカウントの削除）。共有は `_shared/`（`secretBox.ts`・`rateLimit.ts`・`tokenSweep.ts`・`pushEndpoint.ts`・`dayResult.ts`・`habitTiming.ts`・`pinnedFetch.ts`・`cors.ts`・`http.ts`）。Deno の設定は `deno.json`・`deno.lock` |
+| `supabase/functions/` | Edge Function: `daily-reminders`（Web Push の送信、`schedule.ts`・`batch.ts`・`dues.ts`・`wrapUp.ts`・`payload.ts`）・`google-calendar`・`notion`・`canvas`（Canvas・Moodle、`moodle.ts`・`feedUrl.ts`・`ical.ts`・`body.ts`）・`account`（アカウントの削除）・`agent`（AI などが個人用アクセストークンで To-Do・いつかを読み書きする API。中身は `handler.ts`、トークンは `tokens.ts`、使い方は `README.md`）。共有は `_shared/`（`taskRow.ts`（To-Do の行の形・並びの位置・持ち越しの日数・移した予定の控え。アプリと共有）・`somedaySteps.ts`（夢の一歩と進み具合。アプリと共有）・`secretBox.ts`・`rateLimit.ts`・`tokenSweep.ts`・`pushEndpoint.ts`・`dayResult.ts`・`habitTiming.ts`・`pinnedFetch.ts`・`cors.ts`・`http.ts`）。Deno の設定は `deno.json`・`deno.lock` |
 | `supabase/tests/` | pgTAP の DB テスト |
 | `supabase/metrics/` | 運用で見る SQL（`health.sql`・`usage.sql`・`versions.sql`） |
 | `scripts/` | `build/startup-size.mjs`（起動時に読む JS の上限）・`lint/unchecked-index.mjs`・`og/render.mjs`（OGP 画像）・`shots/`（画面の撮影、`README.md`） |
@@ -231,7 +231,7 @@
 
 ### サーバー専用の表と通知
 
-- `google_oauth` / `notion_connection` / `canvas_connection` はクライアント向けポリシーなし（Edge Function が service_role で読み書き）。`google_oauth.access_token` / `access_token_expires_at`（`039`）はアクセストークンの使い回し
+- `google_oauth` / `notion_connection` / `canvas_connection` / `api_tokens` はクライアント向けポリシーなし（Edge Function が service_role で読み書き）。`google_oauth.access_token` / `access_token_expires_at`（`039`）はアクセストークンの使い回し
 - トークンの列（`google_oauth.refresh_token` / `access_token`・`notion_connection.token`・`canvas_connection.token` / `feed_url`）は `enc:v2:<鍵の名前>:` で始まる AES-GCM の暗号文（`_shared/secretBox.ts`。今の鍵 `TOKEN_ENCRYPTION_KEY`、前の鍵 `TOKEN_ENCRYPTION_PREVIOUS_KEYS` は開くときだけ、鍵の名前は鍵から決まる 8 桁の 16 進、追加データは表・列・利用者。`enc:v1:` は今の鍵・前の鍵の順に試す）。今の鍵の `enc:v2:` でない値は読んだときに閉じ直し、読まれない行は `daily-reminders` が回の終わりに表ごと 100 行まで閉じ直す（`_shared/tokenSweep.ts`）。平文は閉じ直す処理のほかでは開かない（`PlaintextSecretError`）
 - Web Push: pg_cron が 5 分ごとに Edge Function `daily-reminders` を `x-cron-secret` 付きで呼ぶ（`net.http_post` の `timeout_milliseconds := 60000`、秘密は Vault。手順は `SETUP.md` の「通知」）。何をいつ出すかは `daily-reminders/schedule.ts`（純粋関数、サーバーとブラウザで共有）
   - 送る時間は前の成功の回から今まで（上限 60 分。`reminder_runs`（`012`、1 行、service_role だけ）の `last_ok_at`、失敗が 1 つでもあった回は進めない）。送った通知は購読ごとの `reminder_sent`。前の回が走っている間（`running_since`、10 分より古ければ取り直す）は何もしない。幅と記録は `daily-reminders/batch.ts` の `runWindowStart` / `runFinishPatch`
@@ -246,6 +246,15 @@
 - pgTAP は `supabase/tests/*.sql`（RLS・`sync_write_guard` / `settings_write_guard`・印と上限・行数の上限・サーバー専用の表と関数（`006_server_only.test.sql`）・版の記録（`010_app_versions_seen.test.sql`）・列ごとのテスト）。手元では `supabase start` → `supabase test db`（Docker が要る。本番には向けない）
 - CI（`.github/workflows/ci.yml`）の `database` は migration を流し、pg_cron を有効にしてもう一度全部を流してから `supabase test db`。`functions` は全 Edge Function を `deno check --config supabase/functions/deno.json --frozen`（手元でも同じ）
 - Edge Function の Deno の設定は `supabase/functions/deno.json`（`nodeModulesDir: none`、ルートの `package.json` は読まない）と `deno.lock`。supabase-js は `npm:@supabase/supabase-js@<版>`（ルートの `package.json` と同じ版）、web-push は `npm:web-push@3.6.7`
+
+## 外から読み書きする API（Edge Function `agent`、`053`）
+
+- 認証は個人用アクセストークン `chg_<prefix 8 文字>_<秘密>`（ブラウザのログインとは別）。表 `api_tokens` には SHA-256 のハッシュと prefix だけ。prefix で引いてハッシュを定数時間で比べる（`agent/tokens.ts`）。最終使用の時刻は 1 時間に 1 回まで書く
+- 発行・一覧・取り消しは設定の「API トークン」（`components/settings/ApiTokenSettings.tsx`・`lib/apiTokens.ts`）が `agent` の `token.*` をログインの JWT で呼ぶ。平文は発行の応答で 1 回だけ返し、どこにも保存しない
+- 書く行はアプリと同じ形: 新しい行は `_shared/taskRow.ts` の `newTodoRow`（アプリの `makeTask` → `taskToRow` と同じ。違うのは時刻と `time_zone_anchor` が null）、変更は `todoPatchColumns`（`applyTaskPatch` と同じ決まり）。`src/lib/agentTaskRow.test.ts` が両方を比べる。並びの位置（`orderForNewSiblingAtFront`）・持ち越しの日数（`carriedDaysAfter`）・移した予定の控え（`movedPlansAfter`）・夢の一歩（`dreamSteps`）はアプリも `_shared` の同じ関数を使う
+- 書くときは `base_updated_at`（新しい行は `-infinity`、変更は読んだ `updated_at`）を送り、`sync_write_guard` がサーバーの時刻を付ける。差分（`sync_changes_since`）と Realtime の通知でほかの端末に届く。読んだ後にアプリが変えた行は書かず 409 `agent_conflict`
+- 「今日」は呼び出しの `timeZone`、無ければ通知の購読の新しいもの（`push_subscriptions.timezone`）、無ければ UTC
+- 削除は無い（`sync_tombstones` を作らない）
 
 ## 端末のエラー（`client_errors`、`011`・種類は `020`）
 

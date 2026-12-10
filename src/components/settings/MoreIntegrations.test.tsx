@@ -15,6 +15,7 @@ vi.mock('../../lib/canvas', () => ({
 }))
 vi.mock('./NotionSettings', () => ({ NotionSettings: () => <p>Notion settings</p> }))
 vi.mock('./CanvasSettings', () => ({ CanvasSettings: () => <p>Canvas settings</p> }))
+vi.mock('./ApiTokenSettings', () => ({ ApiTokenSettings: () => <p>API token settings</p> }))
 
 const { MoreIntegrations } = await import('./MoreIntegrations')
 

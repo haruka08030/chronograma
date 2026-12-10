@@ -9,7 +9,7 @@
 3. Edge Function を出す（migration の後、これから main に入れる dev の版から。`daily-reminders` は `reminder_runs` の表が無いと 500 を返して何も送らない。2 回目からは [`RULES.md`](./RULES.md) の「main に出すとき」で変わった関数だけ出す）:
 
 ```bash
-for f in account canvas daily-reminders google-calendar notion; do supabase functions deploy $f; done
+for f in account agent canvas daily-reminders google-calendar notion; do supabase functions deploy $f; done
 ```
 
 4. 通知の cron の秘密を Vault から読む形にする（SETUP.md「通知」の SQL。`cron.job` の文に秘密が残っていないことを確かめる）
