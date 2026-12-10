@@ -70,7 +70,7 @@ export function RecordPanel({ dateKey, viewingToday, reviewing }: { dateKey: str
   const laterButtonRef = useRef<HTMLButtonElement>(null)
   useFocusBackOnClose(mode === 'timer', timerButtonRef)
   useFocusBackOnClose(mode === 'manual', laterButtonRef)
-  const { title, category, taskId, color, setTitle, setLabel, pick, reset } = useLogDraft()
+  const { title, category, taskId, habitId, color, setTitle, setLabel, pick, reset } = useLogDraft()
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
   /** 後から記録の開始を直前の記録の終わりで入れたか（名前を選んでも開始を動かさない） */
@@ -156,12 +156,12 @@ export function RecordPanel({ dateKey, viewingToday, reviewing }: { dateKey: str
     if (!name) return
     const tags = category.trim() ? [category.trim()] : []
     if (mode === 'timer') {
-      startTimer(name, tags, taskId, color)
+      startTimer(name, tags, taskId, color, habitId ? { habitId } : undefined)
     } else {
       if (!canSaveManual) return
       // 終わりが始まりより前なら日をまたいだ記録（夜〜翌朝の睡眠など）
       const endDate = overnight ? toDateKey(addDays(fromDateKey(dateKey), 1)) : null
-      const id = addTimeLog(name, dateKey, start, end, tags, undefined, endDate, color, taskId)
+      const id = addTimeLog(name, dateKey, start, end, tags, undefined, endDate, color, taskId, habitId)
       if (details) openTaskDetail(id)
     }
     close()
@@ -384,7 +384,8 @@ export function RecordPanel({ dateKey, viewingToday, reviewing }: { dateKey: str
                 type="button"
                 aria-pressed={running}
                 onClick={() => {
-                  if (!running) startTimer(r.title, r.category ? [r.category] : [])
+                  if (!running)
+                    startTimer(r.title, r.category ? [r.category] : [], r.taskId, r.color, r.habitId ? { habitId: r.habitId } : undefined)
                 }}
                 {...tip(running ? t('activityLog.timerRunning') : t('quickLog.resume', { title: r.title }))}
                 aria-label={

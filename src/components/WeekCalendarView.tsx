@@ -475,7 +475,7 @@ export function WeekCalendarView({
         endTime = end
         const { timeLogTagPresets, logCategoryColors } = useTaskStore.getState()
         const label = logLabelFromTask(task, timeLogTagPresets, logCategoryColors)
-        addTimeLog(task.title, dateKey, startTime, endTime, label.tags, undefined, null, label.color)
+        addTimeLog(task.title, dateKey, startTime, endTime, label.tags, undefined, null, label.color, task.id)
         useTaskStore.getState().askComplete(taskId)
         return
       }

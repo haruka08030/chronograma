@@ -116,7 +116,7 @@ export function QuickCreatePopover({
   const updateTask = useTaskStore((s) => s.updateTask)
   const addTimeLog = useTaskStore((s) => s.addTimeLog)
   // 記録の列では、名前を打つと推定したラベルを先に選び、過去の記録を候補に出す
-  const { title, category, taskId, color, setTitle, setLabel, pick } = useLogDraft({ infer: asLog })
+  const { title, category, taskId, habitId, color, setTitle, setLabel, pick } = useLogDraft({ infer: asLog })
   const googleWritable = useTaskStore((s) => s.googleConnected && s.googleCanWrite)
   const [choice, setChoice] = useState<QuickCreateChoice>(readChoice)
   const asEvent = !asLog && choice.kind === 'event'
@@ -207,6 +207,7 @@ export function QuickCreatePopover({
         undefined,
         color,
         taskId,
+        habitId,
       )
       onCreated(id, openDetail)
       return
@@ -368,7 +369,18 @@ export function QuickCreatePopover({
           when={{ dateKey, start: startTime, end: endTime }}
           ariaLabel={(name) => t('planner.gapRecordAs', { title: name, start: startTime, end: endTime })}
           onPick={(r) => {
-            addTimeLog(r.title, dateKey, startTime, endTime, r.category ? [r.category] : [])
+            addTimeLog(
+              r.title,
+              dateKey,
+              startTime,
+              endTime,
+              r.category ? [r.category] : [],
+              undefined,
+              undefined,
+              r.color,
+              r.taskId,
+              r.habitId,
+            )
             onClose()
           }}
         />

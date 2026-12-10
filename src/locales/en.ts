@@ -1029,6 +1029,9 @@ export default {
     },
   },
   taskDetail: {
+    logSourceTodo: 'From to-do',
+    logSourceEvent: 'From event',
+    logSourceHabit: 'Habit',
     priority: 'Priority',
     dueDate: 'Due date',
     deadline: 'Due date',

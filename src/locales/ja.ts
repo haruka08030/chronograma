@@ -996,6 +996,9 @@ export default {
     },
   },
   taskDetail: {
+    logSourceTodo: '元の To-Do',
+    logSourceEvent: '元の予定',
+    logSourceHabit: '習慣',
     priority: '優先度',
     dueDate: '締切日',
     deadline: '締切',

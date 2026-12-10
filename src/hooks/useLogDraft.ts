@@ -22,13 +22,15 @@ export function useLogDraft({ infer = true }: { infer?: boolean } = {}) {
   /** 自分でラベルを選んだ（外した）か */
   const chosen = useRef(false)
   /** 選んだ予定・To-Do（紐づける To-Do と、ラベル名の無い予定の色）。名前を変えたら外す */
-  const [link, setLink] = useState<{ title: string; taskId: string | null; color: string | null } | null>(null)
+  const [link, setLink] = useState<{ title: string; taskId: string | null; color: string | null; habitId: string | null } | null>(null)
   const linked = link && link.title === title ? link : null
   return {
     title,
     category,
     /** 選んだ予定・To-Do に紐づける To-Do */
     taskId: linked?.taskId ?? null,
+    /** 選んだ記録の候補が習慣の記録なら、その習慣（#747） */
+    habitId: linked?.habitId ?? null,
     /** ラベルが無いときに記録に付ける色（自分で選んだ色 → 選んだ予定の色） */
     color: category ? null : pickedColor !== undefined ? pickedColor : (linked?.color ?? null),
     setTitle: (v: string) => {
@@ -43,7 +45,11 @@ export function useLogDraft({ infer = true }: { infer?: boolean } = {}) {
     },
     pick: (s: LogSuggestion) => {
       setTitleValue(s.title)
-      setLink(s.taskId || s.color ? { title: s.title, taskId: s.taskId ?? null, color: s.color ?? null } : null)
+      setLink(
+        s.taskId || s.color || s.habitId
+          ? { title: s.title, taskId: s.taskId ?? null, color: s.color ?? null, habitId: s.habitId ?? null }
+          : null,
+      )
       if (s.category) setCategoryValue(s.category)
       else if (infer && !chosen.current) setCategoryValue(inferLabel(s.title))
     },

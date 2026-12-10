@@ -77,6 +77,8 @@ export interface ActiveTimer {
   taskId?: string | null
   /** 元タスクの名前の無い色。記録にそのまま付ける */
   color?: string | null
+  /** 習慣の ▶ で始めたときの習慣。記録の `habitId` にして、題名を直しても習慣と組にする（#747） */
+  habitId?: string | null
   /**
    * 「あと何分」の終わりの時刻（ISO、#290）。無い・null は終わりなし（数え上げ）。時間になっても記録は止めない。
    * 端末間で同じになる（`user_active_timer.ends_at`）
@@ -435,8 +437,10 @@ export interface TaskState {
     endDate?: string | null,
     /** 名前の無い色（To-Do の色を引き継ぐとき）。あれば分類は推定しない */
     color?: string | null,
-    /** 元の To-Do（記録の候補から To-Do を選んだとき）。統計の「見積もりと記録」に入る */
+    /** 元の To-Do・予定（▶・✓・記録の候補から作ったとき）。統計の「見積もりと記録」・計画どおりの突き合わせに入る */
     sourceTaskId?: string | null,
+    /** 元の習慣（よく使う記録のチップで習慣の記録を続けたとき）。題名を直しても習慣と組にする */
+    habitId?: string | null,
   ) => string
   /**
    * 睡眠（寝た時刻・起きた時刻、起きた日）を入れる。`id` を渡せばその睡眠を直す。
@@ -455,7 +459,13 @@ export interface TaskState {
   /** 止めたばかりの睡眠のタイマーを戻す（トーストの「元に戻す」）。ほかで寝ると押していれば戻さない */
   restoreCancelledSleep: () => boolean
   /** 記録を開始。既に走っていれば先にそれを記録として閉じる（黙って捨てない） */
-  startTimer: (title: string, tags?: string[], taskId?: string | null, color?: string | null, options?: { minutes?: number | null }) => void
+  startTimer: (
+    title: string,
+    tags?: string[],
+    taskId?: string | null,
+    color?: string | null,
+    options?: { minutes?: number | null; habitId?: string | null },
+  ) => void
   /** 動いているタイマーの「あと何分」の終わり（ISO）を付ける・選び直す。null で外す（数え上げに戻す）。#290 */
   setTimerEnd: (endsAt: string | null) => void
   /** 動いているタイマーの題名・ラベルを直す（止めた記録にそのまま入る）。空の題名は無視。ラベルを選び直したら元の To-Do の色は外す */

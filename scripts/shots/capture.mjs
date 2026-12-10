@@ -197,6 +197,21 @@ const TODAY_NAP = (state) => ({
   order: 200,
 })
 
+/** 元の To-Do（s5）から ▶ で始めた記録（#747 の記録の詳細の「元の To-Do」） */
+const SOURCED_LOG = (state) => ({
+  id: 'log-sourced',
+  title: '研究室のゼミ資料を読む',
+  kind: 'log',
+  completed: true,
+  tags: ['課題'],
+  dueDate: state.tasks.find((x) => x.id === 's6').scheduledDate,
+  endDate: null,
+  startTime: '10:00',
+  endTime: '11:00',
+  sourceTaskId: 's5',
+  order: 201,
+})
+
 const BLANK_TASK = {
   description: '',
   completed: false,
@@ -767,6 +782,13 @@ const SCREENS = [
   { name: 'todo-mobile-open-lists', view: 'all', mobileOnly: true, click: 'button[aria-label="リストを開く"] >> visible=true' },
   { name: 'todo-mobile-swipe', view: 'all', mobileOnly: true, swipeRight: true },
   // 今日の計画の習慣の名前から開いた詳細（上にその日の時間。時間を決めていない習慣は「時間に置く」）
+  {
+    name: 'log-source-detail',
+    view: 'planner',
+    desktopOnly: true,
+    extraTasks: [SOURCED_LOG],
+    click: ['text=研究室のゼミ資料を読む >> nth=-1', 'button[aria-label="詳細を編集"] >> visible=true'],
+  },
   { name: 'planner-habit-detail', view: 'planner', click: '[data-habit-row] button:has-text("ジム") >> visible=true' },
   {
     name: 'habit-rest-from',

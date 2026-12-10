@@ -57,7 +57,7 @@ describe('lastLogSeed（前回の記録）', () => {
       }),
       log({ title: '読書', dueDate: '2026-10-04', startTime: '20:00', endTime: '21:00' }),
     ]
-    expect(lastLogSeed(tasks)).toEqual({ title: 'ES', tags: ['就活'], taskId: 'todo1', color: '#ff8800' })
+    expect(lastLogSeed(tasks)).toEqual({ title: 'ES', tags: ['就活'], taskId: 'todo1', color: '#ff8800', habitId: null })
   })
 
   it('日をまたぐ記録は終わりの日で比べる', () => {
@@ -76,7 +76,7 @@ describe('lastLogSeed（前回の記録）', () => {
       log({ title: '  ', dueDate: '2026-10-06', startTime: '09:00', endTime: '09:30' }),
       log({ title: '散歩', dueDate: '2026-10-05', startTime: '18:00', endTime: '18:30' }),
     ]
-    expect(lastLogSeed(tasks)).toEqual({ title: '散歩', tags: [], taskId: null, color: null })
+    expect(lastLogSeed(tasks)).toEqual({ title: '散歩', tags: [], taskId: null, color: null, habitId: null })
   })
 
   it('元の To-Do が消えていれば元は付けない', () => {
@@ -101,7 +101,7 @@ describe('runQuickStart', () => {
   it('前回の記録で始める', () => {
     const startTimer = vi.fn()
     expect(runQuickStart({ tasks, activeTimer: null, startTimer })).toEqual({ kind: 'started', title: 'ES' })
-    expect(startTimer).toHaveBeenCalledWith('ES', ['就活'], null, null)
+    expect(startTimer).toHaveBeenCalledWith('ES', ['就活'], null, null, undefined)
   })
 
   it('計測中なら新しく始めない（二重に始めない）', () => {

@@ -599,7 +599,7 @@ export const WeekDayColumn = memo(function WeekDayColumn({
                   const times = checkRecordTimes(seg, limitMin)
                   const { timeLogTagPresets } = useTaskStore.getState()
                   const label = logLabelFromTask(t, timeLogTagPresets, logCategoryColors)
-                  addTimeLog(t.title, key, times.startTime, times.endTime, label.tags, undefined, null, label.color)
+                  addTimeLog(t.title, key, times.startTime, times.endTime, label.tags, undefined, null, label.color, t.id)
                 }}
               />
             )}

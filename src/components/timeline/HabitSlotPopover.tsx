@@ -96,7 +96,7 @@ export function HabitSlotPopover({
   const start = () => {
     const { timeLogTagPresets, logCategoryColors, startTimer } = useTaskStore.getState()
     const label = logLabelFromTask(habit, timeLogTagPresets, logCategoryColors)
-    startTimer(habit.title, label.tags, null, label.color)
+    startTimer(habit.title, label.tags, null, label.color, { habitId: habit.id })
     onClose()
   }
 

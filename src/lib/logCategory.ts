@@ -102,6 +102,37 @@ export function inferLogCategory(tasks: readonly Task[], title: string, opts: In
 export interface RecentLog {
   title: string
   category: string | null
+  /** 名前の無い色（いちばん新しい記録の色） */
+  color?: string | null
+  /** 元の To-Do（いちばん新しい記録の元で、まだ終わっていない To-Do のときだけ）。続けて記録しても同じ To-Do に入る */
+  taskId?: string | null
+  /** 元の習慣（いちばん新しい記録が習慣の記録なら）。続けて記録しても題名ではなくこの印で習慣と組にする */
+  habitId?: string | null
+}
+
+/**
+ * 記録から同じものをもう一度記録するときに引き継ぐ印（色・元の To-Do・習慣）。無いものは項目ごと持たない。
+ * 元の To-Do は、まだあって終わっていない To-Do のときだけ（終えた To-Do・予定の時間に、あとの記録を足さない）
+ */
+export function logLinksOf(log: Task, byId: ReadonlyMap<string, Task>): Pick<RecentLog, 'color' | 'taskId' | 'habitId'> {
+  const source = log.sourceTaskId ? byId.get(log.sourceTaskId) : undefined
+  const taskId = source && isActiveTask(source) && !source.completed && source.kind !== 'event' && !isLogTask(source) ? source.id : null
+  return {
+    ...(log.color ? { color: log.color } : {}),
+    ...(taskId ? { taskId } : {}),
+    ...(log.habitId ? { habitId: log.habitId } : {}),
+  }
+}
+
+/** 数えるための項目を外した、候補に渡す形 */
+function recentLogOf(e: RecentLog): RecentLog {
+  return {
+    title: e.title,
+    category: e.category,
+    ...(e.color ? { color: e.color } : {}),
+    ...(e.taskId ? { taskId: e.taskId } : {}),
+    ...(e.habitId ? { habitId: e.habitId } : {}),
+  }
 }
 
 /** よく使う記録を数える期間（日） */
@@ -113,12 +144,13 @@ function logsByUse(tasks: readonly Task[], todayKey: string): Array<RecentLog & 
   const logs = tasks
     .filter((t) => isLogTask(t) && isActiveTask(t) && !isSleepTask(t) && t.title.trim())
     .sort((a, b) => logStamp(b).localeCompare(logStamp(a)))
+  const byId = new Map(tasks.map((t) => [t.id, t]))
   const byTitle = new Map<string, RecentLog & { key: string; logs: Task[]; count: number; order: number }>()
   for (const t of logs) {
     const key = norm(t.title)
     let e = byTitle.get(key)
     if (!e) {
-      e = { title: t.title, category: t.category, key, logs: [], count: 0, order: byTitle.size }
+      e = { title: t.title, category: t.category, ...logLinksOf(t, byId), key, logs: [], count: 0, order: byTitle.size }
       byTitle.set(key, e)
     }
     e.logs.push(t)
@@ -132,9 +164,7 @@ function logsByUse(tasks: readonly Task[], todayKey: string): Array<RecentLog & 
  * 直近 30 日に記録した回数が多い順、同数なら新しい順。30 日より前にしか無いものはその後ろに新しい順
  */
 export function frequentLogs(tasks: readonly Task[], limit = 4, todayKey: string = appTodayKey()): RecentLog[] {
-  return logsByUse(tasks, todayKey)
-    .slice(0, limit)
-    .map(({ title, category }) => ({ title, category }))
+  return logsByUse(tasks, todayKey).slice(0, limit).map(recentLogOf)
 }
 
 /** 入力の突き合わせ用。カタカナはひらがなにそろえる（「すたでぃ」で「スタディ」も出す） */
@@ -189,7 +219,7 @@ export function logTitleSuggestions(
   return hits
     .sort((a, b) => a.r - b.r)
     .slice(0, limit)
-    .map(({ e }) => ({ title: e.title, category: e.category, typicalMinutes: typicalMinutes(e.logs) }))
+    .map(({ e }) => ({ ...recentLogOf(e), typicalMinutes: typicalMinutes(e.logs) }))
 }
 
 /** ラベル名も名前の無い色も無い記録（睡眠・ゴミ箱は除く）。記録の帯の凡例と設定のラベルでまとめて付ける */
