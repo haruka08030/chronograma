@@ -8,13 +8,15 @@ import type { ActionEntry, ActionLeaf } from '../ui/ActionMenu'
 import { MenuLabel } from '../ui/Menu'
 import { DatePickerBody } from '../DatePickerBody'
 import { PauseIcon } from '../icons'
+import { RestRangePicker } from './RestRangePicker'
 
 const ICON = 'h-4 w-4 flex-shrink-0'
 
 /**
  * 習慣の「休む」（メニューと習慣の詳細のボタンで同じ）。`day` から休む。
  * - `entry`: 休みの日なら「休みを外す」の項目、そうでなければ「休む ›」（この日だけ・カレンダーで選んだ日まで）
- * - `flat`: 詳細のボタンから開く短いメニュー用に、「この日だけ」と「この日まで休む ›」（カレンダー）を 1 段目に並べたもの
+ * - `flat`: 詳細のボタンから開く短いメニュー用に、「この日だけ」「この日まで休む ›」（カレンダー）と
+ *   「ほかの日から休む ›」（休み始める日と終わりの日をカレンダーで続けて選ぶ。週の表の日のマスの長押しと同じことを見える道で、#757）を並べたもの
  */
 export function useHabitRestEntry(habit: Habit | null, day: string): { entry: ActionEntry; flat: ActionEntry[] } | null {
   const { t } = useTranslation()
@@ -70,6 +72,22 @@ export function useHabitRestEntry(habit: Habit | null, day: string): { entry: Ac
     flat: [
       { kind: 'leaf', ...oneDay },
       { kind: 'sub', id: 'rest-until', label: t('habits.restUntil'), leaves: [], width: 'lg', extra: picker },
+      {
+        kind: 'sub',
+        id: 'rest-from',
+        label: t('habits.restFrom'),
+        leaves: [],
+        width: 'lg',
+        extra: (close) => (
+          <RestRangePicker
+            min={day}
+            onPick={(from, to) => {
+              setHabitRest(habit.id, from, to, true)
+              close()
+            }}
+          />
+        ),
+      },
     ],
   }
 }

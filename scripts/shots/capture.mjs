@@ -768,6 +768,15 @@ const SCREENS = [
   { name: 'todo-mobile-swipe', view: 'all', mobileOnly: true, swipeRight: true },
   // 今日の計画の習慣の名前から開いた詳細（上にその日の時間。時間を決めていない習慣は「時間に置く」）
   { name: 'planner-habit-detail', view: 'planner', click: '[data-habit-row] button:has-text("ジム") >> visible=true' },
+  {
+    name: 'habit-rest-from',
+    view: 'planner',
+    click: [
+      '[data-habit-row] button:has-text("ジム") >> visible=true',
+      'button:has-text("休む") >> visible=true',
+      '[role="menuitem"]:has-text("ほかの日から休む") >> visible=true',
+    ],
+  },
   // 行を左へ払って止めた状態（明日へ・削除のボタン）。今日の計画の行も同じ
   { name: 'todo-row-swipe-left', view: 'all', mobileOnly: true, swipeRowLeft: '[data-task-row] >> nth=1' },
   { name: 'planner-row-swipe-left', view: 'planner', mobileOnly: true, swipeRowLeft: '[data-task-row] >> visible=true >> nth=1' },

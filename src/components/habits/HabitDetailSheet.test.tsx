@@ -70,4 +70,23 @@ describe('習慣の詳細の下のボタン', () => {
     await user.click(screen.getByRole('button', { name: 'Delete' }))
     expect(useTaskStore.getState().habits.find((h) => h.id === 'lunch')?.deletedAt).toBeTruthy()
   })
+
+  it('「ほかの日から休む」で休み始める日と終わりの日を続けて選べる（#757）', async () => {
+    const user = userEvent.setup()
+    useTaskStore.setState({ habits: [habit] })
+    const { container } = render(
+      <HabitDetailSheet habit={habit} habitRecords={buildHabitRecordIndex([])} todayKey="2026-10-26" closing={false} onClose={() => {}} />,
+    )
+    await user.click(screen.getByRole('button', { name: 'Rest' }))
+    await user.click(screen.getByRole('menuitem', { name: /Rest from another day/ }))
+    const day = (key: string) => container.ownerDocument.querySelector<HTMLButtonElement>(`button[data-day="${key}"]`)!
+    // 今日より前は選べない
+    expect(day('2026-10-25').disabled).toBe(true)
+    await user.click(day('2026-10-28'))
+    expect(screen.getByText(/rest until/)).toBeInTheDocument()
+    // 始まりより前は選べない
+    expect(day('2026-10-27').disabled).toBe(true)
+    await user.click(day('2026-10-30'))
+    expect(useTaskStore.getState().habits.find((h) => h.id === 'lunch')?.restDates).toEqual(['2026-10-28', '2026-10-29', '2026-10-30'])
+  })
 })
