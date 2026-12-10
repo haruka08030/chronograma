@@ -1,5 +1,6 @@
 import type { Task } from '../types/task'
 import type { TaskList } from '../types/list'
+import { NO_LABEL } from './todoColorLabels'
 
 /** 優先度の絞り込み: `high` は高だけ、`medium` は中以上 */
 export type PriorityFilter = 'high' | 'medium'
@@ -7,12 +8,12 @@ export type PriorityFilter = 'high' | 'medium'
 export type EstimateFilter = 'set' | 15 | 30 | 60
 
 /**
- * To-Do の絞り込み（今日やる候補・To-Do 一覧・完了済みで共通）。`null` は指定なし。
- * 画面ごとに使う項目だけ持つ（To-Do 一覧は優先度・見積もりだけ、など）
+ * To-Do の絞り込み（今日やる候補・To-Do 一覧・カレンダーの時間未定・完了済みで共通）。`null` は指定なし。
+ * どの項目も 1 つを選ぶ（項目どうしは両方に当てはまるもの）。画面ごとに使う項目だけ持つ
  */
 export interface TaskFilter {
   listId: string | null
-  /** 色ラベル（`#RRGGBB` 大文字） */
+  /** 色ラベル（`#RRGGBB` 大文字、`NO_LABEL` はラベルなし） */
   color: string | null
   tag: string | null
   priority: PriorityFilter | null
@@ -21,10 +22,17 @@ export interface TaskFilter {
 
 export type TaskFilterKey = keyof TaskFilter
 
-/** To-Do 一覧の絞り込み（リスト・ラベルは左のパネルで選ぶので、ここは優先度・見積もりだけ） */
-export type TodoFilter = Pick<TaskFilter, 'priority' | 'estimate'>
-export const TODO_FILTER_KEYS = ['priority', 'estimate'] as const satisfies readonly TaskFilterKey[]
-export const NO_TODO_FILTER: TodoFilter = { priority: null, estimate: null }
+/** To-Do 一覧の絞り込み（リスト・ラベルは左のパネルで選ぶので、ここはタグ・優先度・見積もり） */
+export type TodoFilter = Pick<TaskFilter, 'tag' | 'priority' | 'estimate'>
+export const TODO_FILTER_KEYS = ['tag', 'priority', 'estimate'] as const satisfies readonly TaskFilterKey[]
+/** いつか・チェックリストは優先度・見積もりを持たないので、タグだけ */
+export const UNPLANNED_FILTER_KEYS = ['tag'] as const satisfies readonly TaskFilterKey[]
+export const NO_TODO_FILTER: TodoFilter = { tag: null, priority: null, estimate: null }
+
+/** カレンダーの時間未定の To-Do の絞り込み */
+export type DockFilter = Pick<TaskFilter, 'color' | 'tag' | 'priority' | 'estimate'>
+export const DOCK_FILTER_KEYS = ['color', 'tag', 'priority', 'estimate'] as const satisfies readonly TaskFilterKey[]
+export const NO_DOCK_FILTER: DockFilter = { color: null, tag: null, priority: null, estimate: null }
 
 /** 完了した日の期間: 今日を入れて過去 n 日 */
 export type PeriodFilter = 7 | 30
@@ -46,14 +54,14 @@ export function inPeriod(dayKey: string, todayKey: string, period: PeriodFilter 
   return dayKey >= from.toISOString().slice(0, 10)
 }
 
-/** 開いている画面に効く To-Do 一覧の絞り込み。いつか・チェックリストは優先度・見積もりを持たないので効かせない */
+/** 開いている画面に効く To-Do 一覧の絞り込み。いつか・チェックリストは優先度・見積もりを持たないので、タグだけ効かせる */
 export function todoFilterFor(
   lists: readonly Pick<TaskList, 'id' | 'kind'>[],
   selectedListId: string | null,
   todoFilter: TodoFilter,
-): TodoFilter | undefined {
+): TodoFilter {
   const kind = selectedListId ? (lists.find((l) => l.id === selectedListId)?.kind ?? 'tasks') : 'tasks'
-  return kind === 'tasks' ? todoFilter : undefined
+  return kind === 'tasks' ? todoFilter : { ...NO_TODO_FILTER, tag: todoFilter.tag }
 }
 
 /** 優先度の並び（高いほど小さい） */
@@ -72,7 +80,7 @@ export function hasTaskFilter(filter: Partial<TaskFilter>): boolean {
 export function matchesTaskFilter(task: Task, filter: Partial<TaskFilter>): boolean {
   const { listId, color, tag, priority, estimate } = filter
   if (listId && task.listId !== listId) return false
-  if (color && task.color?.toUpperCase() !== color) return false
+  if (color === NO_LABEL ? task.color : color && task.color?.toUpperCase() !== color) return false
   if (tag && !task.tags.includes(tag)) return false
   if (priority && (PRIORITY_ORDER[task.priority] ?? 3) > PRIORITY_ORDER[priority]) return false
   if (estimate !== null && estimate !== undefined) {

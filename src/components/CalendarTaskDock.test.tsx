@@ -6,7 +6,7 @@ import { INBOX_LIST_ID } from '../store/storeConstants'
 import { CalendarTaskDock } from './CalendarTaskDock'
 
 describe('CalendarTaskDock: ラベルで絞る', () => {
-  it('時刻の無い To-Do の色ごとのチップと「ラベルなし」で絞り、もう一度押すとすべてに戻る', () => {
+  it('じょうごのラベルと「ラベルなし」で絞り、チップの × で外す', () => {
     const at = (title: string, color: string | null, order: number) => ({
       ...makeTask({ title, listId: INBOX_LIST_ID, color: color ?? undefined }, order),
       id: title,
@@ -30,13 +30,22 @@ describe('CalendarTaskDock: ラベルで絞る', () => {
     render(<CalendarTaskDock />)
     // 時刻のある予定の色は出さない
     expect(screen.queryByRole('button', { name: 'Lavender' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Tomato' }))
+    // To-Do 一覧と同じじょうごから 1 つ選ぶ
+    const pick = (name: string) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Filter to-dos without a time' }))
+      fireEvent.click(screen.getByRole('menuitem', { name: /^Filter by label/ }))
+      fireEvent.click(screen.getByRole('menuitem', { name }))
+    }
+    pick('Tomato')
     expect(screen.getByText('Essay')).toBeInTheDocument()
     expect(screen.queryByText('Slides')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'No label' }))
+    // 覚えておく（閉じて開き直しても同じ）
+    expect(useTaskStore.getState().calendarDockFilter.color).toBe('#D50000')
+    pick('No label')
     expect(screen.getByText('Laundry')).toBeInTheDocument()
     expect(screen.queryByText('Essay')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'No label' }))
+    // チップの × で外す
+    fireEvent.click(screen.getByRole('button', { name: /No label/ }))
     expect(screen.getByText('Slides')).toBeInTheDocument()
   })
 })

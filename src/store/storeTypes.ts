@@ -23,7 +23,7 @@ import type { DueItem } from '../lib/dues'
 import type { SeriesRule, SeriesScope } from '../lib/eventSeries'
 import type { DayMoods, Mood } from '../lib/dayMood'
 import type { CandidateView } from '../lib/plannerCandidates'
-import type { CompletedFilter, TodoFilter } from '../lib/taskFilter'
+import type { CompletedFilter, DockFilter, TodoFilter } from '../lib/taskFilter'
 import type { SyncErrorReason, SyncState } from '../types/sync'
 import type { WeekStartDay } from '../lib/weekStart'
 import type { QuickAddPrefill } from '../lib/shareTarget'
@@ -119,8 +119,10 @@ export interface TaskState {
   sectionGrouping: SectionGrouping
   /** 今日の計画の「今日やる候補」の並び順・絞り込み */
   plannerCandidateView: CandidateView
-  /** To-Do 一覧の絞り込み（優先度・見積もり。リスト・ビューをまたいで同じ） */
-  todoFilter: TodoFilter
+  /** To-Do 一覧の絞り込み（タグ・優先度・見積もり）。並び順と同じくリスト・ビュー・色ラベルごと（鍵は `sortKeyOf`、読むのは `openTodoFilter`） */
+  todoFilterByKey: Record<string, TodoFilter>
+  /** カレンダーの時間未定の To-Do の絞り込み */
+  calendarDockFilter: DockFilter
   /** 完了済みの絞り込み（リスト・ラベル・期間） */
   completedFilter: CompletedFilter
   /**
@@ -131,7 +133,6 @@ export interface TaskState {
   quickAddRequested: boolean
   /** 共有（share_target）から開いたとき、追加欄に入れておく中身。追加欄が読んだら消す */
   quickAddPrefill: QuickAddPrefill | null
-  filterTag: string | null
   /** To‑Do を色（ラベル）で絞っているときの `#RRGGBB`（大文字）。「すべて」と組み合わせて「ラベルを開いた」状態になる */
   filterColor: string | null
   /** 締切の前の通知（前日 20:00 ＋ 時刻つきは 3 時間前） */
@@ -320,7 +321,6 @@ export interface TaskState {
   selectListSection: (listId: string, sectionId: string) => void
   clearSectionScrollTarget: () => void
   /** リストを開いてタグで絞る（サイドバーの Canvas の科目タグ） */
-  selectListTag: (listId: string, tag: string) => void
   setCalendarMode: (mode: CalendarMode) => void
   setSelectedCalendarDateKey: (key: string) => void
   setPlannerDateKey: (key: string) => void
@@ -332,13 +332,16 @@ export interface TaskState {
   /** 今日やる候補の並び順・絞り込みを変える（渡した項目だけ） */
   setPlannerCandidateView: (patch: Partial<CandidateView>) => void
   /** To-Do 一覧の絞り込みを変える（渡した項目だけ） */
+  /** 開いているリスト・ビューの絞り込みを替える */
   setTodoFilter: (patch: Partial<TodoFilter>) => void
+  setCalendarDockFilter: (patch: Partial<DockFilter>) => void
   /** 完了済みの絞り込みを変える（渡した項目だけ） */
   setCompletedFilter: (patch: Partial<CompletedFilter>) => void
   /** 追加欄を開いてフォーカスする。`prefill` があれば欄に入れておく（足すのは利用者が確かめてから） */
   requestQuickAdd: (prefill?: QuickAddPrefill | null) => void
   clearQuickAddRequest: () => void
-  setFilterTag: (tag: string | null) => void
+  /** 行のタグを押した: 開いている一覧をそのタグで絞る（検索結果から押したら検索を抜ける） */
+  filterByTag: (tag: string) => void
   /** To‑Do の色ラベルを開く（「すべて」をその色で絞る） */
   selectColor: (hex: string) => void
 

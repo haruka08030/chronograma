@@ -2161,7 +2161,7 @@ export default {
   },
   calendarDock: {
     unscheduled: 'Tasks without a time',
-    labelFilter: 'Filter by label',
+    filterMenu: 'Filter to-dos without a time',
     empty: 'No tasks',
   },
   weekCalendar: {

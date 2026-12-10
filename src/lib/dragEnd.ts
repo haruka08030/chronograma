@@ -10,7 +10,7 @@ import { unplannedListIds } from './listKind'
 import { buildReorderedActiveRootIdsForGroup, getOrderedActiveRootTasksForDnD, parseSectionDropId } from './mainListTasks'
 import { DRAGSEC_PREFIX, DROPSEC_PREFIX, parseSectionReorderId } from './sectionReorderDnD'
 import { SUBTASK_PREFIX, parseSubtaskDragId } from './subtaskDnD'
-import { sortKeyOf, sortModeOf } from './todoSurfaceView'
+import { openTodoFilter, sortKeyOf, sortModeOf } from './todoSurfaceView'
 import { canNestUnder } from './taskDepth'
 import { todoFilterFor } from './taskFilter'
 import { isIndentIntent, isOutdentIntent } from './taskDragIntent'
@@ -127,13 +127,12 @@ export function applyDragEnd(event: DragEndEvent) {
       selectedView: state.selectedView,
       selectedListId: state.selectedListId,
       sortMode: sortModeOf(state.sortByKey, sortKeyOf(state.selectedListId, state.selectedView, state.filterColor)),
-      filterTag: state.filterTag,
       filterColor: state.filterColor,
       sections: state.sections,
       listOrderById: new Map(state.lists.map((l) => [l.id, l.order])),
       excludedListIds: unplannedListIds(state.lists),
-      // 一覧と同じ行で並べ直す（じょうごの絞り込みは To-Do のリスト・ビューだけ）
-      taskFilter: todoFilterFor(state.lists, state.selectedListId, state.todoFilter),
+      // 一覧と同じ行で並べ直す
+      taskFilter: todoFilterFor(state.lists, state.selectedListId, openTodoFilter(state)),
     })
     const built = buildReorderedActiveRootIdsForGroup(currentOrdered, taskId, overId, group, state.sections, state.selectedListId)
     if (built) state.reorderManualRootTasks(built.orderedIds, built.sectionUpdate)

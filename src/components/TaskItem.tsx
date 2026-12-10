@@ -87,6 +87,7 @@ export const TaskItem = memo(function TaskItem({
   compact = false,
   calendarState,
   onMenu,
+  onTagClick,
 }: {
   task: Task
   onClick?: () => void
@@ -128,6 +129,8 @@ export const TaskItem = memo(function TaskItem({
   calendarState?: PlanVisualState
   /** 右クリック・長押しのメニュー（無ければ To-Do のメニュー。カレンダーは予定なら予定のメニュー、`openCalendarItemMenu`） */
   onMenu?: (p: { clientX: number; clientY: number }) => void
+  /** 行のタグを押したとき（無ければ To-Do 一覧をそのタグで絞る、`filterByTag`） */
+  onTagClick?: (tag: string) => void
 }) {
   const { t, i18n } = useTranslation()
   // 締切の言葉と色（「明日まで」「1日遅れ」）は今日で変わるので、行は memo でも日をまたいだら描き直す
@@ -139,7 +142,7 @@ export const TaskItem = memo(function TaskItem({
   const updateTask = useTaskStore((s) => s.updateTask)
   const archiveTask = useTaskStore((s) => s.archiveTask)
   const deleteTasks = useTaskStore((s) => s.deleteTasks)
-  const setFilterTag = useTaskStore((s) => s.setFilterTag)
+  const filterByTag = useTaskStore((s) => s.filterByTag)
   const showMoveBanner = useTaskStore((s) => s.showMoveBanner)
   const deferredComplete = useDeferredComplete(toggleTask)
   /** 押した直後は、完了の欄へ移る前からこの行を完了の見た目にする */
@@ -575,7 +578,7 @@ export const TaskItem = memo(function TaskItem({
                       key={tag}
                       onClick={(e) => {
                         e.stopPropagation()
-                        setFilterTag(tag)
+                        ;(onTagClick ?? filterByTag)(tag)
                       }}
                       className={chipClass({ variant: 'fill', hover: true })}
                     >

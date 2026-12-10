@@ -836,6 +836,20 @@ const SCREENS = [
     view: 'all',
     click: [TODO_FILTER, '[role=menu] >> text=優先度で絞る >> visible=true', '[role=menu] >> text=高のみ >> visible=true'],
   },
+  // じょうごのタグ（#737）: 今ある一覧の To-Do のタグから 1 つ
+  {
+    name: 'todo-filter-tag-menu',
+    view: 'all',
+    taskPatch: { s1: { tags: ['統計学'] }, s2: { tags: ['資格勉強', '中国語'] }, s5: { tags: ['ゼミ'] } },
+    click: [TODO_FILTER, '[role=menu] >> text=タグで絞る >> visible=true'],
+  },
+  {
+    name: 'calendar-dock-filtered',
+    view: 'calendar',
+    taskPatch: { s1: { tags: ['統計学'] }, s5: { tags: ['ゼミ'] } },
+    state: { calendarDockFilter: { color: null, tag: 'ゼミ', priority: null, estimate: null } },
+    click: 'button[aria-pressed]',
+  },
   { name: 'todo-label-sort-menu', view: 'all', mobileClick: OPEN_LISTS, click: [LABEL_JOBHUNT, SORT_BUTTON] },
   { name: 'someday-sort-menu', list: 'seed-someday', click: SORT_BUTTON },
   // 手動以外に変えたあと（つまみの幅を空けたまま、行の文字の位置が手動と同じ）
@@ -1453,7 +1467,7 @@ const SCREENS = [
     name: 'todo-add-keeps-filter',
     view: 'all',
     query: '?view=all&tag=%E6%95%B0%E5%AD%A6',
-    state: { todoFilter: { priority: 'high', estimate: null } },
+    state: { todoFilterByKey: { 'view:all': { tag: '数学', priority: 'high', estimate: null } } },
     taskPatch: { s1: { tags: ['数学'], priority: 'high' } },
     typeInto: { selector: '[data-quickadd]', text: '線形代数の問題集' },
   },

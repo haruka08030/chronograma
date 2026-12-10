@@ -15,7 +15,6 @@ export interface MainListTasksInput {
   selectedView: SmartView | null
   selectedListId: string | null
   sortMode: SortMode
-  filterTag: string | null
   /** 色ラベルで絞るときの `#RRGGBB`（タスク自身の色。リストの色は見ない） */
   filterColor?: string | null
   sections: ListSection[]
@@ -23,7 +22,7 @@ export interface MainListTasksInput {
   listOrderById?: Map<string, number>
   /** いつか / チェックリストのリスト ID。スマートビュー（今日・近日中・期限切れ・すべて）から外す */
   excludedListIds?: ReadonlySet<string>
-  /** 優先度・見積もりなどの絞り込み（To-Do 一覧のじょうご） */
+  /** タグ・優先度・見積もりの絞り込み（To-Do 一覧のじょうご） */
   taskFilter?: Partial<TaskFilter>
 }
 
@@ -38,7 +37,7 @@ function byDue(a: Task, b: Task): number {
 
 /** TaskList と同じ条件でルートタスクを絞り・ソート（子タスクは含まない） */
 export function getFilteredRootTasks(input: MainListTasksInput): Task[] {
-  const { tasks, selectedView, selectedListId, sortMode, filterTag, filterColor, excludedListIds, taskFilter } = input
+  const { tasks, selectedView, selectedListId, sortMode, filterColor, excludedListIds, taskFilter } = input
   // 予定（完了の丸の無いもの）は To-Do の一覧に出さない（カレンダーで見る）
   let result = tasks.filter((t) => t.parentId === null && isActiveTask(t) && !isEventTask(t))
   // Wish や買い物は期限・予定のビューに混ぜない（そのリストを開けば見える）
@@ -70,10 +69,6 @@ export function getFilteredRootTasks(input: MainListTasksInput): Task[] {
     // all
   } else if (selectedListId) {
     result = result.filter((t) => t.listId === selectedListId)
-  }
-
-  if (filterTag) {
-    result = result.filter((t) => t.tags?.includes(filterTag))
   }
 
   if (taskFilter && hasTaskFilter(taskFilter)) {

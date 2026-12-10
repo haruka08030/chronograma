@@ -67,7 +67,8 @@ export const VIEW_KEYS = [
   'sortByKey',
   'sectionGrouping',
   'plannerCandidateView',
-  'todoFilter',
+  'todoFilterByKey',
+  'calendarDockFilter',
   'completedFilter',
 ] as const satisfies readonly (keyof TaskState)[]
 
@@ -76,7 +77,6 @@ export const TRANSIENT_KEYS = [
   'selectedCalendarDateKey',
   'plannerDateKey',
   'habitsDateKey',
-  'filterTag',
   'filterColor',
   'quickAddSectionId',
   'searchQuery',

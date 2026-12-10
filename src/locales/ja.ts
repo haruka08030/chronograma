@@ -2065,7 +2065,7 @@ export default {
   },
   calendarDock: {
     unscheduled: '時間が未定の To-Do',
-    labelFilter: 'ラベルで絞る',
+    filterMenu: '時間が未定の To-Do の絞り込み',
     empty: 'To-Do がありません',
   },
   weekCalendar: {

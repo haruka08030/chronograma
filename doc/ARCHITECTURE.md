@@ -45,7 +45,7 @@
 - OGP: `index.html` の `og:*` / `twitter:*`。画像 `public/og.png`（1200×630）は `npm run og`（`scripts/og/render.mjs`）。`og:url`・`og:image`・`twitter:image` はビルドで `SITE_URL`、無ければ `VERCEL_PROJECT_PRODUCTION_URL` を前に付けた絶対 URL（`src/lib/ogMeta.ts`、`vite.config.ts` の `ogAbsoluteUrls`）
 - `public/sw.js`: 画面はネットワーク優先・失敗時キャッシュ、`/assets/` はキャッシュ優先。別オリジン（Supabase / Google）は触らない。`push` で通知、`notificationclick` で既存ウィンドウへ `open-view` を postMessage（無ければ新しく開く）
 - `src/lib/pwa.ts`: SW 登録（本番ビルドのみ）、`beforeinstallprompt` と `promptInstall`、起動 URL（`?record=` / `as` / `launch`・`?add=1`・`?start=last`）を `consumeLaunch` で読んで消す（`boot.tsx`）。`?start=last` は `lib/quickStart.ts`（`useQuickStartLaunch`）、共有の中身は `lib/shareTarget.ts` の `sharedQuickAdd` → `requestQuickAdd(prefill)`
-- URL と履歴: `src/lib/urlHistory.ts` の `setupUrlHistory()`（`boot.tsx`）。画面の状態の持ち主はストア（`selectedView`・`selectedListId`・`filterTag`・`filterColor`）で、URL はその写し。形は `/?view=<SmartView>` か `/?list=<リスト id>`（＋`&tag=`・`&color=`）、解釈と組み立ては `src/lib/viewUrl.ts`（前の名前 `activity-log` → `planner`、`plan-vs-actual` → `calendar` を読み替える）。パスは常に `/` なので `vercel.json` の書き換えは不要
+- URL と履歴: `src/lib/urlHistory.ts` の `setupUrlHistory()`（`boot.tsx`）。画面の状態の持ち主はストア（`selectedView`・`selectedListId`・`filterColor` と、その画面の `todoFilterByKey` のタグ）で、URL はその写し。形は `/?view=<SmartView>` か `/?list=<リスト id>`（＋`&tag=`・`&color=`）、解釈と組み立ては `src/lib/viewUrl.ts`（前の名前 `activity-log` → `planner`、`plan-vs-actual` → `calendar` を読み替える）。パスは常に `/` なので `vercel.json` の書き換えは不要
 
 ## エントリ
 

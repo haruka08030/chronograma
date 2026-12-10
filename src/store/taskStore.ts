@@ -99,7 +99,7 @@ import { pendingAddsAfterImport } from '../lib/labelPendingAdds'
 import { clearBaseline } from '../lib/syncMerge'
 import { readViewState } from './viewState'
 import { DEFAULT_CANDIDATE_VIEW } from '../lib/plannerCandidates'
-import { NO_COMPLETED_FILTER, NO_TODO_FILTER } from '../lib/taskFilter'
+import { NO_COMPLETED_FILTER, NO_DOCK_FILTER } from '../lib/taskFilter'
 import { reportFailure } from '../lib/errorReport'
 import { releaseOldestBackup } from '../lib/autoBackup'
 import { flushPendingEdits } from '../lib/pendingEdits'
@@ -169,7 +169,8 @@ export const useTaskStore = create<TaskState>()(
         sortByKey: {} as Record<string, SortMode>,
         sectionGrouping: { lists: true, dueViews: false } as SectionGrouping,
         plannerCandidateView: DEFAULT_CANDIDATE_VIEW,
-        todoFilter: NO_TODO_FILTER,
+        todoFilterByKey: {},
+        calendarDockFilter: NO_DOCK_FILTER,
         completedFilter: NO_COMPLETED_FILTER,
         recentDeletes: [],
         moveBannerText: null as string | null,
@@ -184,7 +185,6 @@ export const useTaskStore = create<TaskState>()(
         dataOwner: null as string | null,
         quickAddRequested: false,
         quickAddPrefill: null,
-        filterTag: null,
         filterColor: null,
         notificationsEnabled: false,
         recordPrompts: false,

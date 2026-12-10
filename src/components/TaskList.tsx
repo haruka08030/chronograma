@@ -2,7 +2,7 @@ import { useMemo, useState, useRef, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTaskStore } from '../store/taskStore'
 import { IntegrationReconnectLines } from './IntegrationReconnectLines'
-import { isTodoSurfaceView, sortKeyOf, sortModeOf } from '../lib/todoSurfaceView'
+import { isTodoSurfaceView, openTodoFilter, sortKeyOf, sortModeOf } from '../lib/todoSurfaceView'
 import { isActiveTask } from '../lib/taskLifecycle'
 import { displayListName } from '../lib/displayListName'
 import { colorLabelText } from '../lib/todoColorLabels'
@@ -67,14 +67,13 @@ export function TaskList({
   // 並び順はリスト・ビュー・色ラベルごと
   const sortMode = useTaskStore((s) => sortModeOf(s.sortByKey, sortKeyOf(s.selectedListId, s.selectedView, s.filterColor)))
   const sectionGrouping = useTaskStore((s) => s.sectionGrouping)
-  const filterTag = useTaskStore((s) => s.filterTag)
   const filterColor = useTaskStore((s) => s.filterColor)
-  const todoFilter = useTaskStore((s) => s.todoFilter)
+  const todoFilter = useTaskStore(openTodoFilter)
   const setTodoFilter = useTaskStore((s) => s.setTodoFilter)
   const requestQuickAdd = useTaskStore((s) => s.requestQuickAdd)
-  // じょうごの絞り込み（優先度・見積もり）は To-Do のリスト・ビューだけ
+  // じょうごの絞り込み（リスト・ビューごと）。いつか・チェックリストはタグだけ
   const taskFilter = useMemo(() => todoFilterFor(lists, selectedListId, todoFilter), [lists, selectedListId, todoFilter])
-  const filtering = taskFilter !== undefined && hasTaskFilter(taskFilter)
+  const filtering = hasTaskFilter(taskFilter)
   const toggleTask = useTaskStore((s) => s.toggleTask)
   const addTaskAfter = useTaskStore((s) => s.addTaskAfter)
   const deleteTasks = useTaskStore((s) => s.deleteTasks)
@@ -111,7 +110,6 @@ export function TaskList({
     selectedView,
     sortMode,
     sectionGrouping,
-    filterTag,
     filterColor,
     taskFilter,
   })
@@ -315,7 +313,7 @@ export function TaskList({
     todayToggleRows: listKind === 'tasks' ? (ids) => todayToggle(ids).run() : undefined,
     // S: 時間未定の行の「時間を決める」（⌘/ のメニューと同じく、やる日 → 締切の日 → 今日の空きから）
     pickTimeRow: listKind === 'tasks' ? (id) => openTimeSlotForTask(id) : undefined,
-    resetOn: [selectedListId, selectedView, filterTag, filterColor, sortMode],
+    resetOn: [selectedListId, selectedView, todoFilter.tag, filterColor, sortMode],
   })
   // 選んだものが全部済みなら「完了」は何もしないので出さない（戻すのは「操作」のメニューから）
   const selectionAllDone = useTaskStore(
@@ -393,6 +391,8 @@ export function TaskList({
           selectedList={selectedList}
           selectedListId={selectedListId}
           listKind={listKind}
+          filter={taskFilter}
+          filterPool={rows.unfiltered}
           sortMode={sortMode}
           groupingScope={groupingScope}
           groupBySection={groupBySection}

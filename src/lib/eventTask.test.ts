@@ -77,7 +77,7 @@ describe('予定は To-Do として数えない', () => {
   it('To-Do の一覧（リスト・今日・すべて）に出さない', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(`${DAY}T12:00:00`))
-    const input = { tasks, selectedListId: null, sortMode: 'manual' as const, filterTag: null, sections: [] }
+    const input = { tasks, selectedListId: null, sortMode: 'manual' as const, sections: [] }
     expect(getFilteredRootTasks({ ...input, selectedView: 'all' }).map((t) => t.id)).toEqual(['report'])
     expect(getFilteredRootTasks({ ...input, selectedView: 'today' }).map((t) => t.id)).toEqual(['report'])
     expect(getFilteredRootTasks({ ...input, selectedView: null, selectedListId: 'inbox' }).map((t) => t.id)).toEqual(['report'])

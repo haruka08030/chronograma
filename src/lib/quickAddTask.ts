@@ -13,6 +13,7 @@ import { shortUrlLabel } from './linkify'
 import { splitUrls } from './shareTarget'
 import { NO_LABEL } from './todoColorLabels'
 import { todoFilterFor } from './taskFilter'
+import { openTodoFilter } from './todoSurfaceView'
 
 export interface QuickAddOptions {
   /** リストを書かなかったときに入れるリスト。省略すると選んでいるリスト（無ければ未分類） */
@@ -67,14 +68,15 @@ export type ViewQuickAddDefaults = Pick<QuickAddOptions, 'defaultDate' | 'color'
  * 優先度の「中以上」は中、見積もりの「◯分以内」は◯分。値を決められない条件（見積もりあり・ラベルなし・近日中・締切切れ）は付けない
  */
 export function viewQuickAddDefaults(): ViewQuickAddDefaults {
-  const { selectedView, selectedListId, lists, filterColor, filterTag, todoFilter } = useTaskStore.getState()
-  const filter = todoFilterFor(lists, selectedListId, todoFilter)
+  const state = useTaskStore.getState()
+  const { selectedView, selectedListId, lists, filterColor } = state
+  const filter = todoFilterFor(lists, selectedListId, openTodoFilter(state))
   return {
     defaultDate: selectedView === 'today' ? appTodayKey() : undefined,
     color: selectedView === 'all' && filterColor && filterColor !== NO_LABEL ? filterColor : undefined,
-    tags: filterTag ? [filterTag] : undefined,
-    priority: filter?.priority ?? undefined,
-    estimateMinutes: typeof filter?.estimate === 'number' ? filter.estimate : undefined,
+    tags: filter.tag ? [filter.tag] : undefined,
+    priority: filter.priority ?? undefined,
+    estimateMinutes: typeof filter.estimate === 'number' ? filter.estimate : undefined,
   }
 }
 

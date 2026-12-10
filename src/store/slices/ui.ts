@@ -1,12 +1,11 @@
 /** 画面の選択・絞り込み・トーストなど、表示の状態 */
-import { isTodoSurfaceView, sortKeyOf } from '../../lib/todoSurfaceView'
+import { isTodoSurfaceView, sortKeyOf, withTodoFilter } from '../../lib/todoSurfaceView'
 import type { TaskState } from '../storeTypes'
 import type { SliceContext } from './sliceTypes'
 
 type UiActions = Pick<
   TaskState,
   | 'selectList'
-  | 'selectListTag'
   | 'selectView'
   | 'selectColor'
   | 'openSettingsWithScroll'
@@ -23,7 +22,8 @@ type UiActions = Pick<
   | 'setPlannerCandidateView'
   | 'setTodoFilter'
   | 'setCompletedFilter'
-  | 'setFilterTag'
+  | 'setCalendarDockFilter'
+  | 'filterByTag'
   | 'requestQuickAdd'
   | 'clearQuickAddRequest'
   | 'showMoveBanner'
@@ -36,7 +36,6 @@ export function createUiSlice({ set, get, undo }: SliceContext): UiActions {
   const { pushUndo } = undo
   return {
     // 色ラベルの絞り込みはラベルを開いている間だけ。別のリスト・ビューへ移ったら外す
-    // リストを開き直したらタグの絞り込みも外す（サイドバーの科目タグから戻れるように）
     selectList: (id) =>
       set({
         selectedListId: id,
@@ -44,16 +43,6 @@ export function createUiSlice({ set, get, undo }: SliceContext): UiActions {
         quickAddSectionId: null,
         settingsScrollTarget: null,
         filterColor: null,
-        filterTag: null,
-      }),
-    selectListTag: (listId, tag) =>
-      set({
-        selectedListId: listId,
-        selectedView: null,
-        quickAddSectionId: null,
-        settingsScrollTarget: null,
-        filterColor: null,
-        filterTag: tag,
       }),
     selectView: (view) =>
       set({
@@ -110,12 +99,18 @@ export function createUiSlice({ set, get, undo }: SliceContext): UiActions {
             : { ...s.sectionGrouping, [scope]: on },
       })),
     setPlannerCandidateView: (patch) => set((s) => ({ plannerCandidateView: { ...s.plannerCandidateView, ...patch } })),
-    setTodoFilter: (patch) => set((s) => ({ todoFilter: { ...s.todoFilter, ...patch } })),
+    setTodoFilter: (patch) =>
+      set((s) => ({
+        todoFilterByKey: withTodoFilter(s.todoFilterByKey, sortKeyOf(s.selectedListId, s.selectedView, s.filterColor), patch),
+      })),
+    setCalendarDockFilter: (patch) => set((s) => ({ calendarDockFilter: { ...s.calendarDockFilter, ...patch } })),
     setCompletedFilter: (patch) => set((s) => ({ completedFilter: { ...s.completedFilter, ...patch } })),
-    setFilterTag: (tag) => {
-      pushUndo()
+    filterByTag: (tag) => {
+      // カレンダーなど一覧でない画面から押したら「すべて」を絞って開く
+      if (!isTodoSurfaceView(get().selectedView)) get().selectView('all')
+      get().setTodoFilter({ tag })
       // タグで絞るのは一覧なので、検索結果から押したら検索を抜ける
-      set(tag ? { filterTag: tag, searchQuery: '' } : { filterTag: null })
+      set({ searchQuery: '' })
     },
     requestQuickAdd: (prefill) => {
       const s = get()

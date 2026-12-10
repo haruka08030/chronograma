@@ -43,7 +43,6 @@ describe('同じ order の行の並び（#357）', () => {
       selectedView: null,
       selectedListId: 'inbox',
       sortMode: 'manual' as const,
-      filterTag: null,
       sections: [],
     })
     const deviceA = getFilteredRootTasks(input(rows)).map((t) => t.id)

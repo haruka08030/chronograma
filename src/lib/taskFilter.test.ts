@@ -18,12 +18,12 @@ describe('To-Do 一覧の絞り込み', () => {
     { id: 'school', kind: 'tasks' as const },
     { id: 'wish', kind: 'someday' as const },
   ]
-  const filter = { priority: 'high' as const, estimate: null }
+  const filter = { tag: '数学', priority: 'high' as const, estimate: null }
 
-  it('To-Do のリスト・ビューには効かせ、いつか・チェックリストには効かせない', () => {
+  it('To-Do のリスト・ビューには効かせ、いつか・チェックリストにはタグだけ効かせる', () => {
     expect(todoFilterFor(lists, 'school', filter)).toBe(filter)
     expect(todoFilterFor(lists, null, filter)).toBe(filter)
-    expect(todoFilterFor(lists, 'wish', filter)).toBeUndefined()
+    expect(todoFilterFor(lists, 'wish', filter)).toEqual({ tag: '数学', priority: null, estimate: null })
   })
 
   it('絞り込み以外の項目（並び順）は「絞り込み中」に数えない', () => {
