@@ -180,7 +180,7 @@ function HabitRow({
       ) : (
         <button
           type="button"
-          onClick={() => requestHabitDetail(h.id)}
+          onClick={() => requestHabitDetail(h.id, dateKey)}
           className={`min-w-0 flex-1 truncate py-2.5 text-left text-[15px] outline-none focus-visible:underline ${nameTone}`}
         >
           {h.title}

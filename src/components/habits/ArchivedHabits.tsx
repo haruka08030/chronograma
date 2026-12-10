@@ -4,10 +4,10 @@ import type { Habit } from '../../types/habit'
 import { colorVars } from '../../lib/logCategoryColors'
 import { buttonClass } from '../ui/buttonClass'
 import { DisclosureButton } from '../ui/Disclosure'
-import { RestoreIcon } from '../icons'
+import { RestoreIcon, TrashIcon } from '../icons'
 import type { HabitMenuProps } from './useHabitMenu'
 
-/** 習慣の画面の下の「アーカイブ N 件」（閉じた状態）。行の「戻す」と、右クリック（長押し）で戻す・削除 */
+/** 習慣の画面の下の「アーカイブ N 件」（閉じた状態）。行の「戻す」とゴミ箱（削除。元に戻す付き）。右クリック（長押し）のメニューも同じ */
 export function ArchivedHabits({
   habits,
   open,
@@ -21,6 +21,7 @@ export function ArchivedHabits({
 }) {
   const { t } = useTranslation()
   const restoreHabit = useTaskStore((s) => s.restoreHabit)
+  const deleteHabit = useTaskStore((s) => s.deleteHabit)
   return (
     <section>
       <DisclosureButton tone="muted" open={open} onToggle={onToggle} className="-ml-3">
@@ -35,6 +36,14 @@ export function ArchivedHabits({
               <button type="button" onClick={() => restoreHabit(h.id)} className={buttonClass({ variant: 'ghost', size: 'xs' })}>
                 <RestoreIcon className="h-3.5 w-3.5" />
                 {t('habits.restore')}
+              </button>
+              <button
+                type="button"
+                onClick={() => deleteHabit(h.id)}
+                aria-label={t('common.delete')}
+                className={buttonClass({ variant: 'ghost', size: 'xs' })}
+              >
+                <TrashIcon className="h-3.5 w-3.5" />
               </button>
             </li>
           ))}

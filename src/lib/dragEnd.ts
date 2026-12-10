@@ -1,3 +1,4 @@
+import { outdentTask } from './taskOutdent'
 import type { DragEndEvent } from '@dnd-kit/core'
 import { useTaskStore } from '../store/taskStore'
 import { TASK_PREFIX, type TaskRootDragData } from '../components/SortableTaskItem'
@@ -50,24 +51,7 @@ export function applyDragEnd(event: DragEndEvent) {
 
       // 左ドラッグ = 1 段上げる（サブタスクのみ）
       if (isOutdentIntent(event.delta) && activeId.startsWith(SUBTASK_PREFIX)) {
-        const moved = state.tasks.find((t) => t.id === movedId)
-        const parent = moved?.parentId ? state.tasks.find((t) => t.id === moved.parentId) : null
-        if (moved?.parentId && parent) {
-          if (parent.parentId != null) {
-            // 親もサブタスク → 祖父母の直下（旧親の直後）へ
-            const gpChildren = state.tasks
-              .filter((t) => t.parentId === parent.parentId && t.id !== movedId)
-              .sort(compareByOrder)
-              .map((t) => t.id)
-            const parentIdx = gpChildren.indexOf(parent.id)
-            const insertBefore = parentIdx >= 0 ? (gpChildren[parentIdx + 1] ?? null) : null
-            state.moveSubtaskInList(movedId, parent.parentId, insertBefore)
-          } else {
-            // 親がルート → ルートへ昇格
-            state.promoteSubtaskToRoot(movedId)
-          }
-          return
-        }
+        if (outdentTask(movedId)) return
       }
     }
   }

@@ -8,6 +8,16 @@ export const DEFAULT_HOUR_HEIGHT = 60
 export const MIN_HOUR_HEIGHT = 30
 export const MAX_HOUR_HEIGHT = 180
 const HOUR_HEIGHT_KEY = 'chronograma_hour_height'
+/** 設定の「1 時間の高さ」で選べる高さ（ピンチで変えた高さは一番近いものを選んだ印にする） */
+export const HOUR_HEIGHT_PRESETS = { compact: 40, normal: DEFAULT_HOUR_HEIGHT, roomy: 96 } as const
+export type HourHeightPreset = keyof typeof HOUR_HEIGHT_PRESETS
+export function nearestHourHeightPreset(px: number): HourHeightPreset {
+  let best: HourHeightPreset = 'normal'
+  for (const k of Object.keys(HOUR_HEIGHT_PRESETS) as HourHeightPreset[]) {
+    if (Math.abs(HOUR_HEIGHT_PRESETS[k] - px) < Math.abs(HOUR_HEIGHT_PRESETS[best] - px)) best = k
+  }
+  return best
+}
 
 function readHourHeight(): number {
   try {

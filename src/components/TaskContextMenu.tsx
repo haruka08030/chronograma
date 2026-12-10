@@ -27,10 +27,14 @@ import {
   TagIcon,
   TrashIcon,
   EllipsisIcon,
+  IndentIcon,
+  OutdentIcon,
 } from './icons'
 import { DayMoveIcon } from './ui/DayMoveIcon'
 import { startTimerForTask } from '../lib/timerDrop'
 import { openTaskMenu } from '../lib/overlays'
+import { outdentTask } from '../lib/taskOutdent'
+import { getIndentTargetId } from '../lib/taskDepth'
 import { canPickTime, timeSlotDateKey } from '../lib/timeSlotTarget'
 import { toDateKey } from '../lib/dateKey'
 import { useScheduleWish } from '../hooks/useScheduleWish'
@@ -411,6 +415,34 @@ export function TaskContextMenu({
     icon: <ArchiveIcon className={ICON} />,
     run: done(() => bulk.archive(taskIds)),
   }
+  // 1 件の To-Do: 上の行のサブタスクにする / サブタスクをやめる（行を横にドラッグするのと同じ。ドラッグを知らなくてもできるように）
+  const nestTarget = targets.length === 1 && !isEventTask(targets[0]!) && !isLogTask(targets[0]!) ? targets[0]! : null
+  const nestEntries: ActionEntry[] = nestTarget
+    ? [
+        ...(kindOf(nestTarget.listId) !== 'someday' && getIndentTargetId(tasks, nestTarget.id)
+          ? [
+              {
+                kind: 'leaf' as const,
+                id: 'nest',
+                label: t('taskMenu.nestUnderAbove'),
+                icon: <IndentIcon className={ICON} />,
+                run: done(() => void useTaskStore.getState().indentTaskUnderPrevSibling(nestTarget.id)),
+              },
+            ]
+          : []),
+        ...(nestTarget.parentId
+          ? [
+              {
+                kind: 'leaf' as const,
+                id: 'unnest',
+                label: t('taskMenu.unnest'),
+                icon: <OutdentIcon className={ICON} />,
+                run: done(() => void outdentTask(nestTarget.id)),
+              },
+            ]
+          : []),
+      ]
+    : []
   const deleteEntry: ActionEntry = {
     kind: 'leaf',
     id: 'delete',
@@ -516,6 +548,7 @@ export function TaskContextMenu({
                 },
               ]
             : []),
+          ...nestEntries,
           ...labelEntry,
           ...tagEntry,
           ...(allEvents ? [] : [{ ...completeEntry, divider: true }]),

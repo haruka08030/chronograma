@@ -8,6 +8,9 @@ import { SettingsGroup, SettingsLinkRow, SettingsRow, Switch } from './settings/
 import { fieldClass } from './ui/fieldClass'
 import { formatDuration } from '../lib/timeGrid'
 import { DEFAULT_BLOCK_OPTIONS } from '../lib/defaultBlock'
+import { HOUR_HEIGHT_PRESETS, nearestHourHeightPreset, setHourHeight } from '../lib/timeGrid'
+import { useHourHeight } from '../hooks/useHourHeight'
+import { Segmented } from './ui/Segmented'
 import { recentDailyLoggedMinutes } from '../lib/weekReview'
 import { unplannedListIds } from '../lib/listKind'
 import { useAppTodayKey } from '../hooks/useAppClock'
@@ -42,6 +45,7 @@ export function DailyRhythmSettings() {
     [tasks, habits, lists, todayKey],
   )
   const defaultBlockMinutes = useTaskStore((s) => s.defaultBlockMinutes)
+  const hourHeight = useHourHeight()
   const setDefaultBlockMinutes = useTaskStore((s) => s.setDefaultBlockMinutes)
   const notificationsEnabled = useTaskStore((s) => s.notificationsEnabled)
   const toggleNotifications = useTaskStore((s) => s.toggleNotifications)
@@ -196,6 +200,15 @@ export function DailyRhythmSettings() {
               </option>
             ))}
           </select>
+        </SettingsRow>
+        {/* タイムラインの 1 時間の高さ（スマホのピンチと同じ値。ピンチを知らなくても・PC でも変えられる） */}
+        <SettingsRow label={t('settings.hourHeight')}>
+          <Segmented
+            ariaLabel={t('settings.hourHeight')}
+            value={nearestHourHeightPreset(hourHeight)}
+            options={(['compact', 'normal', 'roomy'] as const).map((k) => ({ value: k, label: t(`settings.hourHeightOptions.${k}`) }))}
+            onChange={(k) => setHourHeight(HOUR_HEIGHT_PRESETS[k])}
+          />
         </SettingsRow>
       </SettingsGroup>
     </>

@@ -17,6 +17,8 @@ export const LIFT_MOVE_PX = 8
 
 /** 浮かせられる行の印（To-Do の手動の並びの行。長押しから dnd-kit のドラッグに入る） */
 export const TOUCH_LIFT_ATTR = 'data-touch-lift'
+/** 行の中のつまみ ⠿（ここから始めたタッチは長押しで浮かせず、すぐ運ぶ） */
+export const TOUCH_GRIP_ATTR = 'data-touch-grip'
 
 export type Point = { x: number; y: number }
 /** 浮かせている間に置かれた別の指 */
@@ -30,7 +32,7 @@ export function rowIdOfTarget(target: EventTarget | null): string | null {
 
 /** 浮かせられる行の上で始まったタッチか（つまみ・見出しなどの普通のドラッグと分ける） */
 export function isTouchLiftTarget(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest(`[${TOUCH_LIFT_ATTR}]`) !== null
+  return target instanceof Element && target.closest(`[${TOUCH_GRIP_ATTR}]`) === null && target.closest(`[${TOUCH_LIFT_ATTR}]`) !== null
 }
 
 /** dnd-kit のドラッグが行の長押しから始まったか（`activatorEvent` を渡す） */

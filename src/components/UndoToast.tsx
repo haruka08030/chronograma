@@ -36,6 +36,7 @@ export function UndoToast() {
   const setGoogleUndo = useTaskStore((s) => s.setGoogleUndo)
   const undoLastOperation = useTaskStore((s) => s.undoLastOperation)
   const undoOperation = useTaskStore((s) => s.undoOperation)
+  const redoLastOperation = useTaskStore((s) => s.redoLastOperation)
   const restoreDiscardedTimer = useTaskStore((s) => s.restoreDiscardedTimer)
   const restoreCancelledSleep = useTaskStore((s) => s.restoreCancelledSleep)
   const undoDelete = useTaskStore((s) => s.undoDelete)
@@ -45,13 +46,15 @@ export function UndoToast() {
   // マウスを乗せている・フォーカスがある間は消さない（離れたら 5 秒を数え直す）。
   // Google の予定の削除は、同じ時間で Google に送るので止めない
   const [held, setHeld] = useState(false)
+  /** トーストの「元に戻す」で戻した時刻。しばらく「元に戻しました · やり直す」を出す（⌘⇧Z を知らない・キーの無いスマホでもやり直せる） */
+  const [redoAt, setRedoAt] = useState<number | null>(null)
 
   const deletedIds = recentDeletes.flatMap((b) => b.ids)
   const deletedCount = deletedIds.length
   /** 削除のトーストを優先する（ゴミ箱からの復元という別の戻し方があるため） */
   // 消したばかりの Google の予定を最優先（トーストが消えると Google に送られ、戻せなくなる）
-  const kind = googleUndo ? 'google' : deletedCount > 0 ? 'deleted' : undoBanner ? 'operation' : null
-  const bannerAt = googleUndo?.at ?? undoBanner?.at ?? 0
+  const kind = googleUndo ? 'google' : deletedCount > 0 ? 'deleted' : undoBanner ? 'operation' : redoAt ? 'redo' : null
+  const bannerAt = googleUndo?.at ?? undoBanner?.at ?? redoAt ?? 0
 
   useEffect(() => {
     if (!kind) {
@@ -64,6 +67,7 @@ export function UndoToast() {
       setVisible(false)
       if (kind === 'google') setGoogleUndo(null)
       else if (kind === 'deleted') clearDeletedTasks()
+      else if (kind === 'redo') setRedoAt(null)
       else clearUndoBanner()
     }, UNDO_WINDOW_MS)
     return () => clearTimeout(timer)
@@ -76,9 +80,11 @@ export function UndoToast() {
       ? (googleUndo?.text ?? '')
       : kind === 'deleted'
         ? deletedMessage()
-        : undoBanner
-          ? toastText(t, undoBanner.text)
-          : ''
+        : kind === 'redo'
+          ? t('undo.undone')
+          : undoBanner
+            ? toastText(t, undoBanner.text)
+            : ''
   // 消えるときも、下へ沈む動きのあいだは前の文を出しておく（押せないようにする）
   const toast = usePresence(message)
   if (toast.shown === null) return null
@@ -99,28 +105,41 @@ export function UndoToast() {
       <span className="min-w-0 line-clamp-2">{toast.shown}</span>
       <button
         onClick={() => {
+          if (kind === 'redo') {
+            redoLastOperation()
+            setRedoAt(null)
+            setVisible(false)
+            setHeld(false)
+            return
+          }
+          // 元に戻せる操作（取り消しの履歴に入るもの）を戻したら、続けて「やり直す」を出す
+          let offerRedo = false
           if (kind === 'google') {
             undoGoogleDelete()
           } else if (kind === 'deleted') {
             // トーストに出ている削除だけを戻す（あとにした別の操作は残す）。新しい削除から順に
             for (const batch of [...recentDeletes].reverse()) {
               if (batch.undoId === undefined || !undoOperation(batch.undoId)) undoDelete()
+              else offerRedo = true
             }
           } else {
             if (undoBanner?.restoreTimer) restoreDiscardedTimer()
             else if (undoBanner?.restoreSleepTimer) restoreCancelledSleep()
-            else if (undoBanner?.undoId !== undefined) undoOperation(undoBanner.undoId)
-            else undoLastOperation()
+            else if (undoBanner?.undoId !== undefined) offerRedo = undoOperation(undoBanner.undoId)
+            else offerRedo = undoLastOperation()
             clearUndoBanner()
           }
           setVisible(false)
           setHeld(false)
+          if (offerRedo) setRedoAt(Date.now())
         }}
         className={toastButtonClass()}
       >
-        {t('undo.button')}
+        {kind === 'redo' ? t('shortcuts.redo') : t('undo.button')}
       </button>
-      <span className="ml-1 hidden shrink-0 text-xs text-zinc-400 dark:text-zinc-500 sm:inline">{shortcutLabel(['mod', 'Z'])}</span>
+      <span className="ml-1 hidden shrink-0 text-xs text-zinc-400 dark:text-zinc-500 sm:inline">
+        {kind === 'redo' ? shortcutLabel(['mod', 'Shift', 'Z']) : shortcutLabel(['mod', 'Z'])}
+      </span>
     </Toast>
   )
 }

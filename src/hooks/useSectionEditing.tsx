@@ -8,7 +8,7 @@ import { CloseIcon, PencilIcon, PlusIcon, TrashIcon } from '../components/icons'
 import { tip } from '../lib/tooltip'
 import { iconButtonClass } from '../components/ui/iconButtonClass'
 import { SectionNameInput } from '../components/todo/sectionParts'
-import { REVEAL_ON_HOVER } from '../components/ui/revealClass'
+import { FAINT_UNTIL_HOVER } from '../components/ui/revealClass'
 
 /**
  * To-Do 一覧のセクションの名前の変更・新規の名前入力・右クリックメニュー。
@@ -113,10 +113,10 @@ export function useSectionEditing(selectedListId: string | null, selectedView: S
       </button>
     )
 
-  /** セクションの鉛筆（名前の変更）と × （削除）。PC はホバーで出す。指で押す画面では押せる範囲を広げる */
+  /** セクションの鉛筆（名前の変更）と × （削除）。PC は薄く出して乗せると濃く。指で押す画面では押せる範囲を広げる */
   const sectionActions = (sectionId: string, title: string) => (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- 外へクリックを伝えないだけ（押して何かする部品ではない）
-    <span className={`flex items-center gap-0.5 shrink-0 ${REVEAL_ON_HOVER}`} onClick={(e) => e.stopPropagation()}>
+    <span className={`flex items-center gap-0.5 shrink-0 ${FAINT_UNTIL_HOVER}`} onClick={(e) => e.stopPropagation()}>
       <button
         type="button"
         className={iconButtonClass('p-1! pointer-coarse:p-2!')}

@@ -35,6 +35,9 @@ import { useWeekStartsOn } from '../../hooks/useWeekStartsOn'
 import { monthGridDays, weekdayLabelsFrom } from '../../lib/weekStart'
 import { ROUTINE_DRIFT_DAYS, averageRoutineDrift, routineDriftDays } from '../../lib/routineDrift'
 import { timeRange } from '../../lib/timeRange'
+import { endWithinDay } from '../../lib/clockTime'
+import { placeHabitAt } from '../../lib/timelineBlockEdit'
+import { TimeRangeFields } from '../TimeRangeFields'
 
 /**
  * 習慣の詳細（右から出るシート）: 連続・最長・直近 4 週の達成率、月のカレンダー（押すと達成を付ける / 外す）、編集・アーカイブ・削除。
@@ -71,7 +74,14 @@ export function HabitDetailSheet({
       {editing ? (
         <HabitDetailEdit habit={habit} dateKey={dateKey} todayKey={todayKey} onDone={() => setEditing(false)} />
       ) : (
-        <HabitDetailView habit={habit} habitRecords={habitRecords} todayKey={todayKey} onEdit={() => setEditing(true)} onClose={onClose} />
+        <HabitDetailView
+          habit={habit}
+          habitRecords={habitRecords}
+          todayKey={todayKey}
+          dateKey={dateKey}
+          onEdit={() => setEditing(true)}
+          onClose={onClose}
+        />
       )}
     </SideSheet>
   )
@@ -81,12 +91,15 @@ function HabitDetailView({
   habit: h,
   habitRecords,
   todayKey,
+  dateKey,
   onEdit,
   onClose,
 }: {
   habit: Habit
   habitRecords: HabitRecordIndex
   todayKey: string
+  /** 今日の計画から開いた日。その日にやる日なら上にその日の時間（直す・時間に置く）を出す */
+  dateKey: string | null
   onEdit: () => void
   onClose: () => void
 }) {
@@ -111,6 +124,10 @@ function HabitDetailView({
           <p className="text-sm text-zinc-500 dark:text-zinc-400">{goalText}</p>
         </div>
       </div>
+
+      {dateKey && dateKey >= todayKey && !h.archivedAt && isHabitDueOnDate(h, fromDateKey(dateKey), habitRecords) ? (
+        <HabitDayTime habit={h} dateKey={dateKey} />
+      ) : null}
 
       {isRoutine(h) ? (
         <RoutineDrift habit={h} habitRecords={habitRecords} todayKey={todayKey} />
@@ -362,13 +379,16 @@ function HabitDetailEdit({
   )
 }
 
-/** タイムラインで押した日の時間と「時間を変える」。押すとその場で直す欄を開き、保存・キャンセルで閉じる（#621） */
+/**
+ * その日の時間と「時間を変える」。押すとその場で直す欄を開き、保存・キャンセルで閉じる（#621）。
+ * 時間を決めていない習慣は「時間に置く」で、その日だけ時刻を選んで枠にする（PC のドラッグと同じ。指でもできるように）
+ */
 function HabitDayTime({ habit, dateKey }: { habit: Habit; dateKey: string }) {
   const { t } = useTranslation()
   const df = useDateFormat()
   const [open, setOpen] = useState(false)
   const times = habitTimesOn(habit, dateKey)
-  if (!times) return null
+  if (!times) return <HabitPlaceOnDay habit={habit} dateKey={dateKey} />
   return (
     <section className="rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-700">
       <p className="text-sm font-medium text-zinc-800 dark:text-zinc-100">{t('habits.dayTime', { date: df.monthDayWeekday(dateKey) })}</p>
@@ -381,6 +401,58 @@ function HabitDayTime({ habit, dateKey }: { habit: Habit; dateKey: string }) {
           </span>
           <button type="button" onClick={() => setOpen(true)} className={buttonClass({ variant: 'link', size: 'xs' })}>
             {t('weekCalendar.habitChangeTime')}
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** 時間を決めていない習慣を、その日だけ時刻を選んで枠にする（`placeHabitAt`。「元に戻す」付き） */
+function HabitPlaceOnDay({ habit, dateKey }: { habit: Habit; dateKey: string }) {
+  const { t } = useTranslation()
+  const df = useDateFormat()
+  const defaultBlockMinutes = useTaskStore((s) => s.defaultBlockMinutes)
+  const [open, setOpen] = useState(false)
+  const [startTime, setStartTime] = useState('09:00')
+  const [endTime, setEndTime] = useState(() => endWithinDay('09:00', defaultBlockMinutes))
+  return (
+    <section className="rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-700">
+      <p className="text-sm font-medium text-zinc-800 dark:text-zinc-100">{t('habits.dayTime', { date: df.monthDayWeekday(dateKey) })}</p>
+      {open ? (
+        <div className="mt-3 space-y-3">
+          <TimeRangeFields
+            startTime={startTime}
+            endTime={endTime}
+            withEnd
+            overnight
+            fillMinutes={defaultBlockMinutes}
+            onChange={(next) => {
+              setStartTime(next.startTime)
+              setEndTime(next.endTime)
+            }}
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={!endTime}
+              onClick={() => {
+                placeHabitAt(habit.id, dateKey, startTime, endTime)
+                setOpen(false)
+              }}
+              className={buttonClass({ variant: 'primary', size: 'sm' })}
+            >
+              {t('common.save')}
+            </button>
+            <button type="button" onClick={() => setOpen(false)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-1">
+          <button type="button" onClick={() => setOpen(true)} className={buttonClass({ variant: 'link', size: 'xs' })}>
+            {t('weekCalendar.habitPlace')}
           </button>
         </div>
       )}

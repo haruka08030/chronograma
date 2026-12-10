@@ -15,7 +15,7 @@ import { HINT_TEXT, META_TEXT } from '../ui/textClass'
 import { isLogTask, type Task } from '../../types/task'
 import { isUnlabeledLog } from '../../lib/logCategory'
 import { UntaggedLogList } from '../UntaggedLogList'
-import { REVEAL_ON_HOVER } from '../ui/revealClass'
+import { FAINT_UNTIL_HOVER } from '../ui/revealClass'
 
 const USAGE_DAYS = 30
 
@@ -86,7 +86,7 @@ export function CategoryManager() {
               <span className={`shrink-0 tabular-nums ${META_TEXT}`}>
                 {minutes > 0 ? formatDuration(minutes) : anyUsage ? t('categories.unused') : ''}
               </span>
-              <div className={`flex shrink-0 items-center ${REVEAL_ON_HOVER}`}>
+              <div className={`flex shrink-0 items-center ${FAINT_UNTIL_HOVER}`}>
                 <button
                   type="button"
                   disabled={i === 0}

@@ -156,9 +156,15 @@ function SortableListItem({
         {list.name}
       </button>
 
-      {/* PC: カーソルがあるとき（キーボードで中にいるとき）だけ出す。ふだんは場所を取らず、名前を詰めない。
-          スマホはつまみと ≡（To-Do の行と同じメニュー）。✎・× を並べると、名前を押すつもりで消してしまう */}
-      <div className="flex shrink-0 items-center md:hidden md:group-hover:flex md:group-focus-within:flex">
+      {/* マウスの画面: 開いているリストは常に、ほかは乗せたとき（キーボードで中にいるとき）に出す。ふだんは場所を取らず、名前を詰めない。
+          タッチ（スマホ・タブレットとも）はつまみと ⋯（To-Do の行と同じメニュー）。✎・× を並べると、名前を押すつもりで消してしまう */}
+      <div
+        className={`flex shrink-0 items-center ${
+          isSelected
+            ? ''
+            : '[@media(hover:hover)]:hidden [@media(hover:hover)]:group-hover:flex [@media(hover:hover)]:group-focus-within:flex'
+        }`}
+      >
         <button
           {...attributes}
           {...listeners}
@@ -185,7 +191,7 @@ function SortableListItem({
             const r = e.currentTarget.getBoundingClientRect()
             onContextMenu({ clientX: r.left, clientY: r.bottom + 4 })
           }}
-          className="shrink-0 rounded-md p-1.5 text-zinc-400 touch-manipulation hover:bg-zinc-200 md:hidden dark:hover:bg-zinc-700"
+          className="shrink-0 rounded-md p-1.5 text-zinc-400 touch-manipulation hover:bg-zinc-200 [@media(hover:hover)]:hidden dark:hover:bg-zinc-700"
           aria-haspopup="menu"
           aria-label={t('sidebar.listMenuAria')}
         >
@@ -197,7 +203,7 @@ function SortableListItem({
             e.stopPropagation()
             onStartEdit()
           }}
-          className="hidden shrink-0 rounded p-0.5 hover:bg-zinc-200 md:block dark:hover:bg-zinc-700"
+          className="hidden shrink-0 rounded p-0.5 hover:bg-zinc-200 [@media(hover:hover)]:block dark:hover:bg-zinc-700"
           aria-label={t('sidebar.renameList')}
         >
           <PencilIcon className="h-4 w-4 text-zinc-400" strokeWidth={1.75} />
@@ -208,7 +214,7 @@ function SortableListItem({
             e.stopPropagation()
             onDelete()
           }}
-          className="hidden shrink-0 rounded p-0.5 hover:bg-zinc-200 md:block dark:hover:bg-zinc-700"
+          className="hidden shrink-0 rounded p-0.5 hover:bg-zinc-200 [@media(hover:hover)]:block dark:hover:bg-zinc-700"
           aria-label={t('sidebar.deleteList')}
         >
           <CloseIcon className="h-4 w-4 text-zinc-400 md:h-3.5 md:w-3.5" />

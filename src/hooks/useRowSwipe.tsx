@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { isLiftActive } from '../lib/touchLift'
+import { isLiftActive, TOUCH_GRIP_ATTR } from '../lib/touchLift'
 
 /** 横に動いたと決めるまでの距離（これより前に縦へ動いたらスクロールとして任せる。useSwipeNav と同じ） */
 const LOCK_PX = 10
@@ -136,6 +136,11 @@ export function useRowSwipe(
 
     const onStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) return
+      // つまみ ⠿ から始めたら払わない（並べ替えに任せる）
+      if (e.target instanceof Element && e.target.closest(`[${TOUCH_GRIP_ATTR}]`)) {
+        start = null
+        return
+      }
       const t = e.touches[0]!
       start = { x: t.clientX, y: t.clientY }
       axis = null

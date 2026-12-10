@@ -1,3 +1,4 @@
+import { TOUCH_GRIP_ATTR } from '../lib/touchLift'
 import { useCallback, useRef } from 'react'
 
 export const LONG_PRESS_MS = 450
@@ -21,6 +22,8 @@ export function useLongPress(onLongPress: (e: React.PointerEvent) => void, enabl
     // 長押しの後に click が来ない端末（iOS など）では印が残る。次に触れたら下ろす（次のタップを止めない）
     suppressClickRef.current = false
     if (e.pointerType !== 'touch' || !enabled) return
+    // つまみ ⠿ から始めたら長押しで選ばない（つまみはすぐ運ぶ）
+    if (e.target instanceof Element && e.target.closest(`[${TOUCH_GRIP_ATTR}]`)) return
     const timer = window.setTimeout(() => {
       pressRef.current = null
       suppressClickRef.current = true
