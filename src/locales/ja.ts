@@ -2325,9 +2325,18 @@ export default {
     shownOnce: 'このトークンが表示されるのは今だけです。AI のツールの設定に貼ってください。だれにも見せないでください。',
     lastUsed: '最終使用 {{date}}',
     neverUsed: '未使用',
+    scopeRead: '読むだけ',
+    scopeWrite: '読み書き',
+    allowWrite: 'To-Do の追加・変更・完了も許可する',
+    allowWriteHint:
+      'AI が読む To-Do には Canvas の課題の説明など、ほかの人が書いた文も入ります。その文に書かれた指示で AI が To-Do を変えてしまうことがあるので、必要なときだけ許可してください。',
+    reauthNeeded: '発行の前に本人確認をします。{{email}} にコードを送り、届いたコードを入力してください。',
+    reauthConfirm: '確認して発行',
+    creating: '発行中…',
     revoke: '取り消す',
     revokeConfirm: '「{{name}}」のトークンを取り消しますか？ このトークンを使っている AI は、To-Do を読み書きできなくなります。',
     errors: {
+      agent_reauth_required: '本人確認ができませんでした。もう一度お試しください。',
       generic: 'うまくいきませんでした。少し待ってからもう一度お試しください。',
       agent_token_limit: 'トークンは 10 個までです。使っていないトークンを取り消してから発行してください。',
       agent_rate_limited: '操作が多すぎます。少し待ってからもう一度お試しください。',

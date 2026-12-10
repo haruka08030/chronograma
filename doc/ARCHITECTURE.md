@@ -128,7 +128,7 @@
 | 場所 | 役割 |
 | --- | --- |
 | `supabase/migrations/` | スキーマの正本（番号順、一覧は `README.md`） |
-| `supabase/functions/` | Edge Function: `daily-reminders`（Web Push の送信、`schedule.ts`・`batch.ts`・`dues.ts`・`wrapUp.ts`・`payload.ts`）・`google-calendar`・`notion`・`canvas`（Canvas・Moodle、`moodle.ts`・`feedUrl.ts`・`ical.ts`・`body.ts`）・`account`（アカウントの削除）・`agent`（AI などが個人用アクセストークンで To-Do・いつかを読み書きする API。中身は `handler.ts`、トークンは `tokens.ts`、使い方は `README.md`）。共有は `_shared/`（`taskRow.ts`（To-Do の行の形・並びの位置・持ち越しの日数・移した予定の控え。アプリと共有）・`somedaySteps.ts`（夢の一歩と進み具合。アプリと共有）・`secretBox.ts`・`rateLimit.ts`・`tokenSweep.ts`・`pushEndpoint.ts`・`dayResult.ts`・`habitTiming.ts`・`pinnedFetch.ts`・`cors.ts`・`http.ts`）。Deno の設定は `deno.json`・`deno.lock` |
+| `supabase/functions/` | Edge Function: `daily-reminders`（Web Push の送信、`schedule.ts`・`batch.ts`・`dues.ts`・`wrapUp.ts`・`payload.ts`）・`google-calendar`・`notion`・`canvas`（Canvas・Moodle、`moodle.ts`・`feedUrl.ts`・`ical.ts`・`body.ts`）・`account`（アカウントの削除）・`agent`（AI などが個人用アクセストークンで To-Do・いつかを読み書きする API。中身は `handler.ts`、トークンは `tokens.ts`、使い方は `README.md`）。共有は `_shared/`（`reauth.ts`（最近ログインしたか。`account`・`agent`）・`taskRow.ts`（To-Do の行の形・並びの位置・持ち越しの日数・移した予定の控え。アプリと共有）・`somedaySteps.ts`（夢の一歩と進み具合。アプリと共有）・`secretBox.ts`・`rateLimit.ts`・`tokenSweep.ts`・`pushEndpoint.ts`・`dayResult.ts`・`habitTiming.ts`・`pinnedFetch.ts`・`cors.ts`・`http.ts`）。Deno の設定は `deno.json`・`deno.lock` |
 | `supabase/tests/` | pgTAP の DB テスト |
 | `supabase/metrics/` | 運用で見る SQL（`health.sql`・`usage.sql`・`versions.sql`） |
 | `scripts/` | `build/startup-size.mjs`（起動時に読む JS の上限）・`lint/unchecked-index.mjs`・`og/render.mjs`（OGP 画像）・`shots/`（画面の撮影、`README.md`） |
@@ -250,7 +250,9 @@
 ## 外から読み書きする API（Edge Function `agent`、`053`）
 
 - 認証は個人用アクセストークン `chg_<prefix 8 文字>_<秘密>`（ブラウザのログインとは別）。表 `api_tokens` には SHA-256 のハッシュと prefix だけ。prefix で引いてハッシュを定数時間で比べる（`agent/tokens.ts`）。最終使用の時刻は 1 時間に 1 回まで書く
-- 発行・一覧・取り消しは設定の「API トークン」（`components/settings/ApiTokenSettings.tsx`・`lib/apiTokens.ts`）が `agent` の `token.*` をログインの JWT で呼ぶ。平文は発行の応答で 1 回だけ返し、どこにも保存しない
+- 入口の JWT の確かめは外す（`supabase/config.toml` の `[functions.agent] verify_jwt = false`。トークンは JWT ではないので）。関数の中でトークンかログインの JWT を確かめる
+- 発行・一覧・取り消しは設定の「API トークン」（`components/settings/ApiTokenSettings.tsx`・`lib/apiTokens.ts`）が `agent` の `token.*` をログインの JWT で呼ぶ。平文は発行の応答で 1 回だけ返し、どこにも保存しない。発行は 10 分以内にログインしたセッションだけ（`_shared/reauth.ts`、ログインし直しの欄は `components/ReauthCodeForm.tsx` でアカウントの削除と共有）
+- 権限は `api_tokens.scope`（`055`、`read` / `write`、既定は `read`）。`read` のトークンで add / update / complete は 403 `agent_read_only`。応答の行の `source`（`canvas` / `notion`、id の形から）
 - 書く行はアプリと同じ形: 新しい行は `_shared/taskRow.ts` の `newTodoRow`（アプリの `makeTask` → `taskToRow` と同じ。違うのは時刻と `time_zone_anchor` が null）、変更は `todoPatchColumns`（`applyTaskPatch` と同じ決まり）。`src/lib/agentTaskRow.test.ts` が両方を比べる。並びの位置（`orderForNewSiblingAtFront`）・持ち越しの日数（`carriedDaysAfter`）・移した予定の控え（`movedPlansAfter`）・夢の一歩（`dreamSteps`）はアプリも `_shared` の同じ関数を使う
 - 書くときは `base_updated_at`（新しい行は `-infinity`、変更は読んだ `updated_at`）を送り、`sync_write_guard` がサーバーの時刻を付ける。差分（`sync_changes_since`）と Realtime の通知でほかの端末に届く。読んだ後にアプリが変えた行は書かず 409 `agent_conflict`
 - 「今日」は呼び出しの `timeZone`、無ければ通知の購読の新しいもの（`push_subscriptions.timezone`）、無ければ UTC

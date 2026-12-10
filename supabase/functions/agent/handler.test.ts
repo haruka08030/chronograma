@@ -22,13 +22,15 @@ function fakeStore() {
     labels: new Map<string, LabelRow[]>(),
     tasks: [] as TodoRow[],
     rateAllowed: true,
+    /** ログインの JWT の持ち主が最後にログインした時刻（テストの JWT は amr を読めないので、これで決まる） */
+    lastSignInAt: '2026-11-28T02:58:00.000Z' as string | null,
     rateCalls: [] as string[],
     timeZone: 'Asia/Tokyo' as string | null,
     /** 次の更新の前に、アプリがその行を変えたことにする */
     appEditsBeforeNextUpdate: false,
   }
   const store: AgentStore = {
-    userFromJwt: async (jwt) => (jwt === JWT ? USER : null),
+    userFromJwt: async (jwt) => (jwt === JWT ? { id: USER, lastSignInAt: db.lastSignInAt } : null),
     tokensByPrefix: async (prefix) => db.tokens.filter((t) => t.prefix === prefix),
     touchToken: async (id, at) => {
       const t = db.tokens.find((x) => x.id === id)
@@ -144,7 +146,7 @@ const row = (fields: Partial<TodoRow> & { id: string; list_id: string }): TodoRo
   ...fields,
 })
 
-async function withToken(env: AgentEnv, db: ReturnType<typeof fakeStore>['db'], userId = USER) {
+async function withToken(env: AgentEnv, db: ReturnType<typeof fakeStore>['db'], userId = USER, scope: 'read' | 'write' = 'write') {
   const { token, prefix, hash } = await generateToken()
   db.tokens.push({
     id: `tok-${prefix}`,
@@ -155,6 +157,7 @@ async function withToken(env: AgentEnv, db: ReturnType<typeof fakeStore>['db'], 
     created_at: '2026-11-01T00:00:00.000Z',
     last_used_at: null,
     revoked_at: null,
+    scope,
   })
   return token
 }
@@ -245,15 +248,38 @@ describe('トークンの action（ログインの JWT）', () => {
     expect(created.status).toBe(200)
     const token = created.body.token as string
     expect(token).toMatch(/^chg_/)
-    expect(created.body.info).toMatchObject({ name: 'Claude', prefix: token.slice(4, 12), lastUsedAt: null })
+    expect(created.body.info).toMatchObject({ name: 'Claude', prefix: token.slice(4, 12), lastUsedAt: null, scope: 'read' })
     expect(JSON.stringify(db.tokens)).not.toContain(token)
     const listed = await call(env, `Bearer ${JWT}`, { action: 'token.list' })
     expect(listed.body.tokens).toHaveLength(1)
     expect(JSON.stringify(listed.body)).not.toContain(token)
     expect(JSON.stringify(listed.body)).not.toContain(db.tokens[0]!.token_hash)
-    // 発行したトークンでデータを読める
+    // 発行したトークンでデータを読める（決めなければ読むだけ）
     expect((await call(env, `Bearer ${token}`, { action: 'lists' })).status).toBe(200)
+    expect((await call(env, `Bearer ${token}`, { action: 'add', title: 'x' })).status).toBe(403)
     expect(db.rateCalls).toEqual(['agent-tokens', 'agent-tokens', 'agent'])
+  })
+
+  it('「書き込みも許可する」で発行したトークンは書ける。scope の誤りは 400', async () => {
+    const { env, db } = setup()
+    const created = await call(env, `Bearer ${JWT}`, { action: 'token.create', name: 'Claude', scope: 'write' })
+    expect(created.body.info.scope).toBe('write')
+    expect((await call(env, `Bearer ${created.body.token}`, { action: 'add', title: 'ES を出す' })).status).toBe(200)
+    expect(db.tasks).toHaveLength(1)
+    expect(await call(env, `Bearer ${JWT}`, { action: 'token.create', name: 'x', scope: 'admin' })).toMatchObject({ status: 400 })
+  })
+
+  it('10 分より前にログインしたセッションからは発行できない（一覧・取り消しはできる）', async () => {
+    const { env, db } = setup()
+    db.lastSignInAt = '2026-11-28T02:40:00.000Z'
+    expect(await call(env, `Bearer ${JWT}`, { action: 'token.create', name: 'Claude' })).toMatchObject({
+      status: 403,
+      body: { code: 'agent_reauth_required' },
+    })
+    expect(db.tokens).toHaveLength(0)
+    expect((await call(env, `Bearer ${JWT}`, { action: 'token.list' })).status).toBe(200)
+    db.lastSignInAt = null
+    expect((await call(env, `Bearer ${JWT}`, { action: 'token.create', name: 'Claude' })).status).toBe(403)
   })
 
   it('API トークンではトークンを作れない', async () => {
@@ -293,6 +319,40 @@ describe('トークンの action（ログインの JWT）', () => {
     expect((await call(env, `Bearer ${JWT}`, { action: 'token.revoke', id: created.body.info.id })).status).toBe(200)
     expect((await call(env, `Bearer ${JWT}`, { action: 'token.list' })).body.tokens).toEqual([])
     expect((await call(env, `Bearer ${created.body.token}`, { action: 'lists' })).status).toBe(401)
+  })
+})
+
+describe('読むだけのトークン', () => {
+  it('読む action は使え、add / update / complete は 403 で何も書かない', async () => {
+    const { env, db } = setup()
+    const token = await withToken(env, db, USER, 'read')
+    db.tasks.push(row({ id: 't', list_id: '__inbox__' }))
+    for (const action of ['lists', 'someday', 'tasks']) expect((await call(env, `Bearer ${token}`, { action })).status).toBe(200)
+    for (const body of [
+      { action: 'add', title: 'x' },
+      { action: 'update', id: 't', title: 'x' },
+      { action: 'complete', id: 't' },
+    ]) {
+      expect(await call(env, `Bearer ${token}`, body)).toMatchObject({ status: 403, body: { code: 'agent_read_only' } })
+    }
+    expect(db.tasks).toHaveLength(1)
+    expect(db.tasks[0]).toMatchObject({ title: 't', completed: false })
+  })
+
+  it('外から取り込んだ行（Canvas・Notion）には出どころを付ける', async () => {
+    const { env, db } = setup()
+    const token = await withToken(env, db, USER, 'read')
+    db.tasks.push(
+      row({ id: 'canvas-school.instructure.com-assignment-1', list_id: '__inbox__' }),
+      row({ id: 'notion-0123456789abcdef0123456789abcdef-QQ', list_id: '__inbox__' }),
+      row({ id: 'mine', list_id: '__inbox__' }),
+    )
+    const res = await call(env, `Bearer ${token}`, { action: 'tasks' })
+    expect(Object.fromEntries(res.body.tasks.map((t: { id: string; source: string | null }) => [t.id.split('-')[0], t.source]))).toEqual({
+      canvas: 'canvas',
+      notion: 'notion',
+      mine: null,
+    })
   })
 })
 

@@ -3,7 +3,10 @@
  * DB は `AgentStore` で受け取る（本物は `index.ts` の supabase-js、テストは `handler.test.ts` の手元の表）。
  *
  * - データの action（lists / someday / tasks / add / update / complete）は API トークン（`chg_…`）だけで受け付ける
- * - トークンの action（token.create / token.list / token.revoke）はログインの JWT だけで受け付ける（API トークンでトークンを作らせない）
+ * - トークンの action（token.create / token.list / token.revoke）はログインの JWT だけで受け付ける（API トークンでトークンを作らせない）。
+ *   発行は 10 分以内にログインしたセッションだけ（`_shared/reauth.ts`、アカウントの削除と同じ）
+ * - 書き込みの action（add / update / complete）は「書き込みも許可する」で発行したトークン（scope 'write'）だけ。
+ *   AI が読む行には本人以外が書いた文（Canvas・Notion）もあり、紛れた指示で書き換えさせないため。その行には `source` を付けて返す
  * - 書く行はアプリが書く行と同じ形（`_shared/taskRow.ts`）。`base_updated_at` を送り、`sync_write_guard` がサーバーの時刻を付けるので
  *   `sync_changes_since` と Realtime の通知でほかの端末に届く。アプリが同時に変えた行は断られる（409 `agent_conflict`）
  * - 削除は作らない。繰り返しの To-Do の完了・チェックリストの完了・時間帯のある行の実行日の変更は断る（アプリは複数の行を変えるため）
@@ -11,6 +14,7 @@
  */
 import { errorResponse, jsonResponse } from '../_shared/http.ts'
 import { RATE_LIMITS, type RateLimit } from '../_shared/rateLimit.ts'
+import { decodeJwtPayload, isRecentSignIn, signedInAt } from '../_shared/reauth.ts'
 import { dreamSteps, stepDateKey } from '../_shared/somedaySteps.ts'
 import {
   BASE_ABSENT,
@@ -41,7 +45,10 @@ export type TokenRow = {
   created_at: string
   last_used_at: string | null
   revoked_at: string | null
+  /** 'read'（読むだけ）か 'write'（追加・変更・完了も）。`055` */
+  scope: TokenScope
 }
+export type TokenScope = 'read' | 'write'
 export type ListRow = { id: string; name: string; kind: string; color: string; sort_order: number }
 export type SectionRow = { id: string; list_id: string; name: string; sort_order: number }
 export type LabelRow = { id: string; name: string; color: string }
@@ -61,13 +68,13 @@ export type WriteResult = { updatedAt: string } | 'stale' | { error: string }
 
 /** `agent` が使う DB の操作。どれも利用者の行だけを読む・書く */
 export interface AgentStore {
-  /** ログインの JWT の持ち主。確かめられなければ null */
-  userFromJwt(jwt: string): Promise<string | null>
+  /** ログインの JWT の持ち主と、どの端末でも最後にログインした時刻。確かめられなければ null */
+  userFromJwt(jwt: string): Promise<{ id: string; lastSignInAt: string | null } | null>
   tokensByPrefix(prefix: string): Promise<TokenRow[]>
   touchToken(id: string, at: string): Promise<void>
   /** 取り消していないトークン（作った順） */
   activeTokens(userId: string): Promise<TokenRow[]>
-  insertToken(row: Pick<TokenRow, 'user_id' | 'name' | 'token_hash' | 'prefix'>): Promise<TokenRow | 'limit'>
+  insertToken(row: Pick<TokenRow, 'user_id' | 'name' | 'token_hash' | 'prefix' | 'scope'>): Promise<TokenRow | 'limit'>
   revokeToken(userId: string, id: string, at: string): Promise<boolean>
   rateLimit(userId: string, rule: RateLimit): Promise<boolean>
   lists(userId: string): Promise<ListRow[]>
@@ -108,6 +115,8 @@ const bad = (message: string) => new AgentError(400, 'agent_bad_input', message)
 
 const TOKEN_ACTIONS = new Set(['token.create', 'token.list', 'token.revoke'])
 const DATA_ACTIONS = new Set(['lists', 'someday', 'tasks', 'add', 'update', 'complete'])
+/** 書き込みのできるトークン（scope 'write'）だけが使える action */
+const WRITE_ACTIONS = new Set(['add', 'update', 'complete'])
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const MAX_TITLE = 2000
@@ -207,6 +216,16 @@ function resolveLabel(row: TodoRow, labels: readonly LabelRow[]): LabelRow | nul
   return labels.find((l) => l.color.toLowerCase() === color) ?? null
 }
 
+/**
+ * 外から取り込んだ行の出どころ（id の形で決まる。`src/lib/notion.ts` の `notion-…`・`src/lib/canvas.ts` の `canvas-…`）。
+ * 本人以外が書いた文（課題の説明・共有のデータベースの行）なので、AI が中の指示に従わないよう印を付けて返す
+ */
+export function sourceOf(id: string): 'notion' | 'canvas' | null {
+  if (id.startsWith('notion-')) return 'notion'
+  if (id.startsWith('canvas-')) return 'canvas'
+  return null
+}
+
 function taskView(row: TodoRow, ctx: Ctx, labels: readonly LabelRow[]) {
   const list = ctx.lists.find((l) => l.id === row.list_id)
   const isSomedayRoot = list?.kind === 'someday' && row.parent_id === null
@@ -233,6 +252,7 @@ function taskView(row: TodoRow, ctx: Ctx, labels: readonly LabelRow[]) {
     priority: row.priority,
     recurring: row.recurrence !== null,
     ...(row.dream_id ? { dreamId: row.dream_id } : {}),
+    source: sourceOf(row.id),
     updatedAt: row.updated_at,
   }
 }
@@ -536,10 +556,11 @@ async function actionComplete(env: AgentEnv, ctx: Ctx, body: Record<string, unkn
 // ---------------------------------------------------------------------------
 
 function tokenView(t: TokenRow) {
-  return { id: t.id, name: t.name, prefix: t.prefix, createdAt: t.created_at, lastUsedAt: t.last_used_at }
+  return { id: t.id, name: t.name, prefix: t.prefix, scope: t.scope, createdAt: t.created_at, lastUsedAt: t.last_used_at }
 }
 
-async function tokenAction(env: AgentEnv, userId: string, action: string, body: Record<string, unknown>) {
+async function tokenAction(env: AgentEnv, user: { id: string; signedInAt: number | null }, action: string, body: Record<string, unknown>) {
+  const userId = user.id
   if (!(await env.store.rateLimit(userId, RATE_LIMITS.agentTokens))) {
     throw new AgentError(429, 'agent_rate_limited', 'Too many requests')
   }
@@ -549,11 +570,17 @@ async function tokenAction(env: AgentEnv, userId: string, action: string, body: 
   if (action === 'token.create') {
     const name = cleanTokenName(body.name)
     if (!name) throw bad('name must be 1 to 100 characters')
+    if (body.scope !== undefined && body.scope !== 'read' && body.scope !== 'write') throw bad('scope must be "read" or "write"')
+    const scope: TokenScope = body.scope === 'write' ? 'write' : 'read'
+    // ログアウトしても使える鍵なので、開いたままの端末・盗まれたセッションからは作らせない（アカウントの削除と同じ）
+    if (!isRecentSignIn(user.signedInAt, Date.parse(env.now()))) {
+      throw new AgentError(403, 'agent_reauth_required', 'Sign in again before creating a token')
+    }
     if ((await env.store.activeTokens(userId)).length >= MAX_ACTIVE_TOKENS) {
       throw new AgentError(409, 'agent_token_limit', `At most ${MAX_ACTIVE_TOKENS} tokens; revoke one first`)
     }
     const { token, prefix, hash } = await generateToken()
-    const row = await env.store.insertToken({ user_id: userId, name, token_hash: hash, prefix })
+    const row = await env.store.insertToken({ user_id: userId, name, token_hash: hash, prefix, scope })
     if (row === 'limit') throw new AgentError(409, 'agent_token_limit', `At most ${MAX_ACTIVE_TOKENS} tokens; revoke one first`)
     // 平文はこの応答だけ
     return { ok: true, token, info: tokenView(row) }
@@ -569,8 +596,8 @@ async function tokenAction(env: AgentEnv, userId: string, action: string, body: 
 // 入口
 // ---------------------------------------------------------------------------
 
-/** API トークンを確かめて持ち主を返す。違う・取り消し済みなら null（どちらも同じ 401 にする） */
-async function userFromToken(env: AgentEnv, bearer: string): Promise<string | null> {
+/** API トークンを確かめて持ち主と権限を返す。違う・取り消し済みなら null（どちらも同じ 401 にする） */
+async function userFromToken(env: AgentEnv, bearer: string): Promise<{ userId: string; scope: TokenScope } | null> {
   const parsed = parseToken(bearer)
   if (!parsed) return null
   const hash = await sha256Hex(bearer)
@@ -585,7 +612,7 @@ async function userFromToken(env: AgentEnv, bearer: string): Promise<string | nu
     if (env.background) env.background(write)
     else await write
   }
-  return hit.user_id
+  return { userId: hit.user_id, scope: hit.scope === 'write' ? 'write' : 'read' }
 }
 
 export async function handleAgent(env: AgentEnv, authorization: string | null, body: Record<string, unknown> | null): Promise<Response> {
@@ -601,14 +628,19 @@ export async function handleAgent(env: AgentEnv, authorization: string | null, b
     if (TOKEN_ACTIONS.has(action)) {
       // トークンを作る・消すのはアプリ（ログイン）からだけ
       if (isApiToken) return errorResponse(403, 'Manage tokens from the app while signed in', 'agent_login_required')
-      const userId = await env.store.userFromJwt(bearer)
-      if (!userId) return errorResponse(401, 'Unauthorized', 'agent_unauthorized')
-      return jsonResponse(await tokenAction(env, userId, action, body))
+      const user = await env.store.userFromJwt(bearer)
+      if (!user) return errorResponse(401, 'Unauthorized', 'agent_unauthorized')
+      const signedIn = signedInAt(decodeJwtPayload(bearer), user.lastSignInAt)
+      return jsonResponse(await tokenAction(env, { id: user.id, signedInAt: signedIn }, action, body))
     }
 
     if (!isApiToken) return errorResponse(401, 'Use a personal access token (chg_…)', 'agent_unauthorized')
-    const userId = await userFromToken(env, bearer)
-    if (!userId) return errorResponse(401, 'Unauthorized', 'agent_unauthorized')
+    const auth = await userFromToken(env, bearer)
+    if (!auth) return errorResponse(401, 'Unauthorized', 'agent_unauthorized')
+    const userId = auth.userId
+    if (WRITE_ACTIONS.has(action) && auth.scope !== 'write') {
+      return errorResponse(403, 'This token can only read; create a token that allows writing in the app', 'agent_read_only')
+    }
     if (!(await env.store.rateLimit(userId, RATE_LIMITS.agent))) return errorResponse(429, 'Too many requests', 'agent_rate_limited')
 
     const [lists, sections] = await Promise.all([env.store.lists(userId), env.store.sections(userId)])

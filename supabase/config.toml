@@ -16,3 +16,7 @@ verify_jwt = true
 
 [functions.account]
 verify_jwt = true
+
+# AI などが個人用アクセストークン（`chg_…`、JWT ではない）で呼ぶ。入口の JWT の確かめを外し、関数の中でトークンかログインの JWT を確かめる（`agent/handler.ts`）
+[functions.agent]
+verify_jwt = false

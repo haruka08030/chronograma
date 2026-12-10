@@ -48,7 +48,7 @@ function supabaseStore(admin: SupabaseClient): AgentStore {
   return {
     async userFromJwt(jwt) {
       const { data, error } = await admin.auth.getUser(jwt)
-      return error || !data.user ? null : data.user.id
+      return error || !data.user ? null : { id: data.user.id, lastSignInAt: data.user.last_sign_in_at ?? null }
     },
     async tokensByPrefix(prefix) {
       const { data, error } = await admin.from('api_tokens').select('*').eq('prefix', prefix).limit(20)

@@ -2423,9 +2423,18 @@ export default {
     shownOnce: 'This is the only time the token is shown. Paste it into the AI tool’s settings and don’t share it with anyone.',
     lastUsed: 'Last used {{date}}',
     neverUsed: 'Never used',
+    scopeRead: 'Read only',
+    scopeWrite: 'Read and write',
+    allowWrite: 'Also allow adding, changing and completing To-Dos',
+    allowWriteHint:
+      'The To-Dos an AI reads include text written by others, such as Canvas assignment descriptions. Instructions hidden in that text can make the AI change your To-Dos, so allow this only when you need it.',
+    reauthNeeded: 'Confirm it’s you before creating a token. We’ll send a code to {{email}}; enter it below.',
+    reauthConfirm: 'Confirm and create',
+    creating: 'Creating…',
     revoke: 'Revoke',
     revokeConfirm: 'Revoke the token “{{name}}”? An AI using it will no longer be able to read or change your To-Dos.',
     errors: {
+      agent_reauth_required: 'Couldn’t confirm it’s you. Try again.',
       generic: 'Something went wrong. Try again in a moment.',
       agent_token_limit: 'You can have up to 10 tokens. Revoke one you don’t use, then create a new one.',
       agent_rate_limited: 'Too many requests. Try again in a moment.',

@@ -40,6 +40,7 @@
 | 切り替えタブ | `Segmented`（`role` tab/radio・`size`・`fullWidth`）。灰色の溝で選んだものだけ白く浮かせる。画面の表示・設定値の 2〜3 択（習慣のフォームの種類・くり返しも）。表記は「To-Do」 | `components/ui/Segmented.tsx` |
 | 曜日ごとの時間 | `PerWeekdayToggle`。「曜日ごとに時間を変える」⇄「どの曜日も同じ時間にする」のリンク。時間の欄のすぐ下に 1 行で置き、押すと上の欄が曜日の行に分かれる・いちばん多い時間にそろえて 1 つに戻る（習慣のフォーム・睡眠の予定） | `components/ui/PerWeekdayToggle.tsx` |
 | オン・オフ | `Switch`（role は switch）。左に名前、右にスイッチ。設定・追加機能のカード・ふりかえりの共有・時間割と予定の繰り返しの「祝日は入れない」。自前のチェックボックスは作らない | `components/settings/SettingsPrimitives.tsx` |
+| ログインし直す本人確認 | サーバーが最近のログインを求めたら（アカウントの削除・API トークンの発行）、操作の所に「{{email}} にコードを送る」→ コードの欄（`EmailCodeParts` の `CodeInput`・送り直しは待ち秒数つきの `ResendCodeButton`）→「確認して◯◯」で、ログインし直したらそのまま元の操作を送る。取り消しは ghost | `components/ReauthCodeForm.tsx`・`components/EmailCodeParts.tsx` |
 | モーダル | `Modal`・`ModalTitle`。背景の幕・角（rounded-2xl）・面（`FLOATING_SURFACE`、ダーク zinc-800）・アニメーション・見出しの大きさ（text-lg）・Esc（一番上だけ）・背景で閉じる（閉じるだけで下に届けない）・フォーカスを戻す・Tab を中に閉じ込める・開いたときのフォーカス先（`initialFocus`）。`width` は sm / md / lg。検索パレット（⌘K）は上寄り（`placement="top"`）・広め（`width="lg"`） | `components/ui/Modal.tsx` |
 | 右から出るシート | `SideSheet`（タスクの詳細・習慣の詳細）。背景を押すか Esc で閉じる（背景の押下は下に届けない）。スマホは全画面で、上に戻るボタン ‹ を固定し、右に `mobileActions`。Tab は中だけ、閉じたら `returnFocus` へ | `components/ui/SideSheet.tsx` |
 | 下から出るシートの幕 | `SheetBackdrop`。見せるだけの暗い幕（閉じるのはシートの `useDismiss`）。閉じるときは薄れて消える。`layer` はカードの下 / メニューの下 | `components/ui/SheetBackdrop.tsx` |
