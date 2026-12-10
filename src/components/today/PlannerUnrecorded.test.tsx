@@ -69,10 +69,10 @@ describe('後から記録', () => {
     expect(screen.getByDisplayValue('09:00')).toBeInTheDocument()
   })
 
-  it('過ぎた日はボタンを出さない', () => {
+  it('過ぎた日もボタンを出す（その日の記録のない時間を候補にする、#748）', () => {
     useTaskStore.setState({ tasks: [log('読書', '09:00', '10:30', { dueDate: '2026-10-07' })], activeTimer: null })
     useTaskStore.getState().setPlannerDateKey('2026-10-07')
     render(<TodayPlannerView />)
-    expect(screen.queryByRole('button', { name: 'Log past time' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Log past time' })).toBeInTheDocument()
   })
 })

@@ -18,11 +18,15 @@ import { buttonClass } from './ui/buttonClass'
 import { isCancelEscape, isModKey, isSubmitEnter } from '../lib/keyboard'
 import { openTaskDetail } from '../lib/overlays'
 import { fromDateKey, toDateKey } from '../lib/dateKey'
-import { addClockMinutes, clockOf, minutesOfDay, timeToMinutes } from '../lib/clockTime'
+import { addClockMinutes, clockOf, minutesOfDay, minutesToTime, timeToMinutes } from '../lib/clockTime'
 import { chipClass } from './ui/chipClass'
 import { ERROR_TEXT } from './ui/textClass'
 import { usePendingAction } from '../lib/pendingAction'
 import { OPEN_LOG_LATER_ACTION } from '../lib/logLater'
+import { unrecordedGapsOnDay } from '../lib/unrecordedGaps'
+import { timeRange } from '../lib/timeRange'
+import { useAppTodayKey, useNowMinutes } from '../hooks/useAppClock'
+import { useAbsentOn } from '../hooks/useAbsentOn'
 import { isLogTask } from '../types/task'
 import { useIsCoarsePointer } from '../hooks/useMediaQuery'
 import { useFocusBackOnClose } from '../hooks/useFocusBackOnClose'
@@ -37,6 +41,8 @@ export const OPEN_TIMER_ACTION = 'open-timer'
 
 /** 後から記録の「長さで入れる」チップ（終了＝今、開始＝今−長さ） */
 const LATER_LENGTHS_MIN = [30, 60, 120] as const
+/** 後から記録の欄に並べる記録の無い時間の数（遅いほうから） */
+const GAP_CHIPS = 4
 
 /** スマホで帯を閉じている間に出す分類の数（残りは「ほか」） */
 const MOBILE_BREAKDOWN_ROWS = 2
@@ -76,6 +82,17 @@ export function RecordPanel({ dateKey, viewingToday, reviewing }: { dateKey: str
   /** 後から記録の開始を直前の記録の終わりで入れたか（名前を選んでも開始を動かさない） */
   const [startFromPrev, setStartFromPrev] = useState(false)
   const recent = useMemo(() => frequentLogs(tasks, 2), [tasks])
+  const absentOn = useAbsentOn()
+  /**
+   * その日の記録の無い時間（タイムラインの点線の枠と同じ。今日は今まで）。後から記録の欄に押すとその時間が入る候補として並べる（#748）。
+   * 開いている間だけ数える
+   */
+  const clockTodayKey = useAppTodayKey()
+  const clockNowMin = useNowMinutes()
+  const gaps = useMemo(() => {
+    if (mode !== 'manual') return []
+    return unrecordedGapsOnDay(tasks, dateKey, (key) => (key < clockTodayKey ? null : clockNowMin), activeTimer, undefined, absentOn)
+  }, [mode, tasks, dateKey, activeTimer, absentOn, clockTodayKey, clockNowMin])
   /** スマホで分類ごとの時間（帯の下の一覧）をすべて開いているか */
   const [showBreakdown, setShowBreakdown] = useState(false)
 
@@ -127,9 +144,12 @@ export function RecordPanel({ dateKey, viewingToday, reviewing }: { dateKey: str
       setEnd(prevEnd && timeToMinutes(prevEnd) >= timeToMinutes(e) ? nowHm : e)
       setStartFromPrev(Boolean(prevEnd))
     } else {
-      setStart('')
-      setEnd('')
-      setStartFromPrev(false)
+      // 過ぎた日は、その日の最後の記録の無い時間を初期値にする（無ければ空。下の候補からも選べる）
+      const todayKey = toDateKey(zonedNow())
+      const last = unrecordedGapsOnDay(tasks, dateKey, (key) => (key < todayKey ? null : 0), activeTimer, undefined, absentOn).at(-1)
+      setStart(last ? minutesToTime(last.start) : '')
+      setEnd(last ? minutesToTime(last.end % (24 * 60)) : '')
+      setStartFromPrev(Boolean(last))
     }
     setMode('manual')
   }
@@ -271,6 +291,32 @@ export function RecordPanel({ dateKey, viewingToday, reviewing }: { dateKey: str
             placeholder={mode === 'timer' ? t('quickLog.titlePlaceholder') : t('records.laterPlaceholder')}
             className="w-full bg-transparent text-sm text-zinc-900 outline-none placeholder:text-zinc-400 dark:text-zinc-100"
           />
+          {mode === 'manual' && gaps.length > 0 && (
+            // その日の記録の無い時間。押すとその時間を入れる（タイムラインの点線の枠を押すのと同じ。スマホの今日の計画にはタイムラインが無い）
+            <div className="flex flex-wrap items-center gap-1.5" data-unrecorded-gap-chips>
+              <span className="text-xs text-zinc-500 dark:text-zinc-400">{t('records.gapsLabel')}</span>
+              {gaps.slice(-GAP_CHIPS).map((g) => {
+                const s = minutesToTime(g.start)
+                const e = minutesToTime(g.end % (24 * 60))
+                const on = start === s && end === e
+                return (
+                  <button
+                    key={g.start}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      setStart(s)
+                      setEnd(e)
+                      setStartFromPrev(true)
+                    }}
+                    className={chipClass({ variant: 'outline', size: 'sm', selected: on }, 'tabular-nums')}
+                  >
+                    {timeRange(s, e)}
+                  </button>
+                )
+              })}
+            </div>
+          )}
           {mode === 'manual' && (
             <TimeRangeFields
               kind="log"
@@ -339,8 +385,8 @@ export function RecordPanel({ dateKey, viewingToday, reviewing }: { dateKey: str
     )
   }
 
-  // 過ぎた日の記入漏れはタイムラインの「記録なし」の枠から入れる（大きなボタンは今日だけ。キーの「後から記録」は過ぎた日も開く）
-  const showLaterButton = canLogLater && viewingToday
+  // 過ぎた日も後から記録できる（その日の記録の無い時間を候補に出す、#748）。先の日には出さない
+  const showLaterButton = canLogLater
   if (!canStartTimer && !showLaterButton && !summary) return null
 
   return (

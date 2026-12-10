@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { requestAction } from '../lib/pendingAction'
+import { OPEN_LOG_LATER_ACTION } from '../lib/logLater'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { differenceInCalendarDays, format } from 'date-fns'
@@ -149,9 +151,11 @@ export function WeekReviewCard() {
   const carriedRows = useMemo(() => (atCurrent ? mostCarriedTasks(tasks, todayKey, excluded) : []), [atCurrent, tasks, todayKey, excluded])
   const estimateMax = Math.max(1, ...estimateRows.map((r) => Math.max(r.estimateMinutes, r.loggedMinutes)))
   const weekStart = reviewPeriodStart(period, anchor)
+  // 押すとその日の今日の計画を開く。記録の無い時間がある日は、そのまま後から記録の欄を開き、記録の無い時間を候補に出す（#748）
   const openDay = (key: string) => {
     setPlannerDateKey(key)
     selectView('planner')
+    if ((review.days.find((d) => d.dateKey === key)?.unrecordedMinutes ?? 0) > 0) requestAction(OPEN_LOG_LATER_ACTION)
   }
 
   const pct = (r: number | null) => (r == null ? '—' : `${Math.round(r * 100)}%`)

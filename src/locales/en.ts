@@ -478,6 +478,7 @@ export default {
     defaults: [...BUILTIN_NAMES.en.logCategories],
   },
   records: {
+    gapsLabel: 'Unrecorded',
     later: 'Log past time',
     breakdownToggle: 'Time by label',
     breakdownMore: 'and more',

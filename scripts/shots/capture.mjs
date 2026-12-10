@@ -453,6 +453,11 @@ const SCREENS = [
   { name: 'timer-time-up', view: 'planner', timer: { title: 'レポート', tags: ['課題'], startedAgo: 52, endsIn: -2 } },
   // 今日の「後から記録」を開いた所（直前の記録の終わり〜今、#393）
   { name: 'planner-unrecorded', view: 'planner', click: 'button:has-text("後から記録") >> visible=true' },
+  {
+    name: 'planner-yesterday-later',
+    view: 'planner',
+    click: ['button[aria-label="前の日"] >> visible=true', 'button:has-text("後から記録") >> visible=true'],
+  },
   // 振り返るとき（今日の締めの時刻から・前の日）はラベル別の時間だけ（#542）
   { name: 'planner-evening-top', view: 'planner', at: '19:30' },
   { name: 'planner-yesterday', view: 'planner', click: 'button[aria-label="前の日"] >> visible=true' },

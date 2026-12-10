@@ -458,6 +458,7 @@ export default {
     defaults: [...BUILTIN_NAMES.ja.logCategories],
   },
   records: {
+    gapsLabel: '記録のない時間',
     later: '後から記録',
     breakdownToggle: '分類ごとの時間',
     breakdownMore: 'ほか',

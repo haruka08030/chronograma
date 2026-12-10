@@ -105,7 +105,7 @@ describe('TodayPlannerView: 見出しは振り返るときだけラベル別の�
       ...over,
     }) as Task
 
-  it('過ぎた日はラベル別の時間だけ。記録の合計・予定の数・予定外・後から記録のボタンは出さない', () => {
+  it('過ぎた日はラベル別の時間と後から記録のボタン（#748）。記録の合計・予定の数・予定外は出さない', () => {
     const day = toDateKey(addDays(appToday(), -1))
     useTaskStore.setState({
       tasks: [
@@ -118,7 +118,7 @@ describe('TodayPlannerView: 見出しは振り返るときだけラベル別の�
     const header = container.querySelector('header')!
     expect(within(header).getByRole('button', { name: 'Time by label' })).toBeInTheDocument()
     expect(header).not.toHaveTextContent(/logged|unplanned|unrecorded|of 1 plan/)
-    expect(within(header).queryByRole('button', { name: 'Log past time' })).toBeNull()
+    expect(within(header).getByRole('button', { name: 'Log past time' })).toBeInTheDocument()
   })
 
   it('今日の昼（締めの時刻の前）はラベル別の時間を出さない', () => {
