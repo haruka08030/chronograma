@@ -219,20 +219,21 @@ export function TodayPlannerView() {
     [showLeftOver, leftOver, overdueShown, nowNextTask, untimedOpen, timedShown, showSuggestions, candidateGroups, showDone, done],
   )
   const clearSelectedRef = useRef<() => void>(() => {})
-  const { selected, clearSelection, makeRowClick, makeSelection, listboxProps } = useTaskListSelection({
-    rowIds,
-    openDetail,
-    toggleRow: toggleTask,
-    removeRows: deleteTasks,
-    completeRows: bulk.toggleComplete,
-    openMenu: (m) => openTaskMenu({ kind: 'task', ...m, onDone: () => clearSelectedRef.current() }),
-    todayToggleRows: (ids) => todayToggle(ids).run(),
-    // S: 「時間を決める」は見ている日の空きから（候補・やり残しの行も、置くとこの日にやる行になる）
-    pickTimeRow: (id) => openTimeSlotForTask(id, dateKey),
-    // 候補の最後の行で ↓ を押すと「さらに表示」と同じく足す
-    onShowMore: showSuggestions && moreRemaining > 0 ? showMore : undefined,
-    resetOn: [dateKey],
-  })
+  const { selected, selecting, startSelecting, selectAll, allSelected, clearSelection, makeRowClick, makeSelection, listboxProps } =
+    useTaskListSelection({
+      rowIds,
+      openDetail,
+      toggleRow: toggleTask,
+      removeRows: deleteTasks,
+      completeRows: bulk.toggleComplete,
+      openMenu: (m) => openTaskMenu({ kind: 'task', ...m, onDone: () => clearSelectedRef.current() }),
+      todayToggleRows: (ids) => todayToggle(ids).run(),
+      // S: 「時間を決める」は見ている日の空きから（候補・やり残しの行も、置くとこの日にやる行になる）
+      pickTimeRow: (id) => openTimeSlotForTask(id, dateKey),
+      // 候補の最後の行で ↓ を押すと「さらに表示」と同じく足す
+      onShowMore: showSuggestions && moreRemaining > 0 ? showMore : undefined,
+      resetOn: [dateKey],
+    })
   useEffect(() => {
     clearSelectedRef.current = clearSelection
   }, [clearSelection])
@@ -298,6 +299,7 @@ export function TodayPlannerView() {
     viewingToday,
     rowIds,
     selectedCount: selected.size,
+    selecting,
     makeSelection,
     makeRowClick,
     openDetail,
@@ -324,7 +326,23 @@ export function TodayPlannerView() {
         className="timer-safe flex min-h-0 w-full flex-1 flex-col overflow-y-auto border-zinc-100 dark:border-zinc-800
                     md:w-[380px] md:flex-none md:shrink-0 md:border-r"
       >
-        <PlannerHeader date={date} dateKey={dateKey} viewingToday={viewingToday} dayNav={dayNav} load={dayLoad} reviewing={showResult} />
+        <PlannerHeader
+          date={date}
+          dateKey={dateKey}
+          viewingToday={viewingToday}
+          dayNav={dayNav}
+          load={dayLoad}
+          reviewing={showResult}
+          selectButton={
+            !selecting
+              ? rowIds.length > 0
+                ? { label: t('taskList.startSelecting'), onClick: startSelecting }
+                : undefined
+              : !allSelected
+                ? { label: t('taskList.selectAllRows'), onClick: selectAll }
+                : undefined
+          }
+        />
 
         {/* Google のつながりが切れた・送れなかった予定があるときだけ（未接続の案内は出さない）。予定が黙って消えたように見せない（#708）。
             Google はログインしてからつなぐので、ログイン中だけ遅れて読む（起動時の読み込みに Google の処理を入れない） */}
@@ -424,7 +442,15 @@ export function TodayPlannerView() {
         </section>
       )}
 
-      <SelectionBar selectedIds={selected} actions={selectionActions} onClear={clearSelection} />
+      <SelectionBar
+        selectedIds={selected}
+        selecting={selecting}
+        onSelectAll={selectAll}
+        allSelected={allSelected}
+        onDelete={deleteTasks}
+        actions={selectionActions}
+        onClear={clearSelection}
+      />
       <OverlaySuspense>
         <CalendarCards cards={cards} />
       </OverlaySuspense>

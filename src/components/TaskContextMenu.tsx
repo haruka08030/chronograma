@@ -26,6 +26,7 @@ import {
   StarFilledIcon,
   TagIcon,
   TrashIcon,
+  EllipsisIcon,
 } from './icons'
 import { DayMoveIcon } from './ui/DayMoveIcon'
 import { startTimerForTask } from '../lib/timerDrop'
@@ -562,10 +563,19 @@ export function TaskContextMenu({
           },
         ]
       : []
+  // 短いシートの下: 右クリックと同じ全部のメニュー（移す・複製・アーカイブ…）と、削除（詳細まで行かずに消せる）
+  const moreEntry: ActionEntry = {
+    kind: 'leaf',
+    id: 'more',
+    label: t('taskMenu.more'),
+    icon: <EllipsisIcon className={ICON} />,
+    run: done(() => queueMicrotask(() => openTaskMenu({ kind: 'task', x, y, taskIds, above, onDone }))),
+  }
+  const quickTail: ActionEntry[] = [...openEntry, moreEntry, { ...deleteEntry, keys: undefined }]
   const quickEntries: ActionEntry[] = allWishes
-    ? [...somedayEntries.filter((e) => e.id !== 'delete' && e.id !== 'archive'), ...openEntry]
+    ? [...somedayEntries.filter((e) => e.id !== 'delete' && e.id !== 'archive'), ...quickTail]
     : allChecklist
-      ? [...checklistEntries.filter((e) => e.id !== 'delete' && e.id !== 'archive'), ...openEntry]
+      ? [...checklistEntries.filter((e) => e.id !== 'delete' && e.id !== 'archive'), ...quickTail]
       : [
           ...setTimeEntry,
           ...todayToggleEntry,
@@ -576,7 +586,7 @@ export function TaskContextMenu({
                 .filter((e) => e.id === 'scheduled' || (e.id === 'due' && !allEvents))
                 .map((e, i) => (i === 0 ? { ...e, divider: true } : e))
             : []),
-          ...openEntry,
+          ...quickTail,
         ]
 
   // 指で行を押したときのシートには、メモがあれば題名の下に出す（リンクだけのメモは行の「開く」アイコンと同じなので出さない）

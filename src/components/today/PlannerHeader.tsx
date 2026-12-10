@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useTaskStore } from '../../store/taskStore'
 import type { DayLoad } from '../../lib/dayLoad'
 import { formatDuration } from '../../lib/timeGrid'
+import { SelectModeButton } from '../ui/SortMenuButton'
 import { tip } from '../../lib/tooltip'
 import { toDateKey } from '../../lib/dateKey'
 import { appToday } from '../../lib/timeZone'
@@ -24,6 +25,7 @@ export function PlannerHeader({
   dayNav,
   load,
   reviewing,
+  selectButton,
 }: {
   date: Date
   dateKey: string
@@ -33,6 +35,8 @@ export function PlannerHeader({
   load: DayLoad
   /** 振り返るとき（過ぎた日と、今日の締めの時刻から。`showsDayResult`）。ラベル別の時間を出し、置いた / 空きは出さない */
   reviewing: boolean
+  /** 「選ぶ」（選べる行があるときだけ）。選んでいる間は「すべて選択」 */
+  selectButton?: { label: string; onClick: () => void }
 }) {
   const { t } = useTranslation()
   const df = useDateFormat()
@@ -83,22 +87,25 @@ export function PlannerHeader({
         </div>
       )}
       {/* 計画しているとき（今日・先の日）だけ、置いた To-Do と空き。過ぎた日・記録の合計の数字は出さない（記入漏れ・重なりで意味がぶれる） */}
-      {showSummary && (
-        <div className="mt-3 flex justify-end md:mt-5">
-          <span
-            {...tip(plannedHint)}
-            data-day-free={overCapacity ? 'over' : 'ok'}
-            className={`min-w-0 text-right text-xs tabular-nums ${overCapacity ? NOTICE_TONE_CLASS.overdue : 'text-zinc-400 dark:text-zinc-500'}`}
-          >
-            {/* 超えた日は濃さと太さに「（超過）」の文字も付ける。締切ではないので赤にしない（週の見出しと同じ） */}
-            {t('planner.summaryPlannedFree', { time: plannedTime, free: freeTime })}
-            {overCapacity && t('planner.overCapacityShort')}
-            <span className="sr-only"> {plannedHint}</span>
-          </span>
+      {(showSummary || selectButton) && (
+        <div className="mt-3 flex items-center justify-between gap-2 md:mt-5">
+          {selectButton ? <SelectModeButton onClick={selectButton.onClick} label={selectButton.label} /> : <span />}
+          {showSummary && (
+            <span
+              {...tip(plannedHint)}
+              data-day-free={overCapacity ? 'over' : 'ok'}
+              className={`min-w-0 text-right text-xs tabular-nums ${overCapacity ? NOTICE_TONE_CLASS.overdue : 'text-zinc-400 dark:text-zinc-500'}`}
+            >
+              {/* 超えた日は濃さと太さに「（超過）」の文字も付ける。締切ではないので赤にしない（週の見出しと同じ） */}
+              {t('planner.summaryPlannedFree', { time: plannedTime, free: freeTime })}
+              {overCapacity && t('planner.overCapacityShort')}
+              <span className="sr-only"> {plannedHint}</span>
+            </span>
+          )}
         </div>
       )}
       {/* 記録（タイマー・後から記録）。ラベル別の時間は振り返るとき（過ぎた日・今日の締めの時刻から）だけ */}
-      <div className={showSummary ? 'mt-2' : 'mt-4'}>
+      <div className={showSummary || selectButton ? 'mt-2' : 'mt-4'}>
         <RecordPanel key={dateKey} dateKey={dateKey} viewingToday={viewingToday} reviewing={reviewing} />
       </div>
     </header>

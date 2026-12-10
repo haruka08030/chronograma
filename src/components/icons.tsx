@@ -71,6 +71,7 @@ function filledIcon(d: string) {
 export const CheckIcon = strokeIcon(ICON_PATHS.check)
 export const CloseIcon = strokeIcon(ICON_PATHS.close)
 export const TrashIcon = strokeIcon(ICON_PATHS.trash)
+export const SelectBoxIcon = strokeIcon(ICON_PATHS.selectBox)
 export const ChevronRightIcon = strokeIcon(ICON_PATHS.chevronRight)
 export const PlusIcon = strokeIcon(ICON_PATHS.plus)
 export const CalendarIcon = strokeIcon(ICON_PATHS.calendar)

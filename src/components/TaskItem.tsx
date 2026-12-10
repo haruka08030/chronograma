@@ -32,7 +32,7 @@ import { useScheduleWish } from '../hooks/useScheduleWish'
 import { openTaskMenu } from '../lib/overlays'
 import { useRowLift } from '../hooks/useTouchLift'
 import { isLiftActive, TOUCH_LIFT_ATTR } from '../lib/touchLift'
-import { useRowSwipe } from '../hooks/useRowSwipe'
+import { useRowSwipe, type RowSwipeAction } from '../hooks/useRowSwipe'
 import { useTodayToggle } from '../hooks/useTodayToggle'
 import { useIsCoarsePointer } from '../hooks/useMediaQuery'
 import { ROW_CURSOR_CLASS, ROW_SELECTED_CLASS, ROW_PRESS_CLASS, ROW_LIFTED_CLASS } from './ui/rowStateClass'
@@ -334,8 +334,24 @@ export const TaskItem = memo(function TaskItem({
     if (selection?.cursor) rowRef.current?.scrollIntoView({ block: 'nearest' })
   }, [selection?.cursor])
 
-  // スマホ: 右へ払うと完了、左へ払うと今日やる ⇄ 明日へ（タスクのリストの親タスクだけ）。今日の計画の行と同じ
+  // スマホ: 右へ払うと完了。左へ払うと「今日やる ⇄ 明日へ」（タスクのリストの親タスクだけ）と「削除」が出て止まり、
+  // 払い切ると今日やる ⇄ 明日へ。今日の計画の行と同じ
   const todayToggle = useTodayToggle()
+  const swipeDayMove: RowSwipeAction | undefined =
+    listKind === 'tasks' && !isSubtask
+      ? {
+          label: todayToggle([task.id]).label,
+          icon: <DayMoveIcon later={todayToggle([task.id]).toTomorrow} className="h-4 w-4" />,
+          tone: 'date',
+          run: () => todayToggle([task.id]).run(),
+        }
+      : undefined
+  const swipeDelete: RowSwipeAction = {
+    label: t('common.delete'),
+    icon: <TrashIcon className="h-4 w-4" />,
+    tone: 'plain',
+    run: () => deleteTasks([task.id]),
+  }
   const swipe = useRowSwipe(
     rowRef,
     {
@@ -346,15 +362,8 @@ export const TaskItem = memo(function TaskItem({
         tone: 'done',
         run: () => deferredComplete.toggle(task.id, false),
       },
-      left:
-        listKind === 'tasks' && !isSubtask
-          ? {
-              label: todayToggle([task.id]).label,
-              icon: <DayMoveIcon later={todayToggle([task.id]).toTomorrow} className="h-4 w-4" />,
-              tone: 'date',
-              run: () => todayToggle([task.id]).run(),
-            }
-          : undefined,
+      left: swipeDayMove,
+      leftButtons: swipeDayMove ? [swipeDayMove, swipeDelete] : [swipeDelete],
     },
     isCoarse && !editing && !selection?.reveal && isTodoTask(task) && !task.completed,
   )

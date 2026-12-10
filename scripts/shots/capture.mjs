@@ -365,7 +365,7 @@ function auditPage(page, hasTouch) {
   }, hasTouch)
 }
 
-/** 撮る画面。`view` は store の selectedView、`click` は撮る前に押すもの（配列なら順に。`mobileClick` はスマホ幅だけその前に押す）、`hover` は撮る前にマウスを乗せるもの（PC 幅だけ）、`swipeRight` は画面の中ほどを右へ払う（スマホ幅だけ）、`mobileOnly` / `desktopOnly` はその幅だけ撮る、`at` は時刻を固定する（'HH:MM'、TIMEZONE の今日）、`iosSafari` は iPhone の Safari（ホーム画面に未追加・通知なし）として開く、`doneNow` はその ID の To-Do を撮る瞬間に完了にする、`state` は種データに上書きする store の値、`timer` は動いているタイマー（題名・ラベル・何分前に始めたか・何分後に終わるか）、`steps` は最後に順に行う操作（PC の click / rightClick と、スマホで代わりにする longPress / mobileClick。キーを押す press、欄に書く fill、今日の列の空きを時刻でドラッグする dragTime、要素を枠の下の端まで送る scrollToEnd、待つ wait）、`estimates` はその ID の To-Do の見積もり（分）、`query` は開く URL に付ける（通知から開いたときの `?record=<id>` など）、`taskPatch` はその ID の To-Do に上書きする値、`extraTasks` は種データに足す To-Do（種データから作る関数でもよい）、`habitsDeleted` はその ID の習慣を消した状態にする、`seedVersion` は保存データの版を変える、`rawSeed` は保存データの文字列そのもの、`blockRequests` は失敗させる読み込み（URL のパターン）、`ignoreErrors` はわざと起こしたエラー（正規表現）、`notificationsGranted` は通知を許可した状態にする、`lang` は表示の言語（既定は 'ja'）、`mobileWidth` はスマホ幅の横幅（既定 390）。手の `select` は <select> の選択肢を選ぶ */
+/** 撮る画面。`view` は store の selectedView、`click` は撮る前に押すもの（配列なら順に。`mobileClick` はスマホ幅だけその前に押す）、`hover` は撮る前にマウスを乗せるもの（PC 幅だけ）、`swipeRight` は画面の中ほどを右へ払う（スマホ幅だけ）、`swipeRowLeft` はその行を左へ少し払って止める（スマホ幅だけ）、`mobileOnly` / `desktopOnly` はその幅だけ撮る、`at` は時刻を固定する（'HH:MM'、TIMEZONE の今日）、`iosSafari` は iPhone の Safari（ホーム画面に未追加・通知なし）として開く、`doneNow` はその ID の To-Do を撮る瞬間に完了にする、`state` は種データに上書きする store の値、`timer` は動いているタイマー（題名・ラベル・何分前に始めたか・何分後に終わるか）、`steps` は最後に順に行う操作（PC の click / rightClick と、スマホで代わりにする longPress / mobileClick。キーを押す press、欄に書く fill、今日の列の空きを時刻でドラッグする dragTime、要素を枠の下の端まで送る scrollToEnd、待つ wait）、`estimates` はその ID の To-Do の見積もり（分）、`query` は開く URL に付ける（通知から開いたときの `?record=<id>` など）、`taskPatch` はその ID の To-Do に上書きする値、`extraTasks` は種データに足す To-Do（種データから作る関数でもよい）、`habitsDeleted` はその ID の習慣を消した状態にする、`seedVersion` は保存データの版を変える、`rawSeed` は保存データの文字列そのもの、`blockRequests` は失敗させる読み込み（URL のパターン）、`ignoreErrors` はわざと起こしたエラー（正規表現）、`notificationsGranted` は通知を許可した状態にする、`lang` は表示の言語（既定は 'ja'）、`mobileWidth` はスマホ幅の横幅（既定 390）。手の `select` は <select> の選択肢を選ぶ */
 /** 撮影用の睡眠の予定（平日は 23:30–7:00、土日の朝は 1:00–9:00） */
 const SLEEP_SCHEDULE = {
   1: { bed: '23:30', wake: '07:00' },
@@ -766,6 +766,25 @@ const SCREENS = [
   // スマホで題名の左の ≡ を押した状態・画面を右へ払った状態（どちらもリストのドロワーが出る）
   { name: 'todo-mobile-open-lists', view: 'all', mobileOnly: true, click: 'button[aria-label="リストを開く"] >> visible=true' },
   { name: 'todo-mobile-swipe', view: 'all', mobileOnly: true, swipeRight: true },
+  // 行を左へ払って止めた状態（明日へ・削除のボタン）。今日の計画の行も同じ
+  { name: 'todo-row-swipe-left', view: 'all', mobileOnly: true, swipeRowLeft: '[data-task-row] >> nth=1' },
+  { name: 'planner-row-swipe-left', view: 'planner', mobileOnly: true, swipeRowLeft: '[data-task-row] >> visible=true >> nth=1' },
+  // 見出しの「選ぶ」を押した状態（行に四角・下のバーに「行を押して選ぶ」「すべて選択」）と、2 件選んだ状態（削除・操作）
+  { name: 'todo-select-mode', view: 'all', click: '[data-start-selecting] >> visible=true' },
+  {
+    name: 'todo-select-two',
+    view: 'all',
+    click: ['[data-start-selecting] >> visible=true', '[data-task-row] >> nth=0', '[data-task-row] >> nth=1'],
+  },
+  {
+    name: 'planner-select-two',
+    view: 'planner',
+    click: [
+      '[data-start-selecting] >> visible=true',
+      '[data-task-row] button[id$="-title"] >> visible=true >> nth=0',
+      '[data-task-row] button[id$="-title"] >> visible=true >> nth=1',
+    ],
+  },
   // ナビから色ラベルを開いた状態（「すべて」を色で絞る）。開いている色ラベルは保存しない値なので、種データではなくナビのラベルを押して開く
   { name: 'todo-label', view: 'all', mobileClick: OPEN_LISTS, click: LABEL_JOBHUNT },
   // 見出しの並び順のメニュー（スマホは下から出すシート）。色ラベル・いつかでも同じメニュー
@@ -1914,6 +1933,21 @@ async function main() {
               for (let x = 100; x <= 260; x += 20) await touch('touchMove', x)
               await touch('touchEnd', 260)
               await page.waitForTimeout(400)
+            }
+            if (screen.swipeRowLeft && vp.hasTouch) {
+              // 行を指で左へ少し払い、ボタン（明日へ・削除）を出して止めた状態
+              const box = await page.locator(screen.swipeRowLeft).first().boundingBox()
+              if (box) {
+                const cdp = await page.context().newCDPSession(page)
+                const y = box.y + box.height / 2
+                const x0 = box.x + box.width - 40
+                const touch = (type, x) =>
+                  cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+                await touch('touchStart', x0)
+                for (let d = 10; d <= 110; d += 10) await touch('touchMove', x0 - d)
+                await touch('touchEnd', x0 - 110)
+                await page.waitForTimeout(400)
+              }
             }
             if (screen.hover && !vp.hasTouch) {
               // マウスを乗せたときのヒント（TooltipHost は 0.5 秒後に出す）

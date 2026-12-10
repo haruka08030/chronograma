@@ -263,7 +263,18 @@ export function TaskList({
       openTaskMenu({ kind: 'task', ...menu, onDone: () => clearSelectionRef.current() }),
     [],
   )
-  const { selected, clearSelection, makeRowClick, makeSelection, soloIds, listboxProps } = useTaskListSelection({
+  const {
+    selected,
+    selecting,
+    startSelecting,
+    selectAll,
+    allSelected,
+    clearSelection,
+    makeRowClick,
+    makeSelection,
+    soloIds,
+    listboxProps,
+  } = useTaskListSelection({
     rowIds: flatActiveIds,
     rangeIds: flatCombined,
     // 行を押したら PC もスマホも詳細（一覧では中身を見に来る。操作は ⋯・スワイプ・長押しで。短いシートは今日の計画だけ）
@@ -360,6 +371,16 @@ export function TaskList({
           hasSections={hasSections}
           onAddSection={beginDraftSection}
           onOpenNav={onOpenNav}
+          selecting={selecting}
+          selectButton={
+            !selecting
+              ? incompleteCount > 0
+                ? { label: t('taskList.startSelecting'), onClick: startSelecting }
+                : undefined
+              : !allSelected
+                ? { label: t('taskList.selectAllRows'), onClick: selectAll }
+                : undefined
+          }
         />
         <IntegrationReconnectLines listId={selectedListId} />
 
@@ -477,9 +498,13 @@ export function TaskList({
         </div>
       </div>
       {sectionMenuElement}
-      {/* 選んでいる間: 件数・完了・「操作」を下に出す（今日の計画と同じバー） */}
+      {/* 選んでいる間: 件数・すべて選択・完了・削除・「操作」を下に出す（今日の計画と同じバー） */}
       <SelectionBar
         selectedIds={selected}
+        selecting={selecting}
+        onSelectAll={selectAll}
+        allSelected={allSelected}
+        onDelete={deleteTasks}
         actions={
           selectionAllDone
             ? []

@@ -12,8 +12,9 @@ import { CARRY_SHOW_DAYS, carriedDaysOn } from '../../lib/carryDays'
 import type { RowSwipeAction } from '../../hooks/useRowSwipe'
 import type { useTaskListSelection } from '../../hooks/useTaskListSelection'
 import type { useDeferredComplete } from '../../hooks/useDeferredComplete'
-import { CalendarArrowIcon, CheckIcon, PostponeIcon } from '../icons'
+import { CalendarArrowIcon, CheckIcon, PostponeIcon, TrashIcon } from '../icons'
 import { GestureRow } from '../ui/GestureRow'
+import { RowSelectCheckbox } from '../ui/RowSelectCheckbox'
 import { CompletionCircle } from '../ui/CompletionCircle'
 import { HIDE_ON_ROW_HOVER } from '../ui/revealClass'
 import { ROW_CURSOR_CLASS, ROW_PRESS_CLASS, ROW_SELECTED_CLASS } from '../ui/rowStateClass'
@@ -30,6 +31,8 @@ export type PlannerRowEnv = {
   /** キー操作・選択の対象の行 */
   rowIds: readonly string[]
   selectedCount: number
+  /** 選んでいる・「選ぶ」で選ぶ状態にいる（行の頭に四角を出し、払う操作・丸は止める） */
+  selecting: boolean
   makeSelection: Selection['makeSelection']
   makeRowClick: Selection['makeRowClick']
   openDetail: (id: string) => void
@@ -62,7 +65,8 @@ export function PlannerTaskRow({
 }) {
   const { t } = useTranslation()
   const rescheduleTasks = useTaskStore((s) => s.rescheduleTasks)
-  const { day, viewingToday, rowIds, selectedCount, makeSelection, makeRowClick, openDetail, deferredComplete, isCoarse } = env
+  const deleteTasks = useTaskStore((s) => s.deleteTasks)
+  const { day, viewingToday, rowIds, selecting, makeSelection, makeRowClick, openDetail, deferredComplete, isCoarse } = env
   const metaHide = hoverActions ? HIDE_ON_ROW_HOVER : ''
   const meta = rowMeta(task, dueMode, day)
   // サブタスク（企業の下の ES 締切など）は親の名前を題名の下に小さく添える
@@ -75,7 +79,8 @@ export function PlannerTaskRow({
   const sel = rowIds.includes(task.id) ? makeSelection(task.id) : null
   // 選べる行は listbox の option（名前は題名、選んでいるかは aria-selected）
   const optionId = sel?.optionId
-  // スマホ: 右へ払うと完了、左へ払うと今日やる行は明日へ・それ以外は今日（この日）へ。長押しで浮かせて選択に入れる
+  // スマホ: 右へ払うと完了。左へ払うと「明日へ（今日やる行）・今日へ（それ以外）」と「削除」が出て止まり、払い切ると明日へ・今日へ。
+  // 長押しで浮かせて選択に入れる
   const committed = dueMode === 'urgent'
   const swipeLeft: RowSwipeAction = committed
     ? {
@@ -92,7 +97,7 @@ export function PlannerTaskRow({
       }
   return (
     <GestureRow
-      enabled={isCoarse && !task.completed && selectedCount === 0}
+      enabled={isCoarse && !task.completed && !selecting}
       right={{
         label: t('taskList.selectionComplete'),
         icon: <CheckIcon className="h-4 w-4" strokeWidth={2.5} />,
@@ -100,6 +105,10 @@ export function PlannerTaskRow({
         run: () => deferredComplete.toggle(task.id, false),
       }}
       left={swipeLeft}
+      leftButtons={[
+        swipeLeft,
+        { label: t('common.delete'), icon: <TrashIcon className="h-4 w-4" />, tone: 'plain', run: () => deleteTasks([task.id]) },
+      ]}
       liftId={sel ? task.id : undefined}
       outerClassName={deferredComplete.isLeaving(task.id) ? 'animate-row-collapse overflow-hidden' : ''}
       className={`group/row relative flex min-h-11 items-center gap-3 rounded-lg px-3 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/60 ${ROW_PRESS_CLASS}
@@ -127,11 +136,13 @@ export function PlannerTaskRow({
     >
       {/* ラベルの色は左の細い線（To-Do の一覧と同じ。丸は状態だけ、#511）。済んだ行には出さない */}
       {task.color && !task.completed && <RowColorLine hex={task.color} />}
+      {/* 選んでいる間は頭に四角（To-Do 一覧の行と同じ）。押すと選ぶ・外す */}
+      {sel && selecting && <RowSelectCheckbox selected={sel.selected} reveal onToggle={sel.onToggle} />}
       <CompletionCircle
         completed={task.completed || deferredComplete.isPending(task.id)}
         justCompleted={deferredComplete.isPending(task.id)}
         priority={task.priority}
-        inert={selectedCount > 0}
+        inert={selecting}
         onClick={() => deferredComplete.toggle(task.id, task.completed)}
         label={t('taskItem.completeItem', { title: task.title })}
       />

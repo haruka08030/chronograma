@@ -41,7 +41,7 @@ export function SearchResults() {
 
   // 選択とキー操作は To-Do 一覧と同じ（検索欄の ↓ で最初の結果に枠が移る）。⌘A・削除は描いている行だけ
   const clearSelectedRef = useRef<() => void>(() => {})
-  const { selected, clearSelection, makeRowClick, makeSelection, listboxProps } = useTaskListSelection({
+  const { selected, selectAll, allSelected, clearSelection, makeRowClick, makeSelection, listboxProps } = useTaskListSelection({
     rowIds: shownIds,
     openDetail: openTaskDetail,
     toggleRow: toggleTask,
@@ -87,6 +87,9 @@ export function SearchResults() {
       </div>
       <SelectionBar
         selectedIds={selected}
+        onSelectAll={selectAll}
+        allSelected={allSelected}
+        onDelete={deleteTasks}
         actions={
           selectionAllDone
             ? []

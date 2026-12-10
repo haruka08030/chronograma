@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { ActionMenu, type ActionEntry } from './ActionMenu'
-import { FilterIcon, SortIcon } from '../icons'
+import { FilterIcon, SortIcon, SelectBoxIcon } from '../icons'
 
 /** 見出しの脇の小さなボタン。押すとその下にメニュー（他のメニューと同じ部品。スマホは下から出すシート） */
 function MenuButton({
@@ -61,5 +61,20 @@ export function FilterMenuButton({ entries, ariaLabel, active }: { entries: Acti
     <MenuButton entries={entries} ariaLabel={ariaLabel} active={active} iconOnly>
       <FilterIcon className="w-3.5 h-3.5" />
     </MenuButton>
+  )
+}
+
+/** 「選ぶ」のボタン（To-Do 一覧の見出し・今日の計画）。押すと行に四角を出して選べる状態にする（長押し・⌘クリックを知らなくても選べる） */
+export function SelectModeButton({ onClick, label }: { onClick: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      data-start-selecting
+      onClick={onClick}
+      className="flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs text-zinc-500 transition-colors hover:bg-zinc-100 md:min-h-0 dark:text-zinc-400 dark:hover:bg-zinc-800"
+    >
+      <SelectBoxIcon className="w-3.5 h-3.5" />
+      {label}
+    </button>
   )
 }

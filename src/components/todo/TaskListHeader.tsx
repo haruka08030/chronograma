@@ -5,7 +5,7 @@ import type { SectionGroupingScope } from '../../store/storeTypes'
 import type { ListKind, TaskList } from '../../types/list'
 import { ListKindPicker } from '../ListKindPicker'
 import type { ActionEntry } from '../ui/ActionMenu'
-import { FilterMenuButton, SortMenuButton } from '../ui/SortMenuButton'
+import { FilterMenuButton, SelectModeButton, SortMenuButton } from '../ui/SortMenuButton'
 import { FilterChips, type FilterChip } from '../ui/FilterChips'
 import { useTaskFilterMenu } from '../ui/useTaskFilterMenu'
 import { MenuIcon } from '../icons'
@@ -40,6 +40,8 @@ export function TaskListHeader({
   hasSections,
   onAddSection,
   onOpenNav,
+  selectButton,
+  selecting = false,
 }: {
   title: string
   colorView: boolean
@@ -57,6 +59,10 @@ export function TaskListHeader({
   onAddSection: (listId: string) => void
   /** スマホで ≡ を押したとき（左のパネルが無いので、リストのドロワーを出す） */
   onOpenNav?: () => void
+  /** 「選ぶ」（行に四角を出して選べる状態にする）。選んでいる間は「すべて選択」 */
+  selectButton?: { label: string; onClick: () => void }
+  /** 選んでいる間は並び順・絞り込みを隠す（見出しを 1 行に保つ。選び終えたら戻る） */
+  selecting?: boolean
 }) {
   const { t } = useTranslation()
   const setSortMode = useTaskStore((s) => s.setSortMode)
@@ -132,8 +138,9 @@ export function TaskListHeader({
           </button>
         )}
         <div className="flex items-center">
-          <SortMenuButton label={sortOptions.find((o) => o.value === sortMode)?.label ?? ''} entries={sortEntries} />
-          {canFilter && (
+          {selectButton && <SelectModeButton onClick={selectButton.onClick} label={selectButton.label} />}
+          {!selecting && <SortMenuButton label={sortOptions.find((o) => o.value === sortMode)?.label ?? ''} entries={sortEntries} />}
+          {canFilter && !selecting && (
             <FilterMenuButton entries={filterMenu.entries} ariaLabel={t('taskList.filterMenu')} active={filterMenu.chips.length > 0} />
           )}
         </div>
