@@ -28,6 +28,8 @@ import { ListContextMenu } from './ListContextMenu'
 import { SectionLabel } from './ui/SectionLabel'
 import { META_TEXT } from './ui/textClass'
 import { ColorLabelCard } from './labels/ColorLabelCard'
+import { ColorLabelMenu } from './labels/ColorLabelMenu'
+import { FAINT_UNTIL_HOVER } from './ui/revealClass'
 import { rectOf, type AnchorRect } from './timeline/anchoredCard'
 import { colorVars } from '../lib/logCategoryColors'
 import { NAME_MAX_LENGTH } from '../lib/textLimits'
@@ -225,7 +227,8 @@ function SortableListItem({
 }
 
 /**
- * 色ラベルの行。押すとその色で絞り、タスクを落とすとその色を付ける。丸を押すと名前と色を変えるカード（`ColorLabelCard`）。
+ * 色ラベルの行。押すとその色で絞り、タスクを落とすとその色を付ける。丸を押すと名前と色を変えるカード（`ColorLabelCard`）、
+ * ⋯・右クリックで名前と色・並べ替え・削除のメニュー（`ColorLabelMenu`）。
  * 手動並びは ⋮⋮（dnd-kit）、並べ替え中は行ごとのネイティブ D&D でつかむので、両方を受ける
  */
 function ColorLabelRow({
@@ -235,6 +238,7 @@ function ColorLabelRow({
   isEditing,
   onSelect,
   onEdit,
+  onMenu,
 }: {
   label: TodoColorLabel
   name: string
@@ -244,6 +248,7 @@ function ColorLabelRow({
   onSelect: () => void
   /** 行の要素（カードの出る位置） */
   onEdit: (row: HTMLElement) => void
+  onMenu: (at: { x: number; y: number }, row: HTMLElement) => void
 }) {
   const { t } = useTranslation()
   const { setNodeRef, isOver: isOverDndKit } = useDroppable({ id: `${LABEL_DROP_PREFIX}${label.hex}` })
@@ -262,7 +267,11 @@ function ColorLabelRow({
         e.preventDefault()
         labelDroppedTasks(readDraggedTaskIds(e.dataTransfer), label.hex)
       }}
-      className={`flex w-full items-center rounded-lg text-sm transition-colors
+      onContextMenu={(e) => {
+        e.preventDefault()
+        onMenu({ x: e.clientX, y: e.clientY }, e.currentTarget)
+      }}
+      className={`group flex w-full items-center rounded-lg text-sm transition-colors
         ${
           isOver
             ? 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
@@ -288,10 +297,22 @@ function ColorLabelRow({
         type="button"
         onClick={onSelect}
         aria-current={isSelected ? 'page' : undefined}
-        className="flex min-w-0 flex-1 items-center gap-2 py-2 pl-2 pr-3 text-left"
+        className="flex min-w-0 flex-1 items-center gap-2 py-2 pl-2 pr-1 text-left"
       >
         <span className="min-w-0 flex-1 truncate">{name}</span>
         {label.count > 0 && <span className={`shrink-0 tabular-nums ${META_TEXT}`}>{label.count}</span>}
+      </button>
+      <button
+        type="button"
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          onMenu({ x: r.left, y: r.bottom + 4 }, e.currentTarget.parentElement ?? e.currentTarget)
+        }}
+        aria-haspopup="menu"
+        {...tip(t('labels.rowMenuAria', { name }), { name: true })}
+        className={`touch-hit mr-1 shrink-0 rounded-md p-1.5 text-zinc-400 touch-manipulation hover:bg-zinc-200 md:p-0.5 dark:hover:bg-zinc-700 ${FAINT_UNTIL_HOVER}`}
+      >
+        <EllipsisIcon className="h-5 w-5 md:h-4 md:w-4" />
       </button>
     </div>
   )
@@ -305,7 +326,7 @@ function NoLabelRow({ count, isSelected, onSelect }: { count: number; isSelected
       type="button"
       onClick={onSelect}
       aria-current={isSelected ? 'page' : undefined}
-      className={`flex w-full items-center gap-2 rounded-lg py-2 pl-3 pr-3 text-left text-sm transition-colors
+      className={`flex w-full items-center gap-2 rounded-lg py-2 pl-3 pr-10 text-left text-sm transition-colors md:pr-7
         ${
           isSelected
             ? 'bg-accent-50 font-medium text-accent-700 dark:bg-accent-500/10 dark:text-accent-300'
@@ -423,6 +444,7 @@ export function TodoNavContent({ onNavigate }: { onNavigate?: () => void }) {
   const [editName, setEditName] = useState('')
   const [colorPickId, setColorPickId] = useState<string | null>(null)
   const [listMenu, setListMenu] = useState<{ x: number; y: number; listId: string } | null>(null)
+  const [labelMenu, setLabelMenu] = useState<{ x: number; y: number; hex: string; row: HTMLElement } | null>(null)
   const [labelCard, setLabelCard] = useState<{ hex: string; anchor: AnchorRect } | null>(null)
 
   // To-Do はリストで分けない（ラベルで分ける）。リストはいつか・チェックリストだけ
@@ -439,6 +461,11 @@ export function TodoNavContent({ onNavigate }: { onNavigate?: () => void }) {
   const handleNav = (cb: () => void) => {
     cb()
     onNavigate?.()
+  }
+
+  const openLabelCard = (hex: string, row: HTMLElement) => {
+    const anchor = rectOf(row)
+    if (anchor) setLabelCard({ hex, anchor })
   }
 
   const submitNew = () => {
@@ -491,10 +518,8 @@ export function TodoNavContent({ onNavigate }: { onNavigate?: () => void }) {
               isSelected={selectedView === 'all' && filterColor === label.hex}
               isEditing={labelCard?.hex === label.hex}
               onSelect={() => handleNav(() => selectColor(label.hex))}
-              onEdit={(row) => {
-                const anchor = rectOf(row)
-                if (anchor) setLabelCard({ hex: label.hex, anchor })
-              }}
+              onEdit={(row) => openLabelCard(label.hex, row)}
+              onMenu={(at, row) => setLabelMenu({ ...at, hex: label.hex, row })}
             />
           ))}
           {/* まだラベルを付けていない To-Do（振り分けの残り）。全部がラベルなしのうちは「すべて」と同じなので出さない */}
@@ -628,6 +653,16 @@ export function TodoNavContent({ onNavigate }: { onNavigate?: () => void }) {
           onSelect={() => handleNav(() => selectView(v.id))}
         />
       ))}
+      {labelMenu && (
+        <ColorLabelMenu
+          x={labelMenu.x}
+          y={labelMenu.y}
+          hex={labelMenu.hex}
+          labels={colorLabels}
+          onEdit={() => openLabelCard(labelMenu.hex, labelMenu.row)}
+          onClose={() => setLabelMenu(null)}
+        />
+      )}
       {labelCard && <ColorLabelCard key={labelCard.hex} {...labelCard} onClose={() => setLabelCard(null)} />}
       {listMenu && (
         <ListContextMenu

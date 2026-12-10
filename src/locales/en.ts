@@ -660,6 +660,9 @@ export default {
     remove: 'Delete label',
     edit: 'Edit labels',
     editOne: 'Label name and color',
+    rowMenuAria: 'Menu for label “{{name}}”',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
     name: 'Label name',
     none: 'No label',
     changeColor: 'Change color',
@@ -1698,7 +1701,7 @@ export default {
             title: 'Organize with labels',
             intro: 'To-Dos are organized with labels (names given to colors), not lists. Labels are shared with logs.',
             steps: ['In a To-Do’s details, tap “Color and label” and choose a label.'],
-            points: ['Tap a label on the left to show only its To-Dos.', 'Tap a label’s dot to edit its name and color.'],
+            points: ['Tap a label on the left to show only its To-Dos.', 'Use “…” next to a label to change its name, color or position.'],
           },
           dates: {
             title: 'Use deadlines and do dates',

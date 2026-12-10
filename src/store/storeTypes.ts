@@ -297,7 +297,8 @@ export interface TaskState {
   /** 分類を追加（色は空いているものを自動で）。既にあれば何もしない */
   /** 分類を候補に足す。色（24 色のキーか `#RRGGBB`）を省くとまだ使っていない色 */
   addLogCategory: (name: string, color?: CategoryColorKey | string) => void
-  moveLogCategory: (name: string, delta: -1 | 1) => void
+  /** ラベルを `delta` だけ離れたラベルと入れ替える（ナビは出ていないラベルを飛ばすので 1 とは限らない） */
+  moveLogCategory: (name: string, delta: number) => void
   /**
    * ラベル（Google カレンダーのラベル編集と同じ）をまとめて保存する。Undo は 1 段。
    * - `from` は元の名前（新しい行は null）。名前を変えると記録も付け替える

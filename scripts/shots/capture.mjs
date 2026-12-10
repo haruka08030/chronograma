@@ -863,6 +863,13 @@ const SCREENS = [
     mobileClick: 'button[aria-label="リストを開く"] >> visible=true',
     click: 'button[aria-label="ラベルの名前と色"] >> visible=true >> nth=0',
   },
+  // ナビのラベルの ⋯（#740）: 名前と色・上へ・下へ・削除
+  {
+    name: 'todo-label-menu',
+    view: 'all',
+    mobileClick: OPEN_LISTS,
+    click: 'button[aria-label^="ラベル「"] >> visible=true >> nth=1',
+  },
   { name: 'calendar', view: 'calendar' },
   // 習慣が多い週（#578）: 種の 3 件に、毎日・平日・週 3 の習慣を足した 7 件。習慣の段が格子を押し下げないか
   { name: 'calendar-habits-many', view: 'calendar', moreHabits: true },
