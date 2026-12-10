@@ -36,7 +36,7 @@ export function TomorrowButton({ task, tomorrowKey, viewingToday }: { task: Task
 
 /**
  * 記録中でも押せる（前の記録を保存して切り替える）。いま計っているタスクには出さない。
- * スマホの行にはボタンを並べない（押すと出るシート・払う操作で同じことができる）
+ * マウスの画面では乗せたときだけ出し、タッチの画面では常に出す（記録を始める道を行に見せておく。#746）
  */
 export function TimerButton({ task }: { task: Task }) {
   const { t } = useTranslation()
@@ -45,7 +45,7 @@ export function TimerButton({ task }: { task: Task }) {
   const guided = useOnboardingStep() === 'record'
   if (timing) return null
   return (
-    <RowActionButton label={t('planner.startTimer')} onClick={() => startTimerForTask(task.id)} collapse pinned={guided} mouseOnly>
+    <RowActionButton label={t('planner.startTimer')} onClick={() => startTimerForTask(task.id)} collapse pinned={guided}>
       <PlayIcon className="h-3 w-3" />
     </RowActionButton>
   )
