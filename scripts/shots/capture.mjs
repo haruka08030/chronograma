@@ -836,6 +836,8 @@ const SCREENS = [
     view: 'all',
     click: [TODO_FILTER, '[role=menu] >> text=優先度で絞る >> visible=true', '[role=menu] >> text=高のみ >> visible=true'],
   },
+  // 検索（#738）: サブタスクにも当たり、親の題名を添える
+  { name: 'todo-search-subtask', view: 'all', steps: [{ fill: { selector: 'input[placeholder*="検索"] >> visible=true', text: '面接' } }] },
   // じょうごのタグ（#737）: 今ある一覧の To-Do のタグから 1 つ
   {
     name: 'todo-filter-tag-menu',

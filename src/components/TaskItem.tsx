@@ -114,7 +114,7 @@ export const TaskItem = memo(function TaskItem({
   hideDueDatePicker?: boolean
   /** 行がこの日の下に並んでいるとき（スケジュール）。その日の締切・予定は日付を書かず時刻だけ（締切に時刻が無ければ「期限」） */
   dayKey?: string
-  /** セクションの塊で分けずに並べるとき、行に出すセクション名（Canvas なら科目） */
+  /** 行に小さく添える、その行が入っている先の名前: セクションの塊で分けずに並べるときのセクション名（Canvas なら科目）、検索結果のサブタスクの親の題名 */
   sectionLabel?: string | null
   /** つまみを出さない並びでも、つまみの幅を空けておく（並び順を変えても行の文字が横に動かないように。PC だけ） */
   keepHandleSpace?: boolean
