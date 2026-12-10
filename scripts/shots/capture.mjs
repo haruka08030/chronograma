@@ -1162,6 +1162,13 @@ const SCREENS = [
     click: ['div.group.cursor-pointer:has-text("ES 書く（第一志望）")', 'div.cursor-text:has-text("志望動機")'],
     clickAt: { x: 4, y: 12 },
   },
+  // 締切の無い To-Do の繰り返し（#739）: 実行日から数え、終わりの日・この回だけ飛ばす
+  {
+    name: 'task-detail-repeat-scheduled',
+    view: 'all',
+    taskPatch: { s5: { scheduledDate: '2026-10-05', recurrence: { type: 'weekly', interval: 1, weekdays: [1, 4], until: '2027-02-05' } } },
+    click: 'button[data-task-title]:has-text("研究室のゼミ資料を読む") >> visible=true',
+  },
   { name: 'task-detail-repeat', view: 'all', click: 'div.group.cursor-pointer:has-text("バイトのシフト提出")', clickAt: { x: 4, y: 12 } },
   {
     name: 'task-detail-scheduled',

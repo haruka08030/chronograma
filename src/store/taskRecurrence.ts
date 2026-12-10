@@ -3,9 +3,9 @@
  * 完了したら次の期限の回を作り、完了を取り消したらまだ手を付けていない次回を片付ける
  */
 import { addDays, addWeeks, differenceInCalendarDays, getDaysInMonth } from 'date-fns'
-import type { Task } from '../types/task'
+import type { Recurrence, Task } from '../types/task'
 import { fromDateKey, toDateKey } from '../lib/dateKey'
-import { isoWeekday, readRecurrenceWeekdays } from '../lib/recurrence'
+import { isoWeekday, readRecurrenceWeekdays, recurrenceBaseOf, recurrenceWithout } from '../lib/recurrence'
 import { withMovedPlans } from '../lib/movedPlans'
 
 /** 繰り返しの次回の id。元が次回（`…@日付`）でも、いちばん元の id に次の期限を付ける */
@@ -68,6 +68,57 @@ function nextScheduledDate(scheduled: string, due: string, nextDue: string, recu
   return nextDueDate(scheduled, recurrence)
 }
 
+/** 次の回。`key` は次の回の id に付ける日 */
+export interface Occurrence {
+  key: string
+  dueDate: string | null
+  scheduledDate: string | null
+  recurrence: Recurrence
+}
+
+/** 実行日で回る繰り返しで、動かした実行日に追いつくまで回を送る上限（毎日でも 10 年分） */
+const MAX_STEPS = 3660
+
+/**
+ * 次の回（#739）。繰り返さない・日付が無い・終わりの日を過ぎるなら null。
+ * - 締切があれば締切から数え、実行日も一緒に送る
+ * - 締切が無ければこの回の元の日（`baseDate`、無ければ実行日）から数え、今の実行日より後の最初の回にする。
+ *   「明日へ回す」で 1 回だけ動かしても曜日・日付はずれず、動かした日より前の回は作らない
+ */
+export function nextOccurrence(task: Pick<Task, 'dueDate' | 'scheduledDate' | 'recurrence'>): Occurrence | null {
+  const { dueDate, recurrence } = task
+  const scheduledDate = task.scheduledDate ?? null
+  const base = recurrenceBaseOf(task)
+  if (!recurrence || !base) return null
+  // 元の日（31 日・2/29）を覚えて、短い月を通っても戻れるようにする
+  const rule: Recurrence =
+    recurrence.type === 'monthly' || recurrence.type === 'yearly'
+      ? { ...recurrence, monthDay: recurrenceMonthDay(fromDateKey(base), recurrence) }
+      : recurrence
+  let key = nextDueDate(base, rule)
+  if (!dueDate) for (let i = 0; key <= scheduledDate! && i < MAX_STEPS; i++) key = nextDueDate(key, rule)
+  if (rule.until && key > rule.until) return null
+  if (!dueDate) return { key, dueDate: null, scheduledDate: key, recurrence: { ...rule, baseDate: key } }
+  return {
+    key,
+    dueDate: key,
+    scheduledDate: scheduledDate ? nextScheduledDate(scheduledDate, dueDate, key, recurrence) : null,
+    recurrence: recurrenceWithout(rule, 'baseDate'),
+  }
+}
+
+/**
+ * 「この回だけ飛ばす」: 行をそのまま次の回の日付にする（完了にも「移した予定」にも数えない）。次の回が無ければ null
+ */
+export function skipOccurrence(tasks: Task[], id: string, now: string): Task[] | null {
+  const task = tasks.find((t) => t.id === id)
+  const next = task && !task.completed ? nextOccurrence(task) : null
+  if (!task || !next) return null
+  const { dueDate, scheduledDate, recurrence } = next
+  const moved = withMovedPlans({ ...task, dueDate, scheduledDate, recurrence, carriedDays: 0, updatedAt: now }, null)
+  return tasks.map((t) => (t.id === id ? moved : t))
+}
+
 /**
  * 完了 ⇄ 未完了を切り替えた一覧。`id` が無ければ null。
  * 繰り返しを完了したら次回を足し、完了を取り消したらそのとき作った次回を片付ける（まだ手を付けていなければ）
@@ -88,9 +139,9 @@ export function toggleTaskCompletion(tasks: Task[], id: string, now: string): Ta
         }
       : t,
   )
-  if (tsk.recurrence && tsk.dueDate) {
-    const nextDue = nextDueDate(tsk.dueDate, tsk.recurrence)
-    const nextId = recurrenceNextId(tsk.id, nextDue)
+  const occurrence = nextOccurrence(tsk)
+  if (occurrence) {
+    const nextId = recurrenceNextId(tsk.id, occurrence.key)
     if (willComplete) {
       // 次回の id を「元の id + 次の期限」で決める。完了 → 戻す → 完了や、2 台で同じ回を完了しても次回は 1 つ
       if (!newTasks.some((t) => t.id === nextId)) {
@@ -101,15 +152,9 @@ export function toggleTaskCompletion(tasks: Task[], id: string, now: string): Ta
             completed: false,
             completedAt: null,
             carriedDays: 0,
-            dueDate: nextDue,
-            // 元の日（31 日・2/29）を覚えて、短い月を通っても戻れるようにする
-            recurrence:
-              tsk.recurrence.type === 'monthly' || tsk.recurrence.type === 'yearly'
-                ? { ...tsk.recurrence, monthDay: recurrenceMonthDay(fromDateKey(tsk.dueDate), tsk.recurrence) }
-                : tsk.recurrence,
-            scheduledDate: tsk.scheduledDate
-              ? nextScheduledDate(tsk.scheduledDate, tsk.dueDate, nextDue, tsk.recurrence)
-              : (tsk.scheduledDate ?? null),
+            dueDate: occurrence.dueDate,
+            scheduledDate: occurrence.scheduledDate,
+            recurrence: occurrence.recurrence,
             createdAt: now,
             updatedAt: now,
           },

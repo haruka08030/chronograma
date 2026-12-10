@@ -7,14 +7,21 @@ export interface Recurrence {
   interval: number
   /**
    * 毎週の曜日（1=月 … 7=日。習慣の `HabitWeekday` と同じ）。`weekly` のときだけ。
-   * 未設定は締切の曜日で回る。次の回は選んだ曜日のうち次に来る日（`taskRecurrence.ts`）
+   * 未設定は基準の日（締切、無ければ実行日）の曜日で回る。次の回は選んだ曜日のうち次に来る日（`taskRecurrence.ts`）
    */
   weekdays?: number[]
   /**
    * 毎月・毎年の元の日（1〜31）。31 日・2/29 のように無い月は月末に寄せ、ある月では元の日に戻す。
-   * 未設定は締切の日。完了で次の回を作るときに覚える（`taskRecurrence.ts`）
+   * 未設定は基準の日。完了で次の回を作るときに覚える（`taskRecurrence.ts`）
    */
   monthDay?: number
+  /** 終わりの日（`yyyy-MM-dd`、この日まで）。これより後の回は作らない。無ければ終わりなし（#739） */
+  until?: string
+  /**
+   * 締切の無い To-Do の、この回の元の日（`yyyy-MM-dd`）。実行日を「明日へ回す」などで 1 回だけ動かしても、
+   * 次の回はここから数えるので曜日・日付がずれない。締切のある To-Do では使わない（#739）
+   */
+  baseDate?: string
 }
 
 /**

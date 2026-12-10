@@ -116,16 +116,15 @@ export function applyTaskPatch(task: Task, patch: TaskPatch, now: string = new D
     // 夢の一歩のつながり（#430）は To-Do だけ
     if ('dreamId' in applied) delete applied.dreamId
   }
-  // 期限（dueDate）を外したら締め切り時刻と繰り返しもクリア（予定の時間幅は予定日側に紐づくので残す）
-  if (patch.dueDate === null) {
-    applied.dueTime = null
-    applied.recurrence = null
-  }
+  // 期限（dueDate）を外したら締め切り時刻もクリア（予定の時間幅は予定日側に紐づくので残す）
+  if (patch.dueDate === null) applied.dueTime = null
   // 予定日（scheduledDate）を外したら予定の時間幅もクリア
   if (patch.scheduledDate === null) {
     applied.startTime = null
     applied.endTime = null
   }
+  // 繰り返しは締切か実行日から数える。どちらも無くなったら外す
+  if ((patch.dueDate === null || patch.scheduledDate === null) && !applied.dueDate && !applied.scheduledDate) applied.recurrence = null
   // 今日・前の日に置いて終わっていない To-Do を後ろの日へ回したら、続けて持ち越した日数を足す（完了・実行日を外すと 0）
   if (isTodoTask(applied)) {
     const carried = carriedDaysAfter(task, applied, appDayKeyOf(now))

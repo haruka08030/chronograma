@@ -13,7 +13,7 @@ import {
   patchChangesTask,
   takenTogetherIds,
 } from '../taskHelpers'
-import { toggleTaskCompletion } from '../taskRecurrence'
+import { skipOccurrence, toggleTaskCompletion } from '../taskRecurrence'
 import { toggleChecklistTree } from '../../lib/listTree'
 import type { TaskState } from '../storeTypes'
 import type { SliceContext } from './sliceTypes'
@@ -45,6 +45,7 @@ type TasksActions = Pick<
   | 'discardBlankTask'
   | 'emptyDeleted'
   | 'purgeExpiredDeleted'
+  | 'skipRecurrence'
   | 'archiveTask'
   | 'archiveTasks'
   | 'unarchiveTask'
@@ -149,6 +150,12 @@ export function createTasksSlice({ set, get, undo }: SliceContext): TasksActions
         const tasks = toggleByListKind(s, id, at ?? new Date().toISOString())
         return tasks ? { tasks } : s
       })
+    },
+    skipRecurrence: (id, label) => {
+      const tasks = skipOccurrence(get().tasks, id, new Date().toISOString())
+      if (!tasks) return
+      pushUndo(label)
+      set({ tasks })
     },
     updateTask: (id, patch, label) => {
       const s0 = get()

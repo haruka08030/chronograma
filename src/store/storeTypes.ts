@@ -616,6 +616,8 @@ export interface TaskState {
     /** 「元に戻す」トーストに出す文（ドラッグで動かしたときなど、変わったことが目に入りにくいとき） */
     label?: ToastText,
   ) => void
+  /** 繰り返しの To-Do をこの回だけ飛ばし、行を次の回の日付にする（#739） */
+  skipRecurrence: (id: string, label?: ToastText) => void
   /** 予定日をまとめて付け替える（持ち越し・明日へ回す）。時刻はクリアし、Undo は 1 段 */
   rescheduleTasks: (ids: string[], dateKey: string, label?: ToastText) => void
   /** まとめて書き換える。`label` を渡すと「元に戻す」トーストに出す（何件に何をしたか） */

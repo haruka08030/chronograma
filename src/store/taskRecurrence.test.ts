@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Task } from '../types/task'
-import { nextDueDate, recurrenceNextId, toggleTaskCompletion } from './taskRecurrence'
+import { nextDueDate, nextOccurrence, recurrenceNextId, skipOccurrence, toggleTaskCompletion } from './taskRecurrence'
 import { TASK_DEFAULTS } from '../lib/taskDefaults'
 
 // localStorage・i18n を用意しなくても読める（ストアを通さない）
@@ -171,5 +171,44 @@ describe('毎月・毎年の元の日（31 日・2/29）', () => {
   it('締切を手で 15 日に動かしたら、覚えていた 31 日ではなく 15 日で回る', () => {
     expect(nextDueDate('2026-03-15', { type: 'monthly', interval: 1, monthDay: 31 })).toBe('2026-04-15')
     expect(nextDueDate('2026-02-28', { type: 'monthly', interval: 1, monthDay: 31 })).toBe('2026-03-31')
+  })
+})
+
+describe('締切の無い繰り返し・終わりの日・この回だけ飛ばす（#739）', () => {
+  const bySchedule = (scheduledDate: string, recurrence: NonNullable<Task['recurrence']>) =>
+    task({ dueDate: null, scheduledDate, recurrence })
+
+  it('締切が無ければ実行日から次の回を作る', () => {
+    const list = toggleTaskCompletion([bySchedule('2026-10-05', { type: 'weekly', interval: 1 })], 'gym', T1)!
+    expect(list.find((t) => t.id !== 'gym')).toMatchObject({ id: 'gym@2026-10-12', dueDate: null, scheduledDate: '2026-10-12' })
+  })
+
+  it('1 回だけ先の日へ動かしても、次の回は元の曜日・日付。動かした日より前の回は作らない', () => {
+    const weekly = { type: 'weekly', interval: 1, baseDate: '2026-10-05' } as const
+    expect(nextOccurrence(bySchedule('2026-10-06', weekly))?.key).toBe('2026-10-12')
+    const daily = { type: 'daily', interval: 1, baseDate: '2026-10-05' } as const
+    expect(nextOccurrence(bySchedule('2026-10-08', daily))?.key).toBe('2026-10-09')
+    const monthly = { type: 'monthly', interval: 1, baseDate: '2026-10-31' } as const
+    const nov = nextOccurrence(bySchedule('2026-11-01', monthly))!
+    expect(nov).toMatchObject({ key: '2026-11-30', recurrence: { baseDate: '2026-11-30', monthDay: 31 } })
+    expect(nextOccurrence({ dueDate: null, scheduledDate: nov.key, recurrence: nov.recurrence })?.key).toBe('2026-12-31')
+  })
+
+  it('終わりの日を過ぎる回は作らない（終わりの日ちょうどは作る）', () => {
+    const r = { type: 'weekly', interval: 1, until: '2026-10-12' } as const
+    expect(toggleTaskCompletion([bySchedule('2026-10-05', r)], 'gym', T1)).toHaveLength(2)
+    expect(toggleTaskCompletion([bySchedule('2026-10-12', r)], 'gym', T1)).toHaveLength(1)
+    expect(skipOccurrence([bySchedule('2026-10-12', r)], 'gym', T1)).toBeNull()
+  })
+
+  it('飛ばすと同じ行が次の回の日付になり、締切と実行日は一緒にずれる。移した予定には数えない', () => {
+    const list = skipOccurrence(
+      [task({ dueDate: '2026-10-09', scheduledDate: '2026-10-08', carriedDays: 2, recurrence: { type: 'weekly', interval: 1 } })],
+      'gym',
+      T1,
+    )!
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({ id: 'gym', completed: false, dueDate: '2026-10-16', scheduledDate: '2026-10-15', carriedDays: 0 })
+    expect(list[0]).not.toHaveProperty('movedPlans')
   })
 })

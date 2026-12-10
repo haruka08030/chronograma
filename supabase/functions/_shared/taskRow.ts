@@ -272,7 +272,6 @@ export function todoPatchColumns(
     set('due_date', patch.dueDate)
     if (patch.dueDate === null) {
       set('due_time', null)
-      if (row.recurrence !== null) out.recurrence = null
     }
   }
   if (patch.scheduledDate !== undefined) {
@@ -281,6 +280,11 @@ export function todoPatchColumns(
       set('start_time', null)
       set('end_time', null)
     }
+  }
+  // 繰り返しは締切か実行日から数える。どちらも無くなったら外す
+  const after = { ...row, ...out }
+  if ((patch.dueDate === null || patch.scheduledDate === null) && !after.due_date && !after.scheduled_date && row.recurrence !== null) {
+    out.recurrence = null
   }
   if (patch.completed === true && !row.completed) {
     set('completed', true)

@@ -22,6 +22,8 @@ import { tip } from '../lib/tooltip'
 import { ChildDueChip } from './ui/ChildDueChip'
 import { useChildDue } from '../hooks/useChildDue'
 import { recurrenceLabel } from '../lib/recurrenceLabel'
+import { recurrenceBaseOf } from '../lib/recurrence'
+import { useDateFormat } from '../hooks/useDateFormat'
 import { isTinyDrag, startTaskDrag } from '../lib/taskDrag'
 import { SCHEDULED_TONE_CLASS, type DateTone } from './ui/dueTone'
 import { fromDateKey } from '../lib/dateKey'
@@ -238,7 +240,10 @@ export const TaskItem = memo(function TaskItem({
   const sourceLink = sourceLinkOf(task.description)
   // Canvas で提出はしたが済んではいない課題（途中保存も）。終わったかは利用者が決める（#395）
   const submitted = useCanvasSubmitted(task.id) && !task.completed
-  const repeatText = task.recurrence ? recurrenceLabel(t, task.recurrence, task.dueDate) : null
+  const df = useDateFormat()
+  const repeatText = task.recurrence
+    ? recurrenceLabel(t, task.recurrence, recurrenceBaseOf(task), task.recurrence.until ? df.monthDay(task.recurrence.until) : null)
+    : null
   const notePreview = sourceLink
     ? ''
     : (task.description

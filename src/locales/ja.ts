@@ -1041,6 +1041,10 @@ export default {
       yearly: '年ごと',
     },
     recurrenceNone: '繰り返さない',
+    recurrenceNoEnd: '終わりなし',
+    recurrenceClearEnd: '終わりの日を外す',
+    skipOccurrence: 'この回だけ飛ばす',
+    nextOccurrence: '次は {{date}}',
     recurrenceEvery: '間隔',
     recurrenceIntervals: {
       none: 'なし',
@@ -1311,6 +1315,7 @@ export default {
     habitExtraRemoved: '「{{name}}」を {{date}} の予定から外しました',
     blockToAllDay: '「{{title}}」を {{date}} の終日に移しました',
     taskMovedToDate: '「{{title}}」を {{date}} に移動しました',
+    occurrenceSkipped: '「{{title}}」を 1 回飛ばして {{date}} にしました',
     tasksMovedToDate: '{{count}} 件を {{date}} に移動しました',
     blockUnscheduled: '「{{title}}」の日付を外しました',
     tasksMovedToToday: '{{count}} 件を今日に移しました',

@@ -1074,6 +1074,10 @@ export default {
       yearly: 'Yearly',
     },
     recurrenceNone: 'Does not repeat',
+    recurrenceNoEnd: 'Never ends',
+    recurrenceClearEnd: 'Remove end date',
+    skipOccurrence: 'Skip this one',
+    nextOccurrence: 'next {{date}}',
     recurrenceEvery: 'Every',
     recurrenceIntervals: {
       none: 'None',
@@ -1371,6 +1375,7 @@ export default {
     habitExtraRemoved: 'Removed “{{name}}” from {{date}}',
     blockToAllDay: 'Moved “{{title}}” to all day on {{date}}',
     taskMovedToDate: 'Moved “{{title}}” to {{date}}',
+    occurrenceSkipped: 'Skipped “{{title}}” to {{date}}',
     tasksMovedToDate: 'Moved {{count}} tasks to {{date}}',
     tasksMovedToDate_one: 'Moved {{count}} task to {{date}}',
     blockUnscheduled: 'Removed the date from “{{title}}”',
