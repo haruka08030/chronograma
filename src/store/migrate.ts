@@ -20,6 +20,7 @@ import { defaultLogCategories } from './storeDefaults'
 import type { TaskState } from './storeTypes'
 import { appTodayKey } from '../lib/timeZone'
 import { withDreamsFromSteps } from '../lib/somedayTier'
+import { withSomedayMonths } from '../lib/somedayMonths'
 import { fillLabelIds, labelIndex, normalizeLabelIds } from '../lib/labelIds'
 import { renamedLegacySomeday } from '../locales/builtinNames'
 
@@ -368,6 +369,12 @@ export function migrateTaskState(persisted: unknown, version: number): TaskState
       const name = l.kind === 'someday' ? renamedLegacySomeday(l.name) : null
       return name ? { ...l, name } : l
     })
+  }
+  if (version < 44) {
+    // いつかの「行きやすい月」（#733）はこの版から。前の版の端末は持たないので、手で直したデータの形だけそろえる
+    // （1〜12・重複なし・空と 12 か月ぜんぶは持たない）。updatedAt は変えない
+    const tasks = Array.isArray(state.tasks) ? (state.tasks as Task[]) : []
+    state.tasks = tasks.map((t) => ('somedayMonths' in t ? withSomedayMonths(t, t.somedayMonths) : t))
   }
   return state as unknown as TaskState
 }

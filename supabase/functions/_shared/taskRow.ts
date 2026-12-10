@@ -51,6 +51,8 @@ export type TodoRow = {
   event_series: unknown
   moved_plans: unknown
   someday_tier: 'dream' | null
+  /** いつかの行きやすい月（`054`）。`agent` からは変えないので、作る行は null（いつでも） */
+  someday_months: number[] | null
   dream_id: string | null
   is_sleep: boolean
   is_event: boolean
@@ -137,6 +139,7 @@ export function newTodoRow(input: NewTodoInput): TodoRow {
     event_series: null,
     moved_plans: null,
     someday_tier: input.parentId === null ? input.somedayTier : null,
+    someday_months: null,
     dream_id: null,
     is_sleep: false,
     is_event: false,

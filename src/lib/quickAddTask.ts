@@ -44,6 +44,8 @@ export interface QuickAddOptions {
   estimateMinutes?: number
   /** いつかの夢ボードを開いて追加したとき、夢にする（#439） */
   somedayTier?: 'dream'
+  /** いつかを「今月」で絞り込んで追加したとき、その月を行きやすい月にする（#733。絞り込んだ一覧から消えないように） */
+  somedayMonths?: number[]
   /** 予定（完了の丸の無いもの）として作る（予定作成カードで「予定」を選んだとき）。締切・繰り返しは付けない */
   kind?: 'event'
   /** 追加欄の下のチップで選んだ値（書いた文より勝つ） */
@@ -447,6 +449,7 @@ export function addTaskFromQuickText(raw: string, opts: QuickAddOptions = {}): s
     if (opts.kind === 'event' && kind === 'tasks' && !isSubtask) patch.kind = 'event'
     if (Object.keys(patch).length > 0) state.updateTask(id, patch)
     if ((picks.dream ?? opts.somedayTier === 'dream') && kind === 'someday' && !isSubtask) state.setSomedayTier([id], 'dream')
+    if (opts.somedayMonths && kind === 'someday' && !isSubtask) state.setSomedayMonths(id, opts.somedayMonths)
     if (opts.last) {
       const tasks = useTaskStore.getState().tasks
       const self = tasks.find((t) => t.id === id)

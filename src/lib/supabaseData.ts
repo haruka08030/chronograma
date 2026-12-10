@@ -34,6 +34,7 @@ import { normalizeAddons, type RemoteAddons } from './addons'
 import { readEventSeries, withSeries } from './eventSeries'
 import { readMovedPlans, withMovedPlans } from './movedPlans'
 import { readDreamId, readSomedayTier, withDreamId, withSomedayTier } from './somedayTier'
+import { readSomedayMonths, withSomedayMonths } from './somedayMonths'
 import { DAY_MOOD_NOTE_MAX, isMood, type DayMoodPush, type DayMoodPushResult, type RemoteDayMood } from './dayMood'
 import { buildRecurrence } from './recurrence'
 import { readEstimateMinutes } from './estimate'
@@ -116,6 +117,8 @@ export interface TaskRow {
   moved_plans?: unknown
   /** いつかの段（`034`、'dream' か null）。古い DB には無い */
   someday_tier?: string | null
+  /** いつかの行きやすい月（`054`、1〜12 の並びか null）。古い DB には無い */
+  someday_months?: unknown
   /** 夢の一歩だった To-Do の元の夢（`040`）。古い DB には無い */
   dream_id?: string | null
   /** 古い DB には無い */
@@ -297,7 +300,10 @@ export function rowToTask(row: TaskRow): Task {
   if (task.kind === 'event') return withMovedPlans(withSeries(task, readEventSeries(row.event_series)), readMovedPlans(row.moved_plans))
   return task.kind === 'todo'
     ? withDreamId(
-        withSomedayTier(withMovedPlans(task, readMovedPlans(row.moved_plans)), readSomedayTier(row.someday_tier)),
+        withSomedayMonths(
+          withSomedayTier(withMovedPlans(task, readMovedPlans(row.moved_plans)), readSomedayTier(row.someday_tier)),
+          readSomedayMonths(row.someday_months),
+        ),
         readDreamId(row.dream_id),
       )
     : task
@@ -405,6 +411,7 @@ export function taskToRow(userId: string, task: Task): TaskRow {
     event_series: isEventTask(task) ? (task.series ?? null) : null,
     moved_plans: isTodoTask(task) || isEventTask(task) ? (task.movedPlans ?? null) : null,
     someday_tier: isTodoTask(task) ? (task.somedayTier ?? null) : null,
+    someday_months: isTodoTask(task) ? (task.somedayMonths ?? null) : null,
     dream_id: isTodoTask(task) ? (task.dreamId ?? null) : null,
     is_sleep: isSleepTask(task),
     is_event: isEventTask(task),

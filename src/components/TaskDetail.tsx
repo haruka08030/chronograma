@@ -14,6 +14,7 @@ import { TaskTagsField } from './detail/TaskTagsField'
 import { TaskColorSectionFields } from './detail/TaskColorSectionFields'
 import { SubtasksField } from './detail/SubtasksField'
 import { SeriesScopeField } from './detail/SeriesScopeField'
+import { SomedayMonthsField } from './detail/SomedayMonthsField'
 import { deleteTaskAsking } from '../lib/seriesScope'
 
 /**
@@ -73,6 +74,8 @@ export function TaskDetail({
       {/* 日時は題名のすぐ下（Google カレンダー・右クリックのメニュー・追加欄のチップと同じ順） */}
       {!isLog && plannable && <TaskPlanFields task={task} />}
       {isLog && <LogTimeFields task={task} />}
+      {/* いつかのルートの行（夢・やりたい）は日時の代わりに行きやすい月（#733） */}
+      {!isLog && listKind === 'someday' && !task.parentId && <SomedayMonthsField task={task} />}
       <TaskLocationField task={task} />
       <TaskMemoField task={task} isLog={isLog} />
 

@@ -1387,8 +1387,15 @@ const SCREENS = [
   { name: 'calendar-time-zones', view: 'calendar', extraTimeZones: true, hover: '[data-tip^="ロンドンの友達"]' },
   { name: 'someday', list: 'seed-someday' },
   // いつかのやりたい棚と、# セクションで絞り込んだとき（夢とやりたいを上下に、#439）
-  { name: 'someday-wishes', list: 'seed-someday', click: 'button[role=tab]:has-text("やりたい") >> visible=true' },
+  { name: 'someday-wishes', list: 'seed-someday', click: 'button[role=tab]:has-text("近いうちに") >> visible=true' },
   { name: 'someday-filter', list: 'seed-someday', click: 'button:has-text("# 旅行") >> visible=true' },
+  // 行きやすい月（#733）: 「今月」で絞り込んだところと、詳細の月のチップ
+  { name: 'someday-this-month', list: 'seed-someday', click: 'button[aria-pressed]:has-text("今月") >> visible=true' },
+  {
+    name: 'someday-months-detail',
+    list: 'seed-someday',
+    click: 'section[aria-label="人生で"] [data-task-row="dream-machu"] button >> nth=0',
+  },
   // 夢が 1 件も無いとき（切り替えも夢ボードも出さない、#517）と、入れるときの「☆ 夢」
   { name: 'someday-no-dreams', list: 'seed-someday', noDreams: true },
   { name: 'someday-no-dreams-menu', list: 'seed-someday', noDreams: true, rightClick: '[data-task-row="s21"]' },

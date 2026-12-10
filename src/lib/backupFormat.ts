@@ -23,6 +23,7 @@ import { readCarriedDays } from './carryDays'
 import { readEventSeries } from './eventSeries'
 import { readMovedPlans } from './movedPlans'
 import { readDreamId, readSomedayTier } from './somedayTier'
+import { readSomedayMonths } from './somedayMonths'
 import { isLabelId, normalizeLabelIds } from './labelIds'
 import { normalizeLabelTargets } from './labelTargets'
 import { readTimeZone } from './timeZone'
@@ -285,6 +286,8 @@ export function normalizeTaskRow(raw: unknown): Task | null {
   // 動かした予定の控え（#158・#682）は To-Do と予定の行だけ。控えのある行だけ項目を持つ
   // いつかの段（#221）は To-Do の行だけ。夢の行だけ項目を持つ
   const somedayTier = kind === 'todo' ? readSomedayTier(row.somedayTier ?? row.someday_tier) : null
+  // いつかの行きやすい月（#733）は To-Do の行だけ。月を持つ行だけ項目を持つ
+  const somedayMonths = kind === 'todo' ? readSomedayMonths(row.somedayMonths ?? row.someday_months) : null
   // 夢の一歩だった To-Do の元の夢（#430）は To-Do の行だけ
   const dreamId = kind === 'todo' ? readDreamId(row.dreamId ?? row.dream_id) : null
   const movedPlans = kind === 'todo' || kind === 'event' ? readMovedPlans(row.movedPlans ?? row.moved_plans) : null
@@ -292,6 +295,7 @@ export function normalizeTaskRow(raw: unknown): Task | null {
     ...(series ? { series } : {}),
     ...(movedPlans ? { movedPlans } : {}),
     ...(somedayTier ? { somedayTier } : {}),
+    ...(somedayMonths ? { somedayMonths } : {}),
     ...(dreamId ? { dreamId } : {}),
     id,
     title,

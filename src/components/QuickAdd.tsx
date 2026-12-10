@@ -8,7 +8,11 @@ import { useQuickAddTarget } from '../lib/quickAddFocus'
 import { openTaskDetail } from '../lib/overlays'
 
 /** To-Do 一覧の上の追加欄（今日画面と同じ形）。N キーなど「追加して」の合図でフォーカスする */
-export function QuickAdd({ placeholder, somedayTier }: { placeholder?: string; somedayTier?: 'dream' } = {}) {
+export function QuickAdd({
+  placeholder,
+  somedayTier,
+  somedayMonths,
+}: { placeholder?: string; somedayTier?: 'dream'; somedayMonths?: number[] } = {}) {
   const { t } = useTranslation()
   const [value, setValue] = useState('')
   // 下のチップで選んだ値（消したら・足したら空に）
@@ -52,6 +56,7 @@ export function QuickAdd({ placeholder, somedayTier }: { placeholder?: string; s
       picks,
       note,
       somedayTier,
+      somedayMonths,
     })
     change('')
     if (details && id) openTaskDetail(id)

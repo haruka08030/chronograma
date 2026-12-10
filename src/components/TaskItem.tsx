@@ -28,6 +28,7 @@ import { fromDateKey } from '../lib/dateKey'
 import { formatShortDateWeekday } from '../lib/dateFormat'
 import { chipClass } from './ui/chipClass'
 import { TaskSourceLink } from './ui/TaskSourceLink'
+import { useSomedayMonthsText } from '../hooks/useSomedayMonthsText'
 import { useScheduleWish } from '../hooks/useScheduleWish'
 import { openTaskMenu } from '../lib/overlays'
 import { useRowLift } from '../hooks/useTouchLift'
@@ -155,6 +156,9 @@ export const TaskItem = memo(function TaskItem({
     return steps ? `${steps.done}/${steps.total}\u0000${steps.next?.title ?? ''}` : ''
   })
   const [dreamProgress, dreamNext] = dreamStepKey ? dreamStepKey.split('\u0000') : ['', '']
+  // いつかの行きやすい月（#733）: 「11月」「3–5月」。かなえた行には出さない
+  const monthsText = useSomedayMonthsText()
+  const somedayMonths = listKind === 'someday' && !task.parentId && !task.completed ? monthsText(task.somedayMonths) : ''
   // 夢の一歩を予定にした To-Do（#430）: 元の夢の名前を添える（夢でなくなったら出さない）
   const stepOfDream = useTaskStore((s) =>
     task.dreamId
@@ -538,6 +542,14 @@ export const TaskItem = memo(function TaskItem({
                   <span className="tabular-nums" aria-label={t('someday.stepProgressAria', { progress: dreamProgress })}>
                     {dreamProgress}
                   </span>
+                </span>
+              )}
+              {somedayMonths && (
+                <span
+                  aria-label={t('someday.monthsAria', { months: somedayMonths })}
+                  className="max-w-[12rem] truncate text-[11px] text-zinc-500 dark:text-zinc-400"
+                >
+                  {somedayMonths}
                 </span>
               )}
               {sectionLabel && <span className="max-w-[12rem] truncate text-[11px] text-zinc-500 dark:text-zinc-400">{sectionLabel}</span>}

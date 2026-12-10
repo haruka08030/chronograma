@@ -6,6 +6,7 @@ import { useTaskStore } from '../store/taskStore'
 import { makeTask } from '../store/taskHelpers'
 import { TaskList } from './TaskList'
 import { TaskContextMenu } from './TaskContextMenu'
+import { appTodayKey } from '../lib/timeZone'
 
 beforeAll(() => {
   // jsdom には無い（枠の行を見える所へ送る）
@@ -143,5 +144,72 @@ describe('いつかの夢ボードとやりたい棚（#439）', () => {
     await user.keyboard('{Enter}')
     expect(useTaskStore.getState().tasks.find((t) => t.title === 'オーロラを見る')!.somedayTier).toBe('dream')
     expect(screen.getByRole('tab', { name: /^Lifetime/ })).toBeInTheDocument()
+  })
+})
+
+describe('いつかの行きやすい月（#733）', () => {
+  const month = () => Number(appTodayKey().slice(5, 7))
+  const other = () => (month() % 12) + 1
+  const monthName = (m: number) => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]!
+
+  /** やりたい: 今月（F1）、ほかの月（花見）、いつでも（ピクニック）。夢: 今月（マチュピチュ） */
+  function seedMonths() {
+    const listId = seed()
+    const s = useTaskStore.getState()
+    const at = (id: string, title: string, order: number, over = {}) => ({ ...makeTask({ title, listId }, order), id, ...over })
+    useTaskStore.setState({
+      tasks: [
+        ...s.tasks.map((t) => (t.id === 'machu' ? { ...t, somedayMonths: [month()] } : t)),
+        at('f1', 'F1 を見る', 2, { somedayMonths: [month()] }),
+        at('hanami', '花見', 3, { somedayMonths: [other()] }),
+      ],
+    })
+    return listId
+  }
+
+  it('行とタイルに月を出す', async () => {
+    seedMonths()
+    const user = userEvent.setup()
+    renderList()
+    expect(
+      within(screen.getByRole('region', { name: 'Lifetime' })).getByLabelText(`Best months: ${monthName(month())}`),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: /^Soon/ }))
+    expect(within(screen.getByRole('option', { name: /花見/ })).getByText(monthName(other()))).toBeInTheDocument()
+  })
+
+  it('「今月」で絞り込むと今月の行だけを夢とやりたいの上下に出し、入れた行は今月になる', async () => {
+    seedMonths()
+    const user = userEvent.setup()
+    renderList()
+    await user.click(screen.getByRole('button', { name: 'This month' }))
+    expect(screen.queryByRole('tab', { name: /^Soon/ })).toBeNull()
+    expect(within(screen.getByRole('region', { name: 'Lifetime' })).getByRole('button', { name: 'マチュピチュに行く' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /F1 を見る/ })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /花見/ })).toBeNull()
+    expect(screen.queryByRole('option', { name: /ピクニック/ })).toBeNull()
+    expect(screen.queryByText('How about this week?')).toBeNull()
+    await user.type(screen.getByPlaceholderText('Add something you want to do'), '紅葉{Enter}')
+    expect(useTaskStore.getState().tasks.find((t) => t.title === '紅葉')!.somedayMonths).toEqual([month()])
+  })
+
+  it('月を持つ行が 1 件も無い間は「今月」を出さない', () => {
+    seed()
+    renderList()
+    expect(screen.queryByRole('button', { name: 'This month' })).toBeNull()
+  })
+
+  it('「今週これどう？」は今月の行を先に、↻ で月を持たない行へ。ほかの月だけの行は出さない', async () => {
+    seedMonths()
+    const user = userEvent.setup()
+    renderList()
+    await user.click(screen.getByRole('tab', { name: /^Soon/ }))
+    const heading = screen.getByText('How about this week?')
+    const card = heading.closest('div')!
+    expect(within(card).getByText('F1 を見る')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Another idea' }))
+    expect(within(card).getByText('ピクニック')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Another idea' }))
+    expect(within(card).getByText('F1 を見る')).toBeInTheDocument()
   })
 })

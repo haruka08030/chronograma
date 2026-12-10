@@ -627,6 +627,8 @@ export interface TaskState {
   promoteToPlanned: (id: string, dateKey: string) => void
   /** いつかの段を変える（#221）。`dream` は夢、`wish` はやりたい。ルートの行だけ（一歩＝子は段を持たない） */
   setSomedayTier: (ids: string[], tier: 'dream' | 'wish') => void
+  /** いつかの行きやすい月（#733）。null・空・12 か月ぜんぶは「いつでも」（項目ごと外す） */
+  setSomedayMonths: (id: string, months: number[] | null) => void
   /** ゴミ箱から復元（対象と全子孫の deletedAt をクリア） */
   restoreDeletedTask: (id: string) => void
   /** ゴミ箱からまとめて復元（2 件以上なら件数のトースト）。Undo は 1 段 */

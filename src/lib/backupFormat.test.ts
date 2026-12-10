@@ -337,6 +337,24 @@ describe('task kind', () => {
     expect(parseBackupJson(JSON.stringify({ ...payload, lists: inbox }))!.tasks[0]!.somedayTier).toBe('dream')
   })
 
+  it('keeps the someday best months of a to-do through the file, and drops them on other kinds or when empty (#733)', () => {
+    const tasks = parseBackupJson(
+      file({
+        lists: inbox,
+        tasks: [
+          { id: 'f', title: 'F1', listId: '__inbox__', kind: 'todo', somedayMonths: [11] },
+          { id: 'r', title: 'Napa', list_id: '__inbox__', someday_months: [10, 9, 9] },
+          { id: 'e', title: '授業', listId: '__inbox__', kind: 'event', somedayMonths: [4] },
+          { id: 'w', title: 'ピクニック', listId: '__inbox__', kind: 'todo', somedayMonths: [] },
+        ],
+      }),
+    )!.tasks
+    expect(tasks.map((t) => t.somedayMonths ?? null)).toEqual([[11], [9, 10], null, null])
+    expect(tasks.map((t) => 'somedayMonths' in t)).toEqual([true, true, false, false])
+    const payload = buildBackupPayload({ tasks, lists: [], habits: [], sections: [], timeLogTagPresets: [], logCategoryColors: {} })
+    expect(parseBackupJson(JSON.stringify({ ...payload, lists: inbox }))!.tasks[1]!.somedayMonths).toEqual([9, 10])
+  })
+
   it('keeps the moved-plan notes of a to-do and an event through the file, and drops them on other kinds or when unreadable (#158, #682)', () => {
     const movedPlans = [{ date: '2026-10-02', startTime: '13:00', endTime: '14:00', to: '2026-10-05' }]
     const tasks = parseBackupJson(

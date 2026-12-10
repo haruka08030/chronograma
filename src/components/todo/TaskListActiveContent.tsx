@@ -71,6 +71,7 @@ export function TaskListActiveContent({
         selection={makeSelection(t.id)}
         autoEdit={pendingAutoEditTaskId === t.id}
         showNestGuide={t.id === previewParentId}
+        sectionLabel={sectionLabelFor(t)}
       />,
       ...DnDSubtreeRows({
         parentId: t.id,

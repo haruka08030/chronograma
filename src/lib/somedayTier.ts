@@ -66,6 +66,18 @@ export function withDreamId<T extends Task>(t: T, dreamId: string | null | undef
   return rest
 }
 
+/**
+ * いつかの中だけの項目（段・行きやすい月）を外した形。ほかのリストへ移す・予定にして To-Do になるときに使う。
+ * 持っていなければ同じ行を返す
+ */
+export function withoutSomedayFields<T extends Task>(t: T): T {
+  if (!('somedayTier' in t) && !('somedayMonths' in t)) return t
+  const rest = { ...t }
+  delete rest.somedayTier
+  delete rest.somedayMonths
+  return rest
+}
+
 /** 前の版のデータ: いつかのリストの、一歩（子）を持つルートの行は夢にする（STORE_VERSION 41・`034`） */
 export function withDreamsFromSteps(tasks: Task[], somedayListIds: ReadonlySet<string>): Task[] {
   const parents = new Set(tasks.filter((t) => t.parentId && !t.deletedAt).map((t) => t.parentId!))

@@ -19,6 +19,7 @@ export const SortableTaskItem = memo(function SortableTaskItem({
   selection,
   autoEdit,
   showNestGuide,
+  sectionLabel,
   children,
 }: {
   task: Task
@@ -31,6 +32,8 @@ export const SortableTaskItem = memo(function SortableTaskItem({
   autoEdit?: boolean
   /** 右ドラッグでサブ化プレビュー中、この行が親候補のとき */
   showNestGuide?: boolean
+  /** 塊で分けないとき行に添えるセクション名（いつかの棚など） */
+  sectionLabel?: string | null
   /** 一覧内サブタスク（DnD 時は親とまとめて移動） */
   children?: ReactNode
 }) {
@@ -60,6 +63,7 @@ export const SortableTaskItem = memo(function SortableTaskItem({
         onEnterCreateSibling={onEnterCreateSibling}
         selection={selection}
         autoEdit={autoEdit}
+        sectionLabel={sectionLabel}
         dragHandle={dragHandle}
         liftListeners={liftListeners}
         rowClassName="min-w-0"

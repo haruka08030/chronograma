@@ -2,6 +2,7 @@
 import { newId } from '../../lib/id'
 import { GOOGLE_COLOR_HEXES } from '../../lib/googleColors'
 import { INBOX_ID } from '../storeConstants'
+import { withoutSomedayFields } from '../../lib/somedayTier'
 import type { TaskState } from '../storeTypes'
 import type { SliceContext } from './sliceTypes'
 
@@ -61,7 +62,9 @@ export function createListsSlice({ set, get, undo }: SliceContext): ListsActions
       set((s) => ({
         lists: s.lists.filter((l) => l.id !== id),
         sections: s.sections.filter((sec) => sec.listId !== id),
-        tasks: s.tasks.map((t) => (t.listId === id ? { ...t, listId: INBOX_ID, sectionId: null, updatedAt: now } : t)),
+        tasks: s.tasks.map((t) =>
+          t.listId === id ? { ...withoutSomedayFields(t), listId: INBOX_ID, sectionId: null, updatedAt: now } : t,
+        ),
         selectedListId: s.selectedListId === id ? INBOX_ID : s.selectedListId,
       }))
     },

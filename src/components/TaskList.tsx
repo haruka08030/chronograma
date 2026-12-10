@@ -34,6 +34,8 @@ import { FilterNoMatch } from './ui/FilterChips'
 import { hasTaskFilter, NO_TODO_FILTER, todoFilterFor } from '../lib/taskFilter'
 import { compareByOrder } from '../lib/orderCompare'
 import { somedaySectionColor, somedayTierOf, splitSomeday, type SomedayTier } from '../lib/somedayTier'
+import { hasSomedayMonth, monthOfDateKey } from '../lib/somedayMonths'
+import { useAppTodayKey } from '../hooks/useAppClock'
 import { DreamBoard } from './todo/DreamBoard'
 import { SomedayBar, WishPick } from './todo/SomedayParts'
 import { GROUP_HEADING_TEXT } from './ListSectionHeading'
@@ -126,7 +128,21 @@ export function TaskList({
   )
   /** 絞り込んでいるセクション（ナビのセクションを押したときも同じ） */
   const filterSectionId = someday && quickAddSectionId && listSections.some((s) => s.id === quickAddSectionId) ? quickAddSectionId : null
-  const somedaySplit = useMemo(() => (someday ? splitSomeday(rows.active, filterSectionId) : null), [someday, rows.active, filterSectionId])
+  // 「今月」の絞り込み（#733）: 今月が行きやすい月の行だけ。行きやすい月を持つ行が 1 件も無い間はチップを出さず、絞り込みもしない
+  const thisMonth = monthOfDateKey(useAppTodayKey())
+  const [thisMonthPicked, setThisMonthPicked] = useState(false)
+  const hasMonthRows = useMemo(
+    () => someday && tasks.some((t) => t.listId === selectedListId && !t.parentId && isActiveTask(t) && Boolean(t.somedayMonths?.length)),
+    [someday, tasks, selectedListId],
+  )
+  const thisMonthOn = hasMonthRows && thisMonthPicked
+  /** 絞り込み中は夢とやりたいを上下に並べる（セクションか今月） */
+  const stacked = filterSectionId !== null || thisMonthOn
+  const somedayRows = useMemo(
+    () => (thisMonthOn ? rows.active.filter((t) => hasSomedayMonth(t, thisMonth)) : rows.active),
+    [thisMonthOn, rows.active, thisMonth],
+  )
+  const somedaySplit = useMemo(() => (someday ? splitSomeday(somedayRows, filterSectionId) : null), [someday, somedayRows, filterSectionId])
   // 夢が 1 件も無い（かなえた夢も無い）あいだは切り替えも夢ボードも出さず、やりたいの一覧だけ（#517）
   const hasDreams = useMemo(
     () => someday && tasks.some((t) => t.listId === selectedListId && !t.parentId && isActiveTask(t) && t.somedayTier === 'dream'),
@@ -135,8 +151,7 @@ export function TaskList({
   // 開いたときは夢があれば夢、無ければやりたい（押して切り替えたらそのまま）
   const [pickedTab, setPickedTab] = useState<SomedayTier | null>(null)
   const somedayTab: SomedayTier = !hasDreams ? 'wish' : (pickedTab ?? (somedaySplit && somedaySplit.dreams.length === 0 ? 'wish' : 'dream'))
-  const showBoard = Boolean(somedaySplit) && hasDreams && (filterSectionId !== null || somedayTab === 'dream')
-  const showShelf = !somedaySplit || filterSectionId !== null || somedayTab === 'wish'
+  const showShelf = !somedaySplit || stacked || somedayTab === 'wish'
   const sectionIndex = useMemo(() => new Map(listSections.map((s, i) => [s.id, i])), [listSections])
   const colorOfSection = useCallback(
     (sectionId: string | null) => somedaySectionColor(sectionId ? (sectionIndex.get(sectionId) ?? -1) : -1),
@@ -179,11 +194,24 @@ export function TaskList({
   const keepsDoneInList = listKind === 'checklist' || listKind === 'someday'
   const doneInList = useMemo(
     () =>
-      keepsDoneInList ? filtered.filter((t) => t.completed && !isLogTask(t) && (!filterSectionId || t.sectionId === filterSectionId)) : [],
-    [keepsDoneInList, filtered, filterSectionId],
+      keepsDoneInList
+        ? filtered.filter(
+            (t) =>
+              t.completed &&
+              !isLogTask(t) &&
+              (!filterSectionId || t.sectionId === filterSectionId) &&
+              (!thisMonthOn || hasSomedayMonth(t, thisMonth)),
+          )
+        : [],
+    [keepsDoneInList, filtered, filterSectionId, thisMonthOn, thisMonth],
   )
   // いつか: かなえた夢はボードの下に残し、下の「かなえた」の一覧はやりたいだけ（棚を出しているとき）
   const fulfilledDreams = useMemo(() => (someday ? doneInList.filter((t) => somedayTierOf(t) === 'dream') : []), [someday, doneInList])
+  const showBoard =
+    Boolean(somedaySplit) &&
+    hasDreams &&
+    // 絞り込みで当てはまる夢もかなえた夢も無ければ、見出しだけの夢ボードは出さない
+    (stacked ? (somedaySplit?.dreams.length ?? 0) > 0 || fulfilledDreams.length > 0 : somedayTab === 'dream')
   const completedTodos = useMemo(
     () => (someday ? (showShelf ? doneInList.filter((t) => somedayTierOf(t) === 'wish') : []) : doneInList),
     [someday, showShelf, doneInList],
@@ -396,13 +424,16 @@ export function TaskList({
               colorOfSection={colorOfSection}
               filterSectionId={filterSectionId}
               onFilter={(id) => setQuickAddSectionId(id)}
+              showThisMonth={hasMonthRows}
+              thisMonth={thisMonthOn}
+              onThisMonth={setThisMonthPicked}
             />
           )}
           {showQuickAdd && (
             <div className={someday ? 'mb-3' : 'mb-1.5'}>
               <QuickAdd
                 placeholder={
-                  someday && !filterSectionId && somedayTab === 'dream'
+                  someday && !stacked && somedayTab === 'dream'
                     ? t('someday.dreamAddPlaceholder')
                     : listKind === 'someday'
                       ? t('someday.addPlaceholder')
@@ -412,6 +443,8 @@ export function TaskList({
                 }
                 // 入れる先は開いている側（夢ボードを開いていれば夢）
                 somedayTier={someday && somedayTab === 'dream' ? 'dream' : undefined}
+                // 「今月」で絞り込んでいれば、入れた行も今月にする（入れたとたんに一覧から消えないように）
+                somedayMonths={thisMonthOn ? [thisMonth] : undefined}
               />
             </div>
           )}
@@ -443,13 +476,18 @@ export function TaskList({
               fulfilled={fulfilledDreams}
               colorOf={(d) => (d.sectionId && sectionIndex.has(d.sectionId) ? colorOfSection(d.sectionId) : null)}
               sectionNameOf={(d) => (filterSectionId || !d.sectionId ? null : (sectionNameById.get(d.sectionId) ?? null))}
-              heading={filterSectionId !== null}
+              heading={stacked}
             />
+          )}
+          {thisMonthOn && somedaySplit && somedaySplit.dreams.length === 0 && somedaySplit.wishes.length === 0 && (
+            <FilterNoMatch text={t('someday.thisMonthNone')} onClear={() => setThisMonthPicked(false)} className="px-3 py-2" />
           )}
           {somedaySplit && showShelf && (
             <>
-              {filterSectionId && hasDreams && <h2 className={`px-1 pb-1 pt-5 ${GROUP_HEADING_TEXT}`}>{t('someday.tierWish')}</h2>}
-              {!filterSectionId && <WishPick wishes={somedaySplit.wishes} />}
+              {stacked && showBoard && somedaySplit.wishes.length > 0 && (
+                <h2 className={`px-1 pb-1 pt-5 ${GROUP_HEADING_TEXT}`}>{t('someday.tierWish')}</h2>
+              )}
+              {!stacked && <WishPick wishes={somedaySplit.wishes} />}
             </>
           )}
 

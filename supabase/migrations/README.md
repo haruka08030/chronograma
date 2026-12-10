@@ -57,6 +57,7 @@
 | [`051_vague_logs.sql`](051_vague_logs.sql) | 「なんとなく」の記録 `tasks.is_vague`（not null、既定 false。記録で睡眠でない行だけ true `tasks_is_vague_check`）と、「なんとなく」にしたタイマーの始めた時刻 `user_active_timer.vague_for`（`started_at` と同じときだけ「なんとなく」。列を知らない前の版のアプリが別のタイマーを始めると合わなくなる） |
 | [`052_drop_vague_logs.sql`](052_drop_vague_logs.sql) | 「なんとなく」をやめる: `is_vague` の記録をゴミ箱に入れて印を下ろし、`vague_for` を空にする。前の版のアプリが送るので列は残す（今のアプリは `is_vague` に false だけを書き、true の行が届いたらゴミ箱に入れて読む） |
 | [`053_api_tokens.sql`](053_api_tokens.sql) | 個人用アクセストークン `api_tokens`（Edge Function `agent`。平文は持たず SHA-256 のハッシュと先頭 8 文字 `prefix`、取り消しは `revoked_at`）。クライアント向けポリシーなし。同時に使えるのは 1 人 10 本（トリガー `enforce_api_token_limit`、`api_token_limit_exceeded`）、取り消したものも含めて 100 行（`enforce_row_limit`） |
+| [`054_someday_months.sql`](054_someday_months.sql) | いつかの行きやすい月 `tasks.someday_months`（`smallint[]`。1〜12・重複なし・空にしない、null は「いつでも」。check は関数 `someday_months_valid`）。いつかのリストのルートの行だけで、ほかのリストへ移す・予定にして To-Do にするとアプリが外す。列を含まない古いアプリの upsert では消えない |
 
 テーブル（最新の形）:
 
