@@ -185,3 +185,27 @@ describe('過ぎた日の後から記録（#748）', () => {
     expect(screen.queryByRole('button', { name: '後から記録' })).toBeNull()
   })
 })
+
+describe('深夜に前の晩の記録を入れる（#787）', () => {
+  it('今日の画面で 23:00–01:00 は「前日から」になり、前の日の 23:00 から今日の 01:00 までの記録になる', () => {
+    vi.setSystemTime(new Date('2026-10-07T16:30:00.000Z')) // 東京 10/8 01:30
+    openLater()
+    const [startField, endField] = [
+      screen.getByRole('combobox', { name: i18n.t('common.start') }),
+      screen.getByRole('combobox', { name: i18n.t('common.end') }),
+    ]
+    fireEvent.change(startField, { target: { value: '23:00' } })
+    fireEvent.blur(startField)
+    fireEvent.change(endField, { target: { value: '01:00' } })
+    fireEvent.blur(endField)
+    expect(screen.getByText('前日から')).toBeInTheDocument()
+    expect(screen.queryByText('今より先は記録できません')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '記録する' }))
+    expect(useTaskStore.getState().tasks.at(-1)).toMatchObject({
+      dueDate: '2026-10-07',
+      startTime: '23:00',
+      endDate: '2026-10-08',
+      endTime: '01:00',
+    })
+  })
+})

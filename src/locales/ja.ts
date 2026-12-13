@@ -509,6 +509,7 @@ export default {
     breakdownMore: 'ほか',
     laterPlaceholder: '何をした？（空欄ならラベル名で記録）',
     nextDay: '翌日まで',
+    prevDay: '前日から',
     untilDate: '{{date}} まで',
     noFuture: '今より先は記録できません',
     save: '記録する',

@@ -464,6 +464,19 @@ const SCREENS = [
   { name: 'calendar-timer', view: 'calendar', timer: { title: 'レポート', tags: ['課題'], startedAgo: 3 } },
   // 英語のスマホの今日の計画: 見出しの日付が切れずに読める（#780）
   { name: 'planner-en', view: 'planner', lang: 'en', mobileOnly: true },
+  // 深夜に今日の画面の「後から記録」で昨夜の 23:00–01:00 を入れる: 「前日から」（#787）
+  {
+    name: 'log-later-prev-day',
+    view: 'planner',
+    at: '01:30',
+    steps: [
+      { click: 'button:has-text("後から記録") >> visible=true' },
+      { fill: { selector: '[role=combobox][aria-label="開始"] >> visible=true', text: '23:00' } },
+      { press: 'Tab' },
+      { fill: { selector: '[role=combobox][aria-label="終了"] >> visible=true', text: '01:00' } },
+      { press: 'Tab' },
+    ],
+  },
   { name: 'timer-remaining', view: 'planner', timer: { title: 'レポート', tags: ['課題'], startedAgo: 12.4, endsIn: 12.6 } },
   {
     name: 'timer-length-menu',

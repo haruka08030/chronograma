@@ -529,6 +529,7 @@ export default {
     breakdownMore: 'and more',
     laterPlaceholder: 'What did you do? (optional)',
     nextDay: 'until next day',
+    prevDay: 'from the day before',
     untilDate: 'until {{date}}',
     noFuture: 'Can’t log future time',
     save: 'Log',
