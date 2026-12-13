@@ -54,6 +54,8 @@ export type TodoRow = {
   /** いつかの行きやすい月（`054`）。`agent` からは変えないので、作る行は null（いつでも） */
   someday_months: number[] | null
   dream_id: string | null
+  /** 記録の時間を数えるタグ（`058`、#763）。To-Do の行は null */
+  count_tags: string[] | null
   is_sleep: boolean
   is_event: boolean
   time_zone: string | null
@@ -141,6 +143,7 @@ export function newTodoRow(input: NewTodoInput): TodoRow {
     someday_tier: input.parentId === null ? input.somedayTier : null,
     someday_months: null,
     dream_id: null,
+    count_tags: null,
     is_sleep: false,
     is_event: false,
     time_zone: null,

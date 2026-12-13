@@ -1,4 +1,5 @@
 /** 記録（時間ログ）・タイマー・睡眠 */
+import { withCountTags } from '../../lib/countTags'
 import i18n from '../../i18n/config'
 import { logLabelFromTask } from '../../lib/logCategoryColors'
 import { timerRecordTimes } from '../../lib/timerRecord'
@@ -65,6 +66,13 @@ export function timerLogTask(timer: ActiveTimer, endedAt: string, tasks: readonl
   )
 }
 
+/** 数えるタグを付けるのに見るもの */
+const countState = (s: Pick<TaskState, 'tasks' | 'habits' | 'addons'>) => ({
+  tasks: s.tasks,
+  habits: s.habits,
+  counted: s.addons.countedTags ?? [],
+})
+
 export function createTimeLogsSlice({ set, get, undo }: SliceContext): TimeLogsActions {
   const { pushUndo } = undo
   /** 破棄した記録（1 つだけ。メモリ上だけ） */
@@ -96,8 +104,8 @@ export function createTimeLogsSlice({ set, get, undo }: SliceContext): TimeLogsA
         },
         maxOrder + 1,
       )
-      // 題名かラベルが「睡眠」なら睡眠（#519・#651）
-      const log: Task = asSleepIfNamed(made)
+      // 題名かラベルが「睡眠」なら睡眠（#519・#651）。元の To-Do・習慣の数えるタグを付ける（#763）
+      const log: Task = withCountTags(asSleepIfNamed(made), countState(get()))
       if (description !== undefined) {
         log.description = description
       }
@@ -291,38 +299,43 @@ export function createTimeLogsSlice({ set, get, undo }: SliceContext): TimeLogsA
       const { dueDate, endDate, startTime, endTime } = times
       const maxOrder = Math.max(0, ...get().tasks.map((t) => t.order))
       const linked = timer.taskId ? get().tasks.find((t) => t.id === timer.taskId) : null
-      // 題名かラベルが「睡眠」なら睡眠（#651）
-      const log = asSleepIfNamed(
-        makeTask(
-          {
-            title: timer.taskTitle,
-            listId: INBOX_ID,
-            dueDate,
-            endDate,
-            startTime,
-            endTime,
-            kind: 'log',
-            completed: true,
-            tags: timer.tags,
-            color: timer.color ?? null,
-            // 元の To-Do・予定を覚える（止めたあとに題名を直しても、計画どおりかの突き合わせで元の予定と組にする）
-            sourceTaskId: timer.taskId ?? null,
-            // 習慣の ▶ なら習慣（題名ではなくこの印で習慣と組にする）
-            habitId: timer.habitId ?? null,
-          },
-          maxOrder + 1,
+      // 題名かラベルが「睡眠」なら睡眠（#651）。元の To-Do・習慣の数えるタグを付ける（#763）
+      const log = withCountTags(
+        asSleepIfNamed(
+          makeTask(
+            {
+              title: timer.taskTitle,
+              listId: INBOX_ID,
+              dueDate,
+              endDate,
+              startTime,
+              endTime,
+              kind: 'log',
+              completed: true,
+              tags: timer.tags,
+              color: timer.color ?? null,
+              // 元の To-Do・予定を覚える（止めたあとに題名を直しても、計画どおりかの突き合わせで元の予定と組にする）
+              sourceTaskId: timer.taskId ?? null,
+              // 習慣の ▶ なら習慣（題名ではなくこの印で習慣と組にする）
+              habitId: timer.habitId ?? null,
+            },
+            maxOrder + 1,
+          ),
         ),
+        countState(get()),
       )
       // 予定（完了の無いもの）から始めた記録は、止めても完了を聞かない
       const completePromptTaskId = linked && !linked.completed && isTodoTask(linked) ? linked.id : null
       // ラベルなしで止めたら、その場でラベルを聞く（統計の 1 位が「ラベルなし」にならないように）。
       // 同じ位置に出る「完了にしますか？」を優先し、睡眠には聞かない
       const unlabeled = !log.category && !log.color && log.kind === 'log'
+      // 数えるタグがあるのに記録に何も付いていなければ、同じ所でチップを出す（#763。入力は増やさず 1 回押すだけ）
+      const uncounted = log.kind === 'log' && (get().addons.countedTags?.length ?? 0) > 0 && !log.countTags?.length
       pushUndo()
       set((s) => ({
         activeTimer: null,
         completePromptTaskId,
-        labelPromptLogId: unlabeled && !completePromptTaskId ? log.id : null,
+        labelPromptLogId: (unlabeled || uncounted) && !completePromptTaskId ? log.id : null,
         tasks: [...s.tasks, log],
       }))
     },

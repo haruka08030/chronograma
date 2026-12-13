@@ -1327,6 +1327,26 @@ const SCREENS = [
     rightClick: 'li:has-text("日記を書く")',
   },
   { name: 'stats', view: 'stats' },
+  // 数えているもの・分けていない時間（#763）
+  {
+    name: 'stats-counted-tags',
+    view: 'stats',
+    state: {
+      addons: {
+        enabled: {},
+        dues: [],
+        googleSkip: [],
+        absenceCourses: [],
+        school: null,
+        countedTags: [
+          { tag: '確率論', label: '課題', since: '2020-01-01' },
+          { tag: '中国語', label: '勉強', since: '2020-01-01' },
+        ],
+      },
+    },
+    taskPatch: { s8: { countTags: ['確率論'] } },
+    scrollTo: '#label-totals',
+  },
   // ラベルごとの時間（#762）
   { name: 'stats-label-totals', view: 'stats', scrollTo: '#label-totals' },
   // ふりかえりのラベル別の行を開いたところ（#749）

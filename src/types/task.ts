@@ -124,6 +124,11 @@ interface TaskBase {
    */
   labelId?: string
   recurrence: Recurrence | null
+  /**
+   * 記録に付いた時間を数えるタグ（#763、`lib/countTags.ts`）。記録の行だけ、付いているときだけ項目を持つ。
+   * 記録の `tags` は前の版のためにラベル名の写しに使っているので別に持つ（`tasks.count_tags`、`058`）
+   */
+  countTags?: string[]
   /** 習慣から作った記録なら、その習慣の id。時間を決めた習慣はこの記録の時刻で「時間どおりか」を判定する */
   habitId: string | null
   /**

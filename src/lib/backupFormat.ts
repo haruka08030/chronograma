@@ -291,12 +291,17 @@ export function normalizeTaskRow(raw: unknown): Task | null {
   // 夢の一歩だった To-Do の元の夢（#430）は To-Do の行だけ
   const dreamId = kind === 'todo' ? readDreamId(row.dreamId ?? row.dream_id) : null
   const movedPlans = kind === 'todo' || kind === 'event' ? readMovedPlans(row.movedPlans ?? row.moved_plans) : null
+  // 記録の時間を数えるタグ（#763）は記録の行だけ
+  const rawCount = row.countTags ?? row.count_tags
+  const countTags =
+    kind === 'log' && Array.isArray(rawCount) ? rawCount.filter((t): t is string => typeof t === 'string' && !!t.trim()) : []
   return {
     ...(series ? { series } : {}),
     ...(movedPlans ? { movedPlans } : {}),
     ...(somedayTier ? { somedayTier } : {}),
     ...(somedayMonths ? { somedayMonths } : {}),
     ...(dreamId ? { dreamId } : {}),
+    ...(countTags.length > 0 ? { countTags } : {}),
     id,
     title,
     listId,

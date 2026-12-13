@@ -8,6 +8,7 @@ import { courseKey } from './courseLinks'
 import { merge3, merge3ById, merge3Record, merge3Set, type Side } from './settingMerge'
 import { normalizeEventColorChoices, type EventColorChoices } from './googleEventColors'
 import { normalizeCalendarVisibility, type CalendarVisibility } from './googleCalendars'
+import { normalizeCountedTags, type CountedTag } from './countTags'
 
 /**
  * 追加機能（#453）。生活まわりの機能（学校・引き落とし …）は使う人だけがオンにし、オフの機能は普段の画面に出さない。
@@ -55,6 +56,11 @@ export type Addons = {
    * 通知（`daily-reminders`）もこの値を読む。無いのはまだ変えていない・前の版のアプリが送った値
    */
   notify?: Partial<Record<AddonNotifyId, boolean>>
+  /**
+   * 時間を数えるタグ（#763、`lib/countTags.ts`）。追加機能ではないが、利用者ごとに同期する設定なのでこの行に置く。
+   * 無いのはまだ決めていない・前の版のアプリが送った値
+   */
+  countedTags?: CountedTag[]
 }
 
 /** 追加機能の通知（期限の日・欠席の上限が近い授業） */
@@ -96,6 +102,7 @@ export function normalizeAddons(raw: unknown): Addons {
     ...('sleepDays' in x ? { sleepDays: normalizeSleepDays(x.sleepDays) } : {}),
     ...('googleCalendars' in x ? { googleCalendars: normalizeCalendarVisibility(x.googleCalendars) } : {}),
     ...('notify' in x ? { notify: normalizeNotify(x.notify) } : {}),
+    ...('countedTags' in x ? { countedTags: normalizeCountedTags(x.countedTags) } : {}),
   }
 }
 

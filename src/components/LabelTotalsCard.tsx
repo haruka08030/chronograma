@@ -11,6 +11,9 @@ import { CARD_TITLE_CLASS } from './ui/headingClass'
 import { META_TEXT } from './ui/textClass'
 import { MENU_ROW_HOVER } from './ui/surface'
 import { UntaggedLogList } from './UntaggedLogList'
+import { CountTagLogList } from './counted/CountTagLogList'
+import { unsplitLogs } from '../lib/countTags'
+import { tip } from '../lib/tooltip'
 
 /**
  * 統計の「ラベルごとの時間」（#762）。勉強・開発のような大きな分け方を、今週・今月・これまでで積み上げて見る。
@@ -83,7 +86,10 @@ export function LabelTotalsCard() {
             return (
               <li key={r.key}>
                 {r.key ? (
-                  <div className={grid}>{cells}</div>
+                  <>
+                    <div className={grid}>{cells}</div>
+                    <UnsplitRow label={r.key} />
+                  </>
                 ) : (
                   // ラベルなしは押すとその場で付ける一覧（数を減らす道）
                   <>
@@ -109,5 +115,39 @@ export function LabelTotalsCard() {
         </ul>
       </div>
     </section>
+  )
+}
+
+/**
+ * そのラベルに数えるタグがあるとき、ラベルの行の下に「分けていない N 分」（#763）。押すと、そのラベルの記録のうち
+ * 数えるタグの付いていないものを並べ、行ごとのチップでその場で付ける
+ */
+function UnsplitRow({ label }: { label: string }) {
+  const { t } = useTranslation()
+  const tasks = useTaskStore((s) => s.tasks)
+  const counted = useTaskStore((s) => s.addons.countedTags)
+  const presets = useTaskStore((s) => s.timeLogTagPresets)
+  const colors = useTaskStore((s) => s.logCategoryColors)
+  const todayKey = useAppTodayKey()
+  const unsplit = useMemo(
+    () => unsplitLogs(tasks, counted ?? [], label, (log) => recordLabelKey(log, presets, colors), todayKey),
+    [tasks, counted, label, presets, colors, todayKey],
+  )
+  // 開いたときの記録で固定する（付けた行も残る）
+  const [open, setOpen] = useState<string[] | null>(null)
+  if (unsplit.minutes === 0 && !open) return null
+  return (
+    <div className="px-4 pb-2">
+      <button
+        type="button"
+        aria-expanded={open !== null}
+        onClick={() => setOpen((cur) => (cur ? null : unsplit.ids))}
+        {...tip(t('countedTags.unsplitHint'))}
+        className={`ml-4.5 rounded-md px-1.5 py-0.5 text-xs tabular-nums text-zinc-500 underline-offset-2 hover:underline dark:text-zinc-400 ${MENU_ROW_HOVER}`}
+      >
+        {t('countedTags.unsplit', { time: formatDuration(unsplit.minutes) })}
+      </button>
+      {open && <CountTagLogList ids={open} label={label} />}
+    </div>
   )
 }

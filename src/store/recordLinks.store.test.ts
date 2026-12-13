@@ -90,3 +90,33 @@ describe('よく使う記録の候補', () => {
     expect(byTitle['ES']).not.toHaveProperty('taskId')
   })
 })
+
+describe('時間を数えるタグ（#763）', () => {
+  beforeEach(() => {
+    useTaskStore.setState((s) => ({ addons: { ...s.addons, countedTags: [] } }))
+    useTaskStore.getState().setCountedTag('中国語', '勉強')
+  })
+
+  it('印を付けた日から数える。To-Do から始めた記録（▶・後から記録）にその To-Do の数えるタグが付く', () => {
+    expect(useTaskStore.getState().addons.countedTags).toEqual([{ tag: '中国語', label: '勉強', since: '2026-10-08' }])
+    const todo = makeTask({ title: '単語帳', listId: INBOX_ID, tags: ['中国語', '毎日'] }, 1)
+    useTaskStore.setState({ tasks: [todo] })
+    useTaskStore.getState().startTimer('単語帳', [], todo.id)
+    vi.setSystemTime(new Date('2026-10-08T03:30:00.000Z'))
+    useTaskStore.getState().stopTimer()
+    useTaskStore.getState().addTimeLog('単語帳', '2026-10-08', '20:00', '20:30', [], undefined, null, null, todo.id)
+    expect(logs().map((l) => l.countTags)).toEqual([['中国語'], ['中国語']])
+  })
+
+  it('数えるタグの無い記録を止めたら、同じ所で聞く。記録のタグは付け外しできる', () => {
+    useTaskStore.getState().startTimer('散歩', ['運動'])
+    vi.setSystemTime(new Date('2026-10-08T03:30:00.000Z'))
+    useTaskStore.getState().stopTimer()
+    const id = logs()[0]!.id
+    expect(useTaskStore.getState().labelPromptLogId).toBe(id)
+    useTaskStore.getState().setLogCountTags(id, ['中国語'])
+    expect(logs()[0]!.countTags).toEqual(['中国語'])
+    useTaskStore.getState().setLogCountTags(id, [])
+    expect(logs()[0]).not.toHaveProperty('countTags')
+  })
+})

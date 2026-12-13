@@ -557,6 +557,10 @@ export interface TaskState {
   setAddonOn: (id: AddonId, on: boolean) => void
   /** 追加機能の通知のオン・オフ（#761。期限の日・欠席の上限が近い授業） */
   setAddonNotify: (id: AddonNotifyId, on: boolean) => void
+  /** タグに時間を数える印を付ける（属するラベル。数え始めるのは今日から）・外す（null）（#763） */
+  setCountedTag: (tag: string, label: string | null) => void
+  /** 記録の数えるタグを付け替える（#763。空なら外す） */
+  setLogCountTags: (id: string, tags: readonly string[]) => void
   /** 引き落とし・期限の日を足す・直す（同じ id があれば置き換える、#454） */
   saveDue: (item: DueItem) => void
   /** 引き落とし・期限の日を消す */

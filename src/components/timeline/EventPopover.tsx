@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useTaskStore } from '../../store/taskStore'
 import { displayListName } from '../../lib/displayListName'
 import { planTiming } from '../../lib/planTiming'
-import { colorVars, labelForHex, recordHex } from '../../lib/logCategoryColors'
+import { colorVars, labelForHex, recordHex, recordLabelKey } from '../../lib/logCategoryColors'
+import { CountTagChips } from '../counted/CountTagChips'
 import { CourseAssignments } from './CourseAssignments'
 import { ClassAttendance } from './ClassAttendance'
 import { NEUTRAL_HEX } from '../../lib/googleColors'
@@ -129,6 +130,7 @@ function EventPopoverBody({
   const lists = useTaskStore((s) => s.lists)
   const logCategoryColors = useTaskStore((s) => s.logCategoryColors)
   const timeLogTagPresets = useTaskStore((s) => s.timeLogTagPresets)
+  const setLogCountTags = useTaskStore((s) => s.setLogCountTags)
   const activeTimer = useTaskStore((s) => s.activeTimer)
   const toggleTask = useTaskStore((s) => s.toggleTask)
   const openRecordPrompt = useTaskStore((s) => s.openRecordPrompt)
@@ -307,6 +309,14 @@ function EventPopoverBody({
         <div className="space-y-2 border-t border-zinc-100 px-4 py-3 dark:border-zinc-700">
           <SeriesScopeField task={task} />
           {isLog && <ColorLabelPicker task={task} compact withChips label={t('labels.pickerAria')} />}
+          {/* 記録に付いた数えるタグ（#763）。その場で付け外す */}
+          {isLog && (
+            <CountTagChips
+              value={task.countTags ?? []}
+              label={recordLabelKey(task, timeLogTagPresets, logCategoryColors)}
+              onChange={(tags) => setLogCountTags(task.id, tags)}
+            />
+          )}
         </div>
       )}
 

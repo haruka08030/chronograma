@@ -77,6 +77,7 @@ import { createDayMoodsSlice } from './slices/dayMoods'
 import type { DayMoods } from '../lib/dayMood'
 import { DEFAULT_TIMETABLE, type Timetable } from '../lib/timetable'
 import { DEFAULT_ADDONS, isAddonNotifyOn, withAddonOn, type Addons } from '../lib/addons'
+import { countTagKey, normalizeCountedTags, normalizeCountTagList } from '../lib/countTags'
 import type { SleepTimer } from '../lib/sleepTimer'
 import { normalizeDues } from '../lib/dues'
 import { courseSlots, renameCourse, withAbsence, withAbsenceLimit, withAddedCourse, withRemovedCourse } from '../lib/schoolTerms'
@@ -350,6 +351,38 @@ export const useTaskStore = create<TaskState>()(
           const next = withAddonOn(get().addons, id, on)
           if (sameValue(next, get().addons)) return
           set({ addons: next })
+        },
+        setLogCountTags: (id, tags) => {
+          const log = get().tasks.find((t) => t.id === id)
+          if (!log || log.kind !== 'log') return
+          const next = normalizeCountTagList(tags)
+          if (sameValue(next, log.countTags ?? [])) return
+          undo.pushUndo()
+          const now = new Date().toISOString()
+          set((st) => ({
+            tasks: st.tasks.map((t) => {
+              if (t.id !== id) return t
+              const { countTags: _old, ...rest } = t
+              void _old
+              return next.length > 0 ? { ...rest, countTags: next, updatedAt: now } : { ...rest, updatedAt: now }
+            }),
+          }))
+        },
+        setCountedTag: (tag, label) => {
+          // 時間を数える印を付ける（数え始めるのは今日から）・外す（label が null）。付け直してもその日から数え直さない（#763）
+          const cur = get().addons
+          const list = cur.countedTags ?? []
+          const key = countTagKey(tag)
+          const has = list.find((c) => countTagKey(c.tag) === key)
+          const next =
+            label === null
+              ? list.filter((c) => countTagKey(c.tag) !== key)
+              : has
+                ? list.map((c) => (c === has ? { ...c, label } : c))
+                : [...list, { tag: tag.trim(), label, since: appTodayKey() }]
+          if (sameValue(next, list)) return
+          undo.pushUndo()
+          set({ addons: { ...cur, countedTags: normalizeCountedTags(next) } })
         },
         setAddonNotify: (id, on) => {
           const cur = get().addons

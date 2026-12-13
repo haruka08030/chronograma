@@ -61,6 +61,7 @@
 | [`055_api_token_scope.sql`](055_api_token_scope.sql) | API トークンの権限 `api_tokens.scope`（`read` 読むだけ / `write` 追加・変更・完了も。既定は `read`、`053` で作った行は `write`） |
 | [`056_timer_habit_id.sql`](056_timer_habit_id.sql) | 習慣の ▶ で始めたタイマーの習慣 `user_active_timer.habit_id`（null は習慣からではない。止めた記録の `tasks.habit_id` になる）。列を知らない前の版のアプリが別のタイマーを始めた・止めたときは、トリガー `user_active_timer_clear_habit_id` が null にする（`028` の `ends_at` と同じ） |
 | [`057_habit_sort_order.sql`](057_habit_sort_order.sql) | 習慣の並び順 `habits.sort_order`（小さいほど上。null はまだ並べ替えていない。列を知らない前の版のアプリは送らないので今の値のまま） |
+| [`058_task_count_tags.sql`](058_task_count_tags.sql) | 記録の時間を数えるタグ `tasks.count_tags`（記録の行だけ。null は付いていない。列を知らない前の版のアプリは送らないので今の値のまま） |
 
 テーブル（最新の形）:
 

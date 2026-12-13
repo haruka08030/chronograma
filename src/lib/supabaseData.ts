@@ -123,6 +123,8 @@ export interface TaskRow {
   someday_months?: unknown
   /** 夢の一歩だった To-Do の元の夢（`040`）。古い DB には無い */
   dream_id?: string | null
+  /** 記録の時間を数えるタグ（`058`、#763）。古い DB には無い */
+  count_tags?: unknown
   /** 古い DB には無い */
   color?: string | null
   /** 古い DB には無い */
@@ -301,6 +303,10 @@ export function rowToTask(row: TaskRow): Task {
   // 前の版の端末が作った「なんとなく」の記録はゴミ箱に入れて読む（記録の無い時間に戻す）
   if (task.kind === 'log' && row.is_vague === true) task.deletedAt ??= row.updated_at
   // 毎週の印は予定の行だけ、動かした予定の控えは To-Do と予定の行だけ。値のある行だけ項目を持つ
+  if (task.kind === 'log') {
+    const countTags = Array.isArray(row.count_tags) ? row.count_tags.filter((t): t is string => typeof t === 'string' && !!t.trim()) : []
+    return countTags.length > 0 ? { ...task, countTags } : task
+  }
   if (task.kind === 'event') return withMovedPlans(withSeries(task, readEventSeries(row.event_series)), readMovedPlans(row.moved_plans))
   return task.kind === 'todo'
     ? withDreamId(
@@ -417,6 +423,7 @@ export function taskToRow(userId: string, task: Task): TaskRow {
     someday_tier: isTodoTask(task) ? (task.somedayTier ?? null) : null,
     someday_months: isTodoTask(task) ? (task.somedayMonths ?? null) : null,
     dream_id: isTodoTask(task) ? (task.dreamId ?? null) : null,
+    count_tags: isLogTask(task) && task.countTags?.length ? task.countTags : null,
     is_sleep: isSleepTask(task),
     is_event: isEventTask(task),
     time_zone: task.timeZone,
