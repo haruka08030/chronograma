@@ -396,6 +396,14 @@ const SCREENS = [
   // 初めて開いた人が見る画面（種データなし。`fresh` は保存データを入れずに開く）
   { name: 'first-run', fresh: true },
   { name: 'first-run-todo', fresh: true, view: 'all' },
+  // 深夜に初めて開き 1 件入れたとき、「ここに置く」は深夜でなく朝の空きに出る（#774）
+  {
+    name: 'first-run-night-place',
+    fresh: true,
+    at: '02:00',
+    desktopOnly: true,
+    steps: [{ fill: { selector: 'input[data-quickadd] >> visible=true', text: 'ゼミの文献を読む' } }, { press: 'Enter' }, { wait: 500 }],
+  },
   { name: 'first-run-calendar', fresh: true, view: 'calendar' },
   { name: 'first-run-habits', fresh: true, view: 'habits' },
   // 習慣がまだないときに追加フォームを開いた状態（空の案内は出さない）

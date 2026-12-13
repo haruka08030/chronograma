@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Task } from '../types/task'
-import { allOnboardingStepsDone, hasExistingData, onboardingSteps } from './onboarding'
+import { allOnboardingStepsDone, hasExistingData, onboardingSlotFrom, onboardingSteps } from './onboarding'
 
 function task(over: Partial<Task> = {}): Task {
   return {
@@ -53,5 +53,16 @@ describe('すでに使っている人か', () => {
     expect(hasExistingData({})).toBe(false)
     expect(hasExistingData({ tasks: [{}] })).toBe(true)
     expect(hasExistingData({ habits: [{}] })).toBe(true)
+  })
+})
+
+describe('はじめの案内の「ここに置く」を探し始める時刻（#774）', () => {
+  it('ふだんは今から、深夜は起きる時刻（無ければ 9 時）から', () => {
+    expect(onboardingSlotFrom(14 * 60, '07:00')).toBe(14 * 60)
+    expect(onboardingSlotFrom(23 * 60, null)).toBe(23 * 60)
+    expect(onboardingSlotFrom(2 * 60, null)).toBe(9 * 60)
+    expect(onboardingSlotFrom(2 * 60, '07:30')).toBe(7 * 60 + 30)
+    // 起きる時刻を過ぎていれば今から
+    expect(onboardingSlotFrom(5 * 60 + 30, '05:00')).toBe(5 * 60 + 30)
   })
 })

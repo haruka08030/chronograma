@@ -1,3 +1,4 @@
+import { timeToMinutes } from './clockTime'
 import { isEventTask, isLogTask, isSleepTask, isTodoTask, type Task } from '../types/task'
 import { isActiveTask } from './taskLifecycle'
 
@@ -43,4 +44,19 @@ export function allOnboardingStepsDone(steps: OnboardingSteps): boolean {
  */
 export function hasExistingData(data: { tasks?: readonly unknown[]; habits?: readonly unknown[] }): boolean {
   return (data.tasks?.length ?? 0) > 0 || (data.habits?.length ?? 0) > 0
+}
+
+/** 深夜はこの時刻まで（0 時〜）。案内の「ここに置く」をこの間の今から探すと、夜中の 2 時に課題を置かせてしまう（#774） */
+const NIGHT_END_MINUTES = 6 * 60
+/** 睡眠の予定が無いときの、深夜に開いた日の探し始め */
+const MORNING_MINUTES = 9 * 60
+
+/**
+ * はじめの案内の「ここに置く」の空きを探し始める時刻（0 時からの分）。ふだんは今から。
+ * 深夜（0〜6 時）に開いたときは、その朝の睡眠の予定の起きる時刻（無ければ 9 時）から
+ */
+export function onboardingSlotFrom(nowMinutes: number, wakeTime: string | null): number {
+  if (nowMinutes >= NIGHT_END_MINUTES) return nowMinutes
+  const wake = wakeTime ? timeToMinutes(wakeTime) : MORNING_MINUTES
+  return Math.max(nowMinutes, wake)
 }
