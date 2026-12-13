@@ -6,6 +6,7 @@ import {
   foldLabelMinutes,
   getDayReviews,
   getPlanDriftCells,
+  logIdsForLabel,
   worstDriftCell,
   getPrevReview,
   getReview,
@@ -486,5 +487,22 @@ describe('recentDailyLoggedMinutes（#275）', () => {
 
   it('記録が無ければ null', () => {
     expect(recentDailyLoggedMinutes([], [], new Set(), at('12:00'))).toBeNull()
+  })
+})
+
+describe('logIdsForLabel（#749）', () => {
+  const log = (id: string, day: string, start: string, over: Partial<Task> = {}) =>
+    task(id, { kind: 'log', dueDate: day, startTime: start, endTime: '23:00', completed: true, ...over })
+
+  it('期間の、そのラベルに数えた記録を新しい順に。ほかのラベル・期間の外・未来の日は入れない', () => {
+    const tasks = [
+      log('a', '2026-09-29', '09:00', { tags: ['授業'] }),
+      log('b', '2026-10-02', '10:00', { tags: ['授業'] }),
+      log('c', '2026-10-02', '11:00', { tags: ['就活'] }),
+      log('old', '2026-09-20', '09:00', { tags: ['授業'] }),
+      log('none', '2026-10-01', '09:00'),
+    ]
+    expect(logIdsForLabel(tasks, 'week', at('12:00'), '授業', undefined, at('12:00'))).toEqual(['b', 'a'])
+    expect(logIdsForLabel(tasks, 'week', at('12:00'), '', undefined, at('12:00'))).toEqual(['none'])
   })
 })

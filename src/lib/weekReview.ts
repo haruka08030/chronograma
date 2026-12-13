@@ -218,6 +218,30 @@ export function getReview(
   }
 }
 
+/**
+ * ふりかえりのラベル別の行の記録（#749）。期間の日（未来の日は除く）にかかる記録のうち、ラベル別の時間に数えたもの
+ * （タグがあればそのタグ、無ければ `labelOf` の値が `tag`）。新しい順
+ */
+export function logIdsForLabel(
+  tasks: readonly Task[],
+  period: ReviewPeriod,
+  anchor: Date,
+  tag: string,
+  labelOf: (log: LabelSource) => string = (log) => log.category ?? '',
+  now = zonedNow(),
+): string[] {
+  const todayKey = toDateKey(now)
+  const keys = reviewPeriodDays(period, anchor)
+    .map(toDateKey)
+    .filter((k) => k <= todayKey)
+  const hits = tasks.filter((t) => {
+    if (!isLogTask(t) || t.parentId || !t.startTime || !t.endTime || !isActiveTask(t) || isSleepTask(t)) return false
+    if (!keys.some((k) => logOverlapsDateKey(t, k))) return false
+    return t.tags.length > 0 ? t.tags.includes(tag) : labelOf(t) === tag
+  })
+  return hits.sort((a, b) => `${b.dueDate ?? ''} ${b.startTime}`.localeCompare(`${a.dueDate ?? ''} ${a.startTime}`)).map((t) => t.id)
+}
+
 /** 並びを環境に左右されないようにする文字の比べ方（同じ数字なら同じ並び） */
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 

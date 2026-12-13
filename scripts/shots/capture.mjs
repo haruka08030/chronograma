@@ -1300,6 +1300,8 @@ const SCREENS = [
     rightClick: 'li:has-text("日記を書く")',
   },
   { name: 'stats', view: 'stats' },
+  // ふりかえりのラベル別の行を開いたところ（#749）
+  { name: 'stats-label-logs', view: 'stats', click: 'ul[aria-labelledby="review-by-label"] button[aria-expanded] >> nth=0' },
   // ふりかえりの「記録・完了の無かった予定」を開いたところ（#713）
   { name: 'stats-missed', view: 'stats', click: 'button:has-text("記録・完了の無かった予定") >> visible=true' },
   // ふりかえりを画像にして共有する前の見本（#283。画像は共有先で読みやすいライトで作る）

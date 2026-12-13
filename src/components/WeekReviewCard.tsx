@@ -13,6 +13,7 @@ import {
   getPlanDriftCells,
   getPrevReview,
   getReview,
+  logIdsForLabel,
   pickReviewInsight,
   reviewInsightText,
   UNPLANNED_ROWS,
@@ -47,6 +48,8 @@ import { ReviewShareDialog } from './ReviewShareDialog'
 /** 予定の時間の枠（棒の後ろと凡例の見本で同じ） */
 const PLANNED_FRAME = 'border border-dashed border-zinc-400 dark:border-zinc-500'
 import { tip } from '../lib/tooltip'
+import { UntaggedLogList } from './UntaggedLogList'
+import { MENU_ROW_HOVER } from './ui/surface'
 import { clearReviewDay, peekReviewDay } from '../lib/reviewFocus'
 import { mostCarriedTasks } from '../lib/carryDays'
 import { openTaskMenu } from '../lib/overlays'
@@ -233,6 +236,14 @@ export function WeekReviewCard() {
         off: driftCell.drifted + driftCell.missed,
       })
     : null
+  // ラベル別の行を開いたときの記録（開いたときの記録で固定し、ラベルを直しても行が消えない）
+  // 週・月を替えたら閉じる（開いた期間ごとに覚える）
+  const periodKey = `${period}|${toDateKey(anchor)}`
+  const [opened, setOpened] = useState<{ tag: string; at: string; ids: string[] } | null>(null)
+  const openLabel = opened?.at === periodKey ? opened.tag : null
+  const openLabelIds = opened?.ids ?? []
+  const setOpenLabel = (tag: string | null) =>
+    setOpened(tag == null ? null : { tag, at: periodKey, ids: logIdsForLabel(tasks, period, anchor, tag, labelOf) })
   const missedPlans = useMemo(() => review.days.flatMap((d) => d.missed.map((m) => ({ ...m, dateKey: d.dateKey }))), [review.days])
   const shareTip = review.loggedMinutes > 0 ? t('weekReview.shareImage') : t('weekReview.shareImageEmpty')
 
@@ -537,9 +548,16 @@ export function WeekReviewCard() {
                         weekly: formatDuration(x.weekly),
                       })
                     : undefined
+                const open = openLabel === x.tag
                 return (
                   <li key={x.tag} className="text-xs">
-                    <div className="flex items-center justify-between gap-2">
+                    {/* 押すとその期間・そのラベルの記録の一覧（その場でラベルを直せる、#749） */}
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => setOpenLabel(open ? null : x.tag)}
+                      className={`-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between gap-2 rounded-md px-1.5 py-0.5 text-left ${MENU_ROW_HOVER}`}
+                    >
                       <span className="flex min-w-0 items-center gap-1.5">
                         <span className="gc-dot h-2 w-2 shrink-0 rounded-full" style={colorVars(hex)} aria-hidden />
                         <span className="truncate text-zinc-700 dark:text-zinc-300">
@@ -557,7 +575,7 @@ export function WeekReviewCard() {
                         )}
                         {showLabelDiff && <LabelDiff diff={comparison.labelDiff.get(x.tag) ?? 0} />}
                       </span>
-                    </div>
+                    </button>
                     {/* 細い進みの線: 点線の枠が予定した時間（予定が無ければ目安）、塗りが記録（日ごとの棒の予定の枠・見積もりと記録と同じ見方）。
                         予定は超えた分も見えるよう長いほうに合わせ、目安は超えたら枠いっぱいで止める。予定は枠の横に文字でも出す（色だけに頼らない） */}
                     {(x.planned || target) && (
@@ -569,6 +587,11 @@ export function WeekReviewCard() {
                             {t('weekReview.plannedRow', { time: formatDuration(x.planned) })}
                           </span>
                         ) : null}
+                      </div>
+                    )}
+                    {open && (
+                      <div className="ml-3.5 mt-1">
+                        <UntaggedLogList ids={openLabelIds} showDate stacked />
                       </div>
                     )}
                   </li>
