@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTaskStore } from '../../store/taskStore'
-import { COURSE_ASSIGNMENT_LIMIT, courseAssignments, eventCourse, lmsCourses } from '../../lib/courseLinks'
+import { classTags, COURSE_ASSIGNMENT_LIMIT, courseAssignments, eventCourse, lmsCourses } from '../../lib/courseLinks'
 import { fieldClass } from '../ui/fieldClass'
 import { sectionLabelClass } from '../ui/sectionLabelClass'
 import { META_TEXT } from '../ui/textClass'
@@ -15,7 +15,8 @@ const NONE = ' none'
 
 /**
  * 授業の予定のカードに出す、その科目（Canvas・Moodle から取り込んだ課題のタグ）の未完了の課題（締切順に 3 件まで、#309）。
- * 押すとその課題の詳細を開く。科目の決め方は `lib/courseLinks.ts`（選んだつながり → 名前・ラベル名が科目と同じ）。
+ * 押すとその課題の詳細を開く。科目の決め方は `lib/courseLinks.ts`（授業の科目のタグ → 選んだつながり → 名前・ラベル名が科目と同じ）。
+ * 選び直すと、その名前の授業の予定すべての科目のタグを付け替える（`setCourseTag`、#760）。
  * - つながる科目があり課題があれば、見出しの横で科目を選び直せる（「つながない」も）
  * - つながる科目が無い予定（授業でない予定も）には何も出さない（科目を選ぶ欄も出さない、#394）
  * - 課題が無い・「つながない」を選んだ予定は何も出さない
@@ -23,20 +24,24 @@ const NONE = ' none'
 export function CourseAssignments({
   title,
   labelName,
+  tags,
   onOpenTask,
 }: {
   /** 予定の名前 */
   title: string
   /** 予定のラベル名（時間割で科目名のラベルを選んだ予定） */
   labelName?: string | null
+  /** 予定に付いたタグ（授業の科目のタグ、#760）。無ければ同じ名前の授業の予定のタグ */
+  tags?: readonly string[]
   onOpenTask: (taskId: string) => void
 }) {
   const { t, i18n } = useTranslation()
   const tasks = useTaskStore((s) => s.tasks)
   const links = useTaskStore((s) => s.courseLinks)
-  const setCourseLink = useTaskStore((s) => s.setCourseLink)
+  const setCourseTag = useTaskStore((s) => s.setCourseTag)
   const courses = useMemo(() => lmsCourses(tasks), [tasks])
-  const match = eventCourse({ title, labelName }, links, courses)
+  const ownTags = tags && tags.length > 0 ? tags : classTags(tasks, title)
+  const match = eventCourse({ title, labelName, tags: ownTags }, links, courses)
   const items = useMemo(() => (match.course ? courseAssignments(tasks, match.course) : []), [tasks, match.course])
 
   if (!title.trim() || courses.length === 0) return null
@@ -45,7 +50,7 @@ export function CourseAssignments({
   const select = (
     <select
       value={match.course ?? ''}
-      onChange={(e) => setCourseLink(title, e.target.value === NONE ? '' : e.target.value)}
+      onChange={(e) => setCourseTag(title, e.target.value === NONE ? '' : e.target.value)}
       aria-label={t('courseTasks.selectAria', { title })}
       className={fieldClass({ size: 'sm' }, 'max-w-[11rem] truncate')}
     >

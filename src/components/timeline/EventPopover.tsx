@@ -318,6 +318,7 @@ function EventPopoverBody({
         <CourseAssignments
           title={task.title}
           labelName={labelForHex(task.color, timeLogTagPresets, logCategoryColors)}
+          tags={task.tags}
           onOpenTask={onOpenDetail}
         />
       )}

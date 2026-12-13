@@ -1,5 +1,5 @@
 import { isEventTask, type Task } from '../types/task'
-import { courseAssignments, courseKey, eventCourse, type CourseLink } from './courseLinks'
+import { classTags, courseAssignments, courseKey, eventCourse, type CourseLink } from './courseLinks'
 import { parseCanvasTaskId } from './canvasIds'
 import { normalizeAbsenceCourses, type Attendance } from './absenceCourses'
 import { merge3, merge3Record, merge3Set, type Side } from './settingMerge'
@@ -450,7 +450,8 @@ export function termCourses(
     if (hit) hit.added = true
     else rows.set(key, { title, fromTimetable: false, added: true, fromLms: false })
   }
-  const lmsOf = (title: string) => eventCourse({ title }, links, lmsAll).course
+  // 授業の予定に付けた科目のタグ（#760）を先に見る
+  const lmsOf = (title: string) => eventCourse({ title, tags: classTags(tasks, title) }, links, lmsAll).course
   const claimed = new Set(
     [...rows.values()]
       .map((r) => lmsOf(r.title))

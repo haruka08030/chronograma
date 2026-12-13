@@ -1,4 +1,6 @@
 /** 毎週の予定（授業など、#279）の繰り返しの付け替え・範囲を選んだ削除と、時間割の設定・マスからの授業の出し入れ */
+import type { Task } from '../../types/task'
+import { courseKey, eventCourse, lmsCourses } from '../../lib/courseLinks'
 import { changeSeriesRule, occurrenceFrom, seriesDates, seriesScopeIds, sharedSeriesPatch } from '../../lib/eventSeries'
 import { classStartDate, normalizeTimetable } from '../../lib/timetable'
 import { renameCourse, withAbsence } from '../../lib/schoolTerms'
@@ -86,9 +88,11 @@ export function createEventSeriesSlice({ set, get, undo }: SliceContext): EventS
       if (dates.length === 0 || !name) return 0
       const now = new Date().toISOString()
       // ふつうの予定と同じ（未分類に入る。予定のあとの確認・記録・統計・通知も同じ）
+      // 授業は科目のタグを持つ（#760）。取り込んだ課題の科目と名前で合えばその科目、無ければ授業の名前
+      const course = eventCourse({ title: name }, s.courseLinks, lmsCourses(s.tasks)).course ?? name
       const first = {
         ...makeTask(
-          { title: name, listId: INBOX_ID, scheduledDate: dates[0]!, startTime, endTime, kind: 'event', color },
+          { title: name, listId: INBOX_ID, scheduledDate: dates[0]!, startTime, endTime, kind: 'event', color, tags: [course] },
           orderForNewSiblingAtFront(s.tasks, INBOX_ID, null),
           now,
         ),
@@ -113,7 +117,12 @@ export function createEventSeriesSlice({ set, get, undo }: SliceContext): EventS
         if (!s.tasks.some((t) => ids.has(t.id) && patchChangesTask(t, clean))) return
         pushUndo()
         const now = new Date().toISOString()
-        set((st) => ({ tasks: st.tasks.map((t) => (ids.has(t.id) ? applyTaskPatch(t, clean, now) : t)) }))
+        // 授業の名前のタグ（科目のタグが名前のままのとき、#760）は新しい名前に付け替える
+        const renameTag = (t: Task): Task =>
+          clean.title !== undefined && t.tags.some((g) => courseKey(g) === courseKey(task.title))
+            ? { ...t, tags: t.tags.map((g) => (courseKey(g) === courseKey(task.title) ? clean.title! : g)) }
+            : t
+        set((st) => ({ tasks: st.tasks.map((t) => (ids.has(t.id) ? renameTag(applyTaskPatch(t, clean, now)) : t)) }))
         // 欠席と休める回数は授業名で持つので、新しい名前に移す
         if (clean.title !== undefined) get().saveSchool(renameCourse(schoolOfState(get()), task.title, clean.title))
       }),

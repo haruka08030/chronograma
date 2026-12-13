@@ -59,7 +59,7 @@ export function CoursePage({
   const setCourseAbsenceLimit = useTaskStore((s) => s.setCourseAbsenceLimit)
   const renameAddedCourse = useTaskStore((s) => s.renameAddedCourse)
   const removeCourse = useTaskStore((s) => s.removeCourse)
-  const setCourseLink = useTaskStore((s) => s.setCourseLink)
+  const setCourseTag = useTaskStore((s) => s.setCourseTag)
   const openSettingsWithScroll = useTaskStore((s) => s.openSettingsWithScroll)
   const rows = useTermCourses(term)
   const row = rows.find((r) => courseKey(r.title) === courseKey(title))
@@ -299,7 +299,7 @@ export function CoursePage({
               <span className={sectionLabelClass('field')}>{t('school.lmsCourse')}</span>
               <select
                 value={row.lms ?? NONE}
-                onChange={(e) => setCourseLink(title, e.target.value === NONE ? '' : e.target.value)}
+                onChange={(e) => setCourseTag(title, e.target.value === NONE ? '' : e.target.value)}
                 className={fieldClass({ size: 'sm' }, 'max-w-[14rem] truncate')}
               >
                 {lms.map((c) => (

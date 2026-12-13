@@ -522,6 +522,8 @@ export interface TaskState {
     sessionTaskIds?: ReadonlySet<string>,
   ) => { kind: 'added' | 'removed'; taskId: string } | null
   /** 予定の名前と科目をつなぐ（同じ名前の予定はみな同じ科目）。`course` が '' なら「つながない」 */
+  /** 授業（その名前の予定すべて）の科目のタグを付け替え、名前のつながりも同じにする（#760）。空は「つながない」 */
+  setCourseTag: (eventTitle: string, course: string) => void
   setCourseLink: (eventTitle: string, course: string) => void
   /** やらなかった予定を足す（もう持っている予定はそのまま） */
   addSkippedEvents: (events: SkippedEvent[]) => void
