@@ -28,7 +28,8 @@ function seed(box: 'archived' | 'deleted') {
 }
 
 const row = (name: string) => screen.getByRole('option', { name })
-const bar = () => screen.getByRole('toolbar')
+/** 選んでいる間の下のバー（中身は出すときに読むので、出るまで待つ） */
+const bar = () => screen.findByRole('toolbar')
 
 describe('TaskBinView の複数選択', () => {
   it('アーカイブ: 行を押して選び、選択中のバーでまとめて戻す。元に戻すは 1 回で戻る', async () => {
@@ -39,9 +40,9 @@ describe('TaskBinView の複数選択', () => {
     await user.click(row('B'))
     expect(row('A')).toHaveAttribute('aria-selected', 'true')
     expect(row('C')).toHaveAttribute('aria-selected', 'false')
-    expect(bar()).toHaveAccessibleName('2 selected')
+    expect(await bar()).toHaveAccessibleName('2 selected')
 
-    await user.click(within(bar()).getByRole('button', { name: 'Unarchive' }))
+    await user.click(within(await bar()).getByRole('button', { name: 'Unarchive' }))
     expect(task(a)!.archivedAt).toBeNull()
     expect(task(b)!.archivedAt).toBeNull()
     expect(task(c)!.archivedAt).not.toBeNull()
@@ -81,10 +82,10 @@ describe('TaskBinView の複数選択', () => {
     // 開いた直後の選択の解除（resetOn）を先に済ませる
     await act(async () => {})
     act(() => void dispatchSelectAll())
-    expect(bar()).toHaveAccessibleName('3 selected')
+    expect(await bar()).toHaveAccessibleName('3 selected')
 
     confirm.ask.mockResolvedValueOnce(false)
-    await user.click(within(bar()).getByRole('button', { name: 'Delete permanently' }))
+    await user.click(within(await bar()).getByRole('button', { name: 'Delete permanently' }))
     expect(confirm.ask).toHaveBeenCalledWith(
       expect.objectContaining({
         message: 'Permanently delete 3 tasks (and their 1 subtasks)? This cannot be undone.',
@@ -95,7 +96,7 @@ describe('TaskBinView の複数選択', () => {
     expect(task(a)).toBeDefined()
 
     act(() => void dispatchSelectAll())
-    await user.click(within(bar()).getByRole('button', { name: 'Delete permanently' }))
+    await user.click(within(await bar()).getByRole('button', { name: 'Delete permanently' }))
     for (const id of [a, b, c]) expect(task(id)).toBeUndefined()
     expect(useTaskStore.getState().tasks.some((t) => t.title === 'sub')).toBe(false)
   })
@@ -106,7 +107,7 @@ describe('TaskBinView の複数選択', () => {
     render(<TaskBinView mode="deleted" />)
     await user.click(row('A'))
     await user.click(row('B'))
-    await user.click(within(bar()).getByRole('button', { name: 'Restore' }))
+    await user.click(within(await bar()).getByRole('button', { name: 'Restore' }))
     expect(task(a)!.deletedAt).toBeNull()
     expect(task(b)!.deletedAt).toBeNull()
   })
