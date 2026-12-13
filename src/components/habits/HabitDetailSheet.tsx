@@ -22,6 +22,7 @@ import { SideSheet } from '../ui/SideSheet'
 import { DayNav } from '../ui/DayNav'
 import { buttonClass } from '../ui/buttonClass'
 import { useHabitMove } from './useHabitMove'
+import { TagsField } from '../detail/TaskTagsField'
 import { iconButtonClass } from '../ui/iconButtonClass'
 import { tip } from '../../lib/tooltip'
 import { CARD_TITLE_CLASS } from '../ui/headingClass'
@@ -109,6 +110,7 @@ function HabitDetailView({
   const archiveHabit = useTaskStore((s) => s.archiveHabit)
   const deleteHabit = useTaskStore((s) => s.deleteHabit)
   const restoreHabit = useTaskStore((s) => s.restoreHabit)
+  const updateHabit = useTaskStore((s) => s.updateHabit)
   // 「休む」は右クリック・長押しのメニューと同じ（今日から。休みの日なら「休みを外す」）
   const rest = useHabitRestEntry(h, todayKey)
   const move = useHabitMove(h.id)
@@ -146,6 +148,9 @@ function HabitDetailView({
           <HabitMonth habit={h} habitRecords={habitRecords} todayKey={todayKey} />
         </>
       )}
+
+      {/* タグ（To-Do と同じ欄、#764）。時間を数えるタグなら、この習慣の ▶・チェックの記録に付く。アーカイブした習慣は見るだけなので出さない */}
+      {!h.archivedAt && <TagsField tags={h.tags ?? []} onChange={(tags) => updateHabit(h.id, { tags })} />}
 
       {/* 🗑 は右端に固定し、ボタンだけ折り返す（狭い幅で 🗑 だけが下の行に落ちない） */}
       <div className="flex items-start gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">

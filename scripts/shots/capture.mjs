@@ -1242,6 +1242,14 @@ const SCREENS = [
     ],
   },
   { name: 'habits', view: 'habits' },
+  // 習慣の詳細のタグの欄（#764）
+  {
+    name: 'habits-detail-tags',
+    view: 'habits',
+
+    click: 'li[data-habit-row] button >> visible=true >> nth=1',
+    scrollTo: '[role=dialog] input[placeholder]',
+  },
   // アーカイブした習慣の詳細（見るだけ、#754）
   {
     name: 'habits-archived-detail',

@@ -211,7 +211,7 @@
 
 ### `habits` の列
 
-- `archived_at`（`003`）・`time_overrides`（`018`、日ごとの時間。`Habit.timeOverrides`、`lib/habitTiming.ts` の `habitTimesOn`）・`rest_dates`（`031`、休みの日。`isHabitScheduledOnDate`、同期は `mergeHabitRestDates`・控えは `SyncBaseline.habitRestDates`）・`weekday_times`（`031`、`habitUsualTimesOn`）・`goal_minutes`（`031`、`habitMinutesOn`）・`deleted_at`（`042`、ゴミ箱）・`past_rules`（`047`、前の日の設定。`habitAsOf`・`lib/habitPastRules.ts`）・`kind`（`048`、`habit` / `routine`）・`ended_on`（`050`、やめた日。`isHabitEndedOn`）・`sort_order`（`057`、並び順。`Habit.order`、`lib/habitOrder.ts` の `sortHabits`）
+- `archived_at`（`003`）・`time_overrides`（`018`、日ごとの時間。`Habit.timeOverrides`、`lib/habitTiming.ts` の `habitTimesOn`）・`rest_dates`（`031`、休みの日。`isHabitScheduledOnDate`、同期は `mergeHabitRestDates`・控えは `SyncBaseline.habitRestDates`）・`weekday_times`（`031`、`habitUsualTimesOn`）・`goal_minutes`（`031`、`habitMinutesOn`）・`deleted_at`（`042`、ゴミ箱）・`past_rules`（`047`、前の日の設定。`habitAsOf`・`lib/habitPastRules.ts`）・`kind`（`048`、`habit` / `routine`）・`ended_on`（`050`、やめた日。`isHabitEndedOn`）・`sort_order`（`057`、並び順。`Habit.order`、`lib/habitOrder.ts` の `sortHabits`）・`tags`（`059`、タグ。`Habit.tags`）
 - `deleted_at`・`past_rules`・`kind`・`ended_on` は `ABSENT_WHEN_EMPTY`。端末は時間指定を `Habit.timeMode`（`none` / `fixed` / `range`）で持つ
 
 ### 設定の表

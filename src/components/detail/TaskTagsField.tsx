@@ -10,19 +10,24 @@ import { sectionLabelClass } from '../ui/sectionLabelClass'
 
 /** タスク詳細のタグ。確定せずに外を押しても足す */
 export function TaskTagsField({ task }: { task: Task }) {
-  const { t } = useTranslation()
   const updateTask = useTaskStore((s) => s.updateTask)
+  return <TagsField tags={task.tags} onChange={(tags) => updateTask(task.id, { tags })} />
+}
+
+/** タグの欄（To-Do・習慣で同じ、#764）。付いたタグを × で外し、下の欄で足す。確定せずに外を押しても足す */
+export function TagsField({ tags, onChange }: { tags: readonly string[]; onChange: (tags: string[]) => void }) {
+  const { t } = useTranslation()
   const [tagInput, setTagInput] = useState('')
 
   const addTag = () => {
     const trimmed = tagInput.trim()
-    if (!trimmed || task.tags.includes(trimmed)) return
-    updateTask(task.id, { tags: [...task.tags, trimmed] })
+    if (!trimmed || tags.includes(trimmed)) return
+    onChange([...tags, trimmed])
     setTagInput('')
   }
 
   const removeTag = (tag: string) => {
-    updateTask(task.id, { tags: task.tags.filter((t) => t !== tag) })
+    onChange(tags.filter((t) => t !== tag))
   }
 
   // 追加の欄の Esc は書きかけを消す（欄は出たまま）
@@ -31,9 +36,9 @@ export function TaskTagsField({ task }: { task: Task }) {
   return (
     <div>
       <label className={sectionLabelClass('field', 'mb-2 block')}>{t('taskDetail.tags')}</label>
-      {task.tags.length > 0 && (
+      {tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mb-2">
-          {task.tags.map((tag) => (
+          {tags.map((tag) => (
             <span
               key={tag}
               className="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-md

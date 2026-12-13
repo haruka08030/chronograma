@@ -410,6 +410,10 @@ export function normalizeHabitRow(raw: unknown): Habit | null {
     archivedAt: typeof rec.archivedAt === 'string' && !Number.isNaN(Date.parse(rec.archivedAt)) ? rec.archivedAt : null,
     // 並び順（#753）。古いバックアップには無い（作った順）
     ...(typeof rec.order === 'number' && Number.isFinite(rec.order) ? { order: rec.order } : {}),
+    // タグ（#764）。あるときだけ
+    ...(Array.isArray(rec.tags) && rec.tags.some((t) => typeof t === 'string' && t.trim())
+      ? { tags: rec.tags.filter((t): t is string => typeof t === 'string' && !!t.trim()) }
+      : {}),
     // 古いバックアップ・1 日も無い習慣には無い
     ...(timeOverrides ? { timeOverrides } : {}),
     ...(restDates ? { restDates } : {}),

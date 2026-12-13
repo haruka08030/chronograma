@@ -89,7 +89,9 @@ export function createHabitsSlice({ set, get, undo }: SliceContext): HabitsActio
       // 同じ値なら何もしない（取り消しの履歴を積まない）
       const habit = get().habits.find((h) => h.id === id)
       // patchChanges は undefined の項目を見ないので、曜日ごとの時間・時間の目標・ルーティンを外すのは別に見る
-      const drops = (['weekdayTimes', 'goalMinutes', 'kind'] as const).some((k) => k in patch && !patch[k] && !!habit?.[k])
+      const drops =
+        (['weekdayTimes', 'goalMinutes', 'kind'] as const).some((k) => k in patch && !patch[k] && !!habit?.[k]) ||
+        ('tags' in patch && !patch.tags?.length && !!habit?.tags?.length)
       if (habit && !patchChanges(habit, patch) && !drops) return
       pushUndo()
       return set((s) => ({
@@ -100,6 +102,7 @@ export function createHabitsSlice({ set, get, undo }: SliceContext): HabitsActio
           if (!updated.weekdayTimes) delete updated.weekdayTimes
           if (!updated.goalMinutes) delete updated.goalMinutes
           if (!updated.kind) delete updated.kind
+          if (!updated.tags?.length) delete updated.tags
           // 頻度・時間を変えても、今日より前の日は前の設定のまま数える
           const pastRules = pastRulesAfterEdit(h, updated, appTodayKey())
           if (pastRules) updated.pastRules = pastRules

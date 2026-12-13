@@ -72,6 +72,8 @@ interface HabitRow {
   time_overrides?: unknown
   /** 並び順（`057`、#753）。古い DB には無い。無い・null はまだ並べ替えていない */
   sort_order?: number | null
+  /** タグ（`059`、#764）。古い DB には無い。無い・null は無し */
+  tags?: unknown
   /** 休みの日（`031`）。古い DB には無い。無い・null は無し */
   rest_dates?: unknown
   /** 曜日ごとの時間（`031`）。古い DB には無い。無い・null は無し */
@@ -219,6 +221,7 @@ function rowToHabit(row: HabitRow): Habit {
     updatedAt: row.updated_at,
     archivedAt: typeof row.archived_at === 'string' ? row.archived_at : null,
     ...(typeof row.sort_order === 'number' && Number.isFinite(row.sort_order) ? { order: row.sort_order } : {}),
+    ...withHabitTags(row.tags),
     ...withTimeOverrides(row.time_overrides),
     ...withRestDates(row.rest_dates),
     ...withWeekdayTimes(row.weekday_times),
@@ -228,6 +231,12 @@ function rowToHabit(row: HabitRow): Habit {
     ...(typeof row.deleted_at === 'string' ? { deletedAt: row.deleted_at } : {}),
     ...(readHabitEndedOn(row.ended_on) ? { endedOn: readHabitEndedOn(row.ended_on) } : {}),
   }
+}
+
+/** 習慣のタグは、1 つでもあるときだけ項目を持つ（#764） */
+function withHabitTags(raw: unknown): Pick<Habit, 'tags'> {
+  const tags = Array.isArray(raw) ? raw.filter((t): t is string => typeof t === 'string' && !!t.trim()) : []
+  return tags.length > 0 ? { tags } : {}
 }
 
 /** 日ごとの時間は、1 日でもあるときだけ項目を持つ（無い行どうしを「変わった」と見ない） */
@@ -274,6 +283,7 @@ function habitToRow(userId: string, h: Habit): HabitRow {
     updated_at: h.updatedAt,
     archived_at: h.archivedAt ?? null,
     sort_order: h.order ?? null,
+    tags: h.tags?.length ? h.tags : null,
     time_overrides: h.timeOverrides ?? null,
     rest_dates: h.restDates ?? null,
     weekday_times: h.weekdayTimes ?? null,

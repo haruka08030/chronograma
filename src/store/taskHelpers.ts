@@ -328,6 +328,8 @@ export function completedRecordPatch(
     habitId?: string | null
     /** 決まっているラベル（習慣の色）。あれば推定しない */
     label?: LogLabel
+    /** 付ける数えるタグ（習慣の数えるタグ、#764） */
+    countTags?: string[]
   },
   colorNames: ReadonlySet<string>,
   now: string = new Date().toISOString(),
@@ -339,8 +341,8 @@ export function completedRecordPatch(
   return {
     tasks: [
       ...s.tasks,
-      // 題名かラベルが「睡眠」なら睡眠（#651。習慣のチェックの記録はそのまま）
-      asSleepIfNamed(
+      // 題名かラベルが「睡眠」なら睡眠（#651。習慣のチェックの記録はそのまま）。数えるタグを付ける（#764）
+      withCountTagList(
         makeTask(
           {
             title,
@@ -358,7 +360,14 @@ export function completedRecordPatch(
           maxOrder + 1,
           now,
         ),
+        fields.countTags,
       ),
     ],
   }
+}
+
+/** 記録に数えるタグを付ける（無ければそのまま）。睡眠にする判定（`asSleepIfNamed`）も一緒に */
+function withCountTagList(log: Task, countTags: string[] | undefined): Task {
+  const sleepAware = asSleepIfNamed(log)
+  return countTags?.length && sleepAware.kind === 'log' ? { ...sleepAware, countTags } : sleepAware
 }

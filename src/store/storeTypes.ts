@@ -371,7 +371,7 @@ export interface TaskState {
   updateHabit: (
     id: string,
     patch: Partial<
-      Pick<Habit, 'title' | 'color' | 'timeMode' | 'startTime' | 'endTime' | 'frequency' | 'weekdayTimes' | 'goalMinutes' | 'kind'>
+      Pick<Habit, 'title' | 'color' | 'timeMode' | 'startTime' | 'endTime' | 'frequency' | 'weekdayTimes' | 'goalMinutes' | 'kind' | 'tags'>
     >,
   ) => void
   /**
