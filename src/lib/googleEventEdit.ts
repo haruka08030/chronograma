@@ -5,7 +5,9 @@ import {
   applyTimingLocally,
   createGoogleEvent,
   deleteGoogleEvent,
+  googleCalendarHex,
   googleWriteFailure,
+  moveGoogleEventToCalendar,
   localizeGoogleError,
   normalizeCalendarEventTimes,
   updateGoogleEvent,
@@ -14,6 +16,8 @@ import {
 } from './googleCalendar'
 import { UNDO_WINDOW_MS } from './undoWindow'
 import { isSkippedDeletion, toSkippedEvent } from './skippedEvents'
+import { calendarOf, googleEventRef, PRIMARY_CALENDAR, scopedGoogleId, writableCalendars } from './googleCalendars'
+import { googleEventHex } from './googleColors'
 
 /**
  * Google の予定をアプリから書き換える操作（題名・削除・複製）。画面は先に変え（楽観的）、Google に送って返ってきた形で置き換える。
@@ -165,10 +169,14 @@ function ensureFlushOnLeave() {
   })
 }
 
-export async function addGoogleEvent(summary: string, timing: GoogleEventTiming, from?: CalendarEvent) {
+/** `calendarId`: 作るカレンダー（省略は primary） */
+export async function addGoogleEvent(summary: string, timing: GoogleEventTiming, from?: CalendarEvent, calendarId = PRIMARY_CALENDAR) {
   const tempId = `pending-${crypto.randomUUID()}`
-  // コピーは返ってくるまでも元と同じ色で出す
-  const look = from ? { color: from.color, baseColor: from.baseColor, ownColor: from.ownColor, colorId: from.colorId } : {}
+  // コピーは返ってくるまでも元と同じ色で出す。新しい予定はそのカレンダーの色
+  const calendarHex = googleEventHex(undefined, googleCalendarHex(calendarId))
+  const look = from
+    ? { color: from.color, baseColor: from.baseColor, ownColor: from.ownColor, colorId: from.colorId }
+    : { color: calendarHex, baseColor: calendarHex }
   const draft = applyTimingLocally(
     {
       id: tempId,
@@ -190,6 +198,7 @@ export async function addGoogleEvent(summary: string, timing: GoogleEventTiming,
       summary,
       timing,
       from ? { description: from.description || undefined, colorId: from.ownColor ? from.colorId : undefined } : {},
+      calendarId,
     )
     if (saved) upsert(saved, tempId)
     else remove(tempId)
@@ -199,8 +208,46 @@ export async function addGoogleEvent(summary: string, timing: GoogleEventTiming,
   }
 }
 
-/** 同じ日・同じ時間（開催時間）にもう 1 つ作る（題名・メモ・予定の色を写す。繰り返しはその回だけの 1 件） */
+/**
+ * 同じ日・同じ時間（開催時間）にもう 1 つ作る（題名・メモ・予定の色を写す。繰り返しはその回だけの 1 件）。
+ * 同じカレンダーに作る（書き込めないカレンダーなら primary）
+ */
 export function duplicateGoogleEvent(event: CalendarEvent) {
   const held = event.held ? normalizeCalendarEventTimes({ ...event, ...event.held }) : event
-  return addGoogleEvent(event.summary, googleEventTiming(held), event)
+  const writable = writableCalendars(useTaskStore.getState().googleCalendars).some((c) => c.id === calendarOf(event))
+  return addGoogleEvent(event.summary, googleEventTiming(held), event, writable ? calendarOf(event) : PRIMARY_CALENDAR)
+}
+
+/**
+ * 別のカレンダーへ移せるか（Google の予定のカードの「カレンダー」と同じ）。書き込める予定で、繰り返しの回でない（Google も回だけは移せない）。
+ * 空き時間だけの予定・やらなかった予定・作っている途中の予定は移さない
+ */
+export function canMoveGoogleEvent(e: CalendarEvent, canWrite: boolean): boolean {
+  return canEditGoogleEvent(e, canWrite) && !e.recurringEventId && !e.skipped && !e.busy && !e.id.startsWith('pending-')
+}
+
+/**
+ * 別のカレンダーへ移す。先に画面で移し（色はそのカレンダーの色、自分で付けた色はそのまま）、返ってきた予定で置き換える。
+ * 移すと ID が変わるので、アプリで付けた色・自分の時間は付いてこない（Google の予定の色は付いてくる）
+ */
+export async function moveGoogleEvent(event: CalendarEvent, destination: string) {
+  if (destination === calendarOf(event)) return
+  const { eventId } = googleEventRef(event.id)
+  const movedId = scopedGoogleId(destination, eventId)
+  const baseColor = googleEventHex(event.colorId, googleCalendarHex(destination))
+  const draft: CalendarEvent = {
+    ...event,
+    id: movedId,
+    calendarId: destination === PRIMARY_CALENDAR ? undefined : destination,
+    baseColor,
+    color: event.ownColor ? event.color : baseColor,
+  }
+  upsert(draft, event.id)
+  try {
+    const saved = await moveGoogleEventToCalendar(event.id, destination)
+    if (saved) upsert(saved, movedId)
+  } catch (e) {
+    remove(movedId)
+    failed(event, e)
+  }
 }

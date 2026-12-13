@@ -184,7 +184,7 @@ export function CalendarHubView() {
       {/* スマホ幅で時間未定のタスクを開いている間は、未接続の案内を畳んで月の格子に場所を譲る */}
       <GoogleConnectLine hideInvite={dockOpen && !isDesktop} />
       {stamp.template && <EventTemplateStampBar template={stamp.template} onDone={stamp.stop} />}
-      {/* まだ何も置いていない人には、どこを押せば入るかを 1 行だけ（＋ボタンの代わり。月とスケジュールは日を押して開く） */}
+      {/* まだ何も置いていない人には、空き時間を押しても入ることを 1 行だけ（月とスケジュールは日を押して開く） */}
       {nothingYet && (calendarMode === 'week' || calendarMode === 'threeDay') && (
         <p className={`shrink-0 py-1 pl-4 pr-2 md:pl-6 ${HINT_TEXT}`}>{t('calendarHub.emptyHint')}</p>
       )}

@@ -5,6 +5,7 @@ import type { CalendarEvent } from '../types/calendarEvent'
 const store = vi.hoisted(() => {
   const s = {
     calendarEvents: [] as CalendarEvent[],
+    googleCalendars: [] as { id: string }[],
     googleUndo: null as { id: string; text: string; at: number } | null,
     setCalendarEvents: (events: CalendarEvent[]) => {
       s.calendarEvents = events
@@ -31,14 +32,24 @@ vi.mock('./googleCalendar', () => ({
   deleteGoogleEvent,
   applyTimingLocally: vi.fn((e: CalendarEvent) => e),
   createGoogleEvent,
+  googleCalendarHex: () => null,
+  moveGoogleEventToCalendar: moveCalls,
   googleEventTiming: (e: CalendarEvent) => ({ date: e.date, startTime: e.startTime, endTime: e.endTime }),
   updateGoogleEvent,
   localizeGoogleError: (raw: string) => raw,
   googleWriteFailure: (e: unknown) => (e instanceof Error && e.message === 'deleted' ? 'deleted' : 'failed'),
 }))
 
-const { duplicateGoogleEvent, setMyGoogleEventTime, removeGoogleEvent, renameGoogleEvent, undoGoogleDelete, withoutPendingDeletes } =
-  await import('./googleEventEdit')
+const moveCalls = vi.hoisted(() => vi.fn(async (): Promise<CalendarEvent | null> => null))
+const {
+  duplicateGoogleEvent,
+  moveGoogleEvent,
+  setMyGoogleEventTime,
+  removeGoogleEvent,
+  renameGoogleEvent,
+  undoGoogleDelete,
+  withoutPendingDeletes,
+} = await import('./googleEventEdit')
 const { UNDO_WINDOW_MS } = await import('./undoWindow')
 
 const event = (id: string): CalendarEvent =>
@@ -160,6 +171,7 @@ describe('Google の予定のコピー', () => {
       'a',
       { date: '2026-10-02', startTime: '13:00', endTime: '16:00' },
       { description: 'メモ', colorId: '5' },
+      'primary',
     )
     expect(store.calendarEvents.map((e) => e.id)).toEqual(['a', 'copy'])
   })
@@ -167,6 +179,38 @@ describe('Google の予定のコピー', () => {
   it('カレンダーの色のままの予定は色を付けずに作る', async () => {
     createGoogleEvent.mockClear()
     await duplicateGoogleEvent({ ...event('b'), colorId: undefined, ownColor: false })
-    expect(createGoogleEvent).toHaveBeenCalledWith('b', expect.anything(), { description: undefined, colorId: undefined })
+    expect(createGoogleEvent).toHaveBeenCalledWith('b', expect.anything(), { description: undefined, colorId: undefined }, 'primary')
+  })
+})
+
+describe('ほかのカレンダー（#730）', () => {
+  const club = 'club@group.calendar.google.com'
+
+  it('コピーは同じカレンダーに作る（書き込めないカレンダーなら primary）', async () => {
+    createGoogleEvent.mockClear()
+    const src = { ...event('c'), id: `${club}/c`, calendarId: club }
+    store.googleCalendars = [{ id: club, accessRole: 'writer', readable: true, primary: false } as never]
+    await duplicateGoogleEvent(src)
+    expect(createGoogleEvent).toHaveBeenLastCalledWith('c', expect.anything(), expect.anything(), club)
+    store.googleCalendars = [{ id: club, accessRole: 'reader', readable: true, primary: false } as never]
+    await duplicateGoogleEvent(src)
+    expect(createGoogleEvent).toHaveBeenLastCalledWith('c', expect.anything(), expect.anything(), 'primary')
+    store.googleCalendars = []
+  })
+
+  it('移すと先に画面で移し、返ってきた予定に置き換える。断られたら元に戻す', async () => {
+    const src = { ...event('m'), id: `${club}/m`, calendarId: club }
+    store.calendarEvents = [src]
+    moveCalls.mockResolvedValueOnce({ ...src, id: 'm', calendarId: undefined })
+    const done = moveGoogleEvent(src, 'primary')
+    expect(store.calendarEvents.map((e) => e.id)).toEqual(['m'])
+    await done
+    expect(moveCalls).toHaveBeenCalledWith(`${club}/m`, 'primary')
+    expect(store.calendarEvents.map((e) => [e.id, e.calendarId])).toEqual([['m', undefined]])
+
+    store.calendarEvents = [src]
+    moveCalls.mockRejectedValueOnce(new Error('nope'))
+    await moveGoogleEvent(src, 'primary')
+    expect(store.calendarEvents.map((e) => e.id)).toEqual([`${club}/m`])
   })
 })

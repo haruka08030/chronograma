@@ -67,7 +67,8 @@ export const VIEW_KEYS = [
   'sortByKey',
   'sectionGrouping',
   'plannerCandidateView',
-  'todoFilter',
+  'todoFilterByKey',
+  'calendarDockFilter',
   'completedFilter',
 ] as const satisfies readonly (keyof TaskState)[]
 
@@ -76,7 +77,6 @@ export const TRANSIENT_KEYS = [
   'selectedCalendarDateKey',
   'plannerDateKey',
   'habitsDateKey',
-  'filterTag',
   'filterColor',
   'quickAddSectionId',
   'searchQuery',
@@ -105,6 +105,8 @@ export const TRANSIENT_KEYS = [
   'googleReconnectNeeded',
   'googleCanWrite',
   'googlePushFailed',
+  'googleCalendars',
+  'googleFullAccess',
   // 毎週の予定のカード・詳細を開いている間だけ（閉じたら「この予定のみ」に戻る）
   'seriesEditScope',
 ] as const satisfies readonly (keyof TaskState)[]

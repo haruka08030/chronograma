@@ -45,7 +45,7 @@
 - OGP: `index.html` の `og:*` / `twitter:*`。画像 `public/og.png`（1200×630）は `npm run og`（`scripts/og/render.mjs`）。`og:url`・`og:image`・`twitter:image` はビルドで `SITE_URL`、無ければ `VERCEL_PROJECT_PRODUCTION_URL` を前に付けた絶対 URL（`src/lib/ogMeta.ts`、`vite.config.ts` の `ogAbsoluteUrls`）
 - `public/sw.js`: 画面はネットワーク優先・失敗時キャッシュ、`/assets/` はキャッシュ優先。別オリジン（Supabase / Google）は触らない。`push` で通知、`notificationclick` で既存ウィンドウへ `open-view` を postMessage（無ければ新しく開く）
 - `src/lib/pwa.ts`: SW 登録（本番ビルドのみ）、`beforeinstallprompt` と `promptInstall`、起動 URL（`?record=` / `as` / `launch`・`?add=1`・`?start=last`）を `consumeLaunch` で読んで消す（`boot.tsx`）。`?start=last` は `lib/quickStart.ts`（`useQuickStartLaunch`）、共有の中身は `lib/shareTarget.ts` の `sharedQuickAdd` → `requestQuickAdd(prefill)`
-- URL と履歴: `src/lib/urlHistory.ts` の `setupUrlHistory()`（`boot.tsx`）。画面の状態の持ち主はストア（`selectedView`・`selectedListId`・`filterTag`・`filterColor`）で、URL はその写し。形は `/?view=<SmartView>` か `/?list=<リスト id>`（＋`&tag=`・`&color=`）、解釈と組み立ては `src/lib/viewUrl.ts`（前の名前 `activity-log` → `planner`、`plan-vs-actual` → `calendar` を読み替える）。パスは常に `/` なので `vercel.json` の書き換えは不要
+- URL と履歴: `src/lib/urlHistory.ts` の `setupUrlHistory()`（`boot.tsx`）。画面の状態の持ち主はストア（`selectedView`・`selectedListId`・`filterColor` と、その画面の `todoFilterByKey` のタグ）で、URL はその写し。形は `/?view=<SmartView>` か `/?list=<リスト id>`（＋`&tag=`・`&color=`）、解釈と組み立ては `src/lib/viewUrl.ts`（前の名前 `activity-log` → `planner`、`plan-vs-actual` → `calendar` を読み替える）。パスは常に `/` なので `vercel.json` の書き換えは不要
 
 ## エントリ
 
@@ -104,11 +104,11 @@
 | 保存 | `dataStore.ts`・`persistStorage.ts`・`persistentStorage.ts`・`autoBackup.ts`・`backupFormat.ts`・`importRollback.ts`・`deviceCleanup.ts`・`crashRecovery.ts`・`bootFailure.ts`・`pendingEdits.ts` |
 | 同期 | `syncPull.ts`・`syncMerge.ts`・`supabaseData.ts`・`syncWake.ts`・`syncVersion.ts`・`versionSeen.ts`・`settingSync.ts`・`settingMerge.ts`・`settingPlans.ts`・`labelSync.ts`・`labelIds.ts`・`labelPendingAdds.ts`・`timerSync.ts`・`sleepTimerSync.ts`・`dayMood.ts`・`accountBoundary.ts`・`mergeConflictReport.ts`・`tabLeader.ts`・`cloudReady.ts`・`supabase.ts` |
 | 設定の表（同期の計画つき） | `timetable.ts`・`schoolTerms.ts`・`absenceCourses.ts`・`addons.ts`・`dues.ts`・`eventTemplates.ts`・`courseLinks.ts`・`extraTimeZones.ts`・`skippedEvents.ts`・`googleSkip.ts` |
-| 連携 | Google（`googleCalendar.ts`・`googlePush.ts`・`googlePushQueue.ts`・`googleEvent*.ts`・`googleDeleted.ts`）、Notion（`notion.ts`）、Canvas・Moodle（`canvas.ts`・`canvasIds.ts`・`canvasSubmitted.ts`）、送り待ち（`integrationWrites.ts`・`writeBackQueue.ts`）、つなぎ直し（`integrationReconnect.ts`） |
+| 連携 | Google（`googleCalendar.ts`・`googleCalendars.ts`・`googlePush.ts`・`googlePushQueue.ts`・`googleEvent*.ts`・`googleDeleted.ts`）、Notion（`notion.ts`）、Canvas・Moodle（`canvas.ts`・`canvasIds.ts`・`canvasSubmitted.ts`）、送り待ち（`integrationWrites.ts`・`writeBackQueue.ts`）、つなぎ直し（`integrationReconnect.ts`） |
 | 通知 | `notifications.ts`・`localReminders.ts`・`webPush.ts`・`timerEndAlert.ts`・`notificationLaunch.ts`・`notificationCleanup.ts` |
-| タスクと時間 | `taskTimeRange.ts`・`taskLifecycle.ts`・`taskDefaults.ts`・`recurrence.ts`・`eventSeries.ts`・`movedPlans.ts`・`carryDays.ts`・`estimate.ts`・`parseQuickAdd.ts`・`quickAddTask.ts`・`listKind.ts`・`listTree.ts`・`foldTaskFolders.ts`・`somedayTier.ts`・`searchTasks.ts` |
-| 計画と記録 | `dayPlan.ts`・`plannedItemUtils.ts`・`matchEvents.ts`・`weekReview.ts`・`freeSlots.ts`・`slotFitTodo.ts`・`timerLength.ts`・`timerRecord.ts`・`sleep.ts`・`sleepTimer.ts`・`logCategory.ts`・`logCategoryColors.ts`・`recordExport.ts`・`reviewImage.ts` |
-| 習慣 | `habitTiming.ts`・`habitSchedule.ts`・`habitStats.ts`・`habitDraft.ts`・`habitPastRules.ts`・`habitSlots.ts`・`habitSuggest.ts`・`routineDrift.ts` |
+| タスクと時間 | `taskTimeRange.ts`・`taskLifecycle.ts`・`taskDefaults.ts`・`recurrence.ts`・`eventSeries.ts`・`movedPlans.ts`・`carryDays.ts`・`estimate.ts`・`parseQuickAdd.ts`・`quickAddTask.ts`・`listKind.ts`・`listTree.ts`・`foldTaskFolders.ts`・`somedayTier.ts`・`somedayMonths.ts`・`searchTasks.ts` |
+| 計画と記録 | `dayPlan.ts`・`plannedItemUtils.ts`・`matchEvents.ts`・`weekReview.ts`・`freeSlots.ts`・`slotFitTodo.ts`・`scaledEstimateText.ts`・`timerLength.ts`・`timerRecord.ts`・`sleep.ts`・`sleepTimer.ts`・`logCategory.ts`・`logCategoryColors.ts`・`recordExport.ts`・`reviewImage.ts` |
+| 習慣 | `habitTiming.ts`・`habitSchedule.ts`・`habitStats.ts`・`habitDraft.ts`・`habitPastRules.ts`・`habitSlots.ts`・`habitSuggest.ts`・`habitOrder.ts`・`habitGroup.ts`・`habitDnD.ts`・`routineDrift.ts` |
 | タイムライン・DnD | `overlapLayout.ts`・`planVisual.ts`・`timeGrid.ts`・`useTimelineDrag.ts`・`useTimelineDrop.ts`・`dragEnd.ts`・`dndCollision.ts`・`subtaskDnD.ts`・`listDnD.ts`・`taskDepth.ts`・`taskDragIntent.ts`・`appTouchSensor.ts` |
 | 色・日付・タイムゾーン | `googleColors.ts`・`colorMath.ts`・`dateKey.ts`・`dateFormat.ts`・`timeZone.ts`・`taskTimeZone.ts`・`wallTime.ts`・`appClock.ts`・`weekStart.ts`・`japaneseHolidays.ts` |
 | アプリの周り | `pwa.ts`・`urlHistory.ts`・`viewUrl.ts`・`shortcuts.ts`・`lazyComponent.ts`・`chunkLoad.ts`・`errorReport.ts`・`feedback.ts`・`importTasksCsv.ts`（見本 `fixtures/`）・`textLimits.ts`・`onboarding.ts` |
@@ -128,7 +128,7 @@
 | 場所 | 役割 |
 | --- | --- |
 | `supabase/migrations/` | スキーマの正本（番号順、一覧は `README.md`） |
-| `supabase/functions/` | Edge Function: `daily-reminders`（Web Push の送信、`schedule.ts`・`batch.ts`・`dues.ts`・`wrapUp.ts`・`payload.ts`）・`google-calendar`・`notion`・`canvas`（Canvas・Moodle、`moodle.ts`・`feedUrl.ts`・`ical.ts`・`body.ts`）・`account`（アカウントの削除）。共有は `_shared/`（`secretBox.ts`・`rateLimit.ts`・`tokenSweep.ts`・`pushEndpoint.ts`・`dayResult.ts`・`habitTiming.ts`・`pinnedFetch.ts`・`cors.ts`・`http.ts`）。Deno の設定は `deno.json`・`deno.lock` |
+| `supabase/functions/` | Edge Function: `daily-reminders`（Web Push の送信、`schedule.ts`・`batch.ts`・`dues.ts`・`wrapUp.ts`・`payload.ts`）・`google-calendar`・`notion`・`canvas`（Canvas・Moodle、`moodle.ts`・`feedUrl.ts`・`ical.ts`・`body.ts`）・`account`（アカウントの削除）・`agent`（AI などが個人用アクセストークンで To-Do・いつかを読み書きする API。中身は `handler.ts`、トークンは `tokens.ts`、使い方は `README.md`）。共有は `_shared/`（`reauth.ts`（最近ログインしたか。`account`・`agent`）・`taskRow.ts`（To-Do の行の形・並びの位置・持ち越しの日数・移した予定の控え。アプリと共有）・`somedaySteps.ts`（夢の一歩と進み具合。アプリと共有）・`secretBox.ts`・`rateLimit.ts`・`tokenSweep.ts`・`pushEndpoint.ts`・`dayResult.ts`・`habitTiming.ts`・`pinnedFetch.ts`・`cors.ts`・`http.ts`）。Deno の設定は `deno.json`・`deno.lock` |
 | `supabase/tests/` | pgTAP の DB テスト |
 | `supabase/metrics/` | 運用で見る SQL（`health.sql`・`usage.sql`・`versions.sql`） |
 | `scripts/` | `build/startup-size.mjs`（起動時に読む JS の上限）・`lint/unchecked-index.mjs`・`og/render.mjs`（OGP 画像）・`shots/`（画面の撮影、`README.md`） |
@@ -180,7 +180,7 @@
 - **読めない行**（`normalizeStoredRows`）を外したときは持ち主の前回同期の控えを消す（次は控えなしで合わせ、外した行はサーバーから戻る）
 - **アカウントの境目**（`lib/accountBoundary.ts`）: ログアウト・別の人に替わった・ログインする前のデータを入れないときは、手元を消す前に自動バックアップ（`beforeSignOut` / `beforeSignIn`、`backupNow` は取れたかを返す）を待つ。取れなければ `askConfirm`
 - **設定の表**（利用者ごとに 1 行）: 手元は変えた時刻ともとにしたサーバーの版を `chronograma-settings-sync-v1:{userId}` に、合わせた版の中身・ラベルの id を `chronograma-settings-base-v1:{userId}` に持つ（本体と同じトランザクション）。1 回の計画は `lib/settingSync.ts` の `settingSyncStep`、中身ごとの三方向は `lib/settingMerge.ts`、表ごとの計画は `lib/settingPlans.ts`。ログアウトで `clearSettingSyncedAt` が消す
-- **Google カレンダー**: Edge Function `google-calendar`。Web は `VITE_GOOGLE_CLIENT_ID` で直接 Google OAuth（`linkIdentity` は使わない。Supabase の `provider_refresh_token` は PKCE で取れないため）。`signIn` → 同意 → コールバック `?code=` → `exchange`（refresh token を `google_oauth` に保存）→ `status` / `events`。アクションは `exchange` / `store` / `status` / `events` / `disconnect`。`events` は `timeZone`（IANA）を受け取り、Web は `start` / `end` からローカルの `date` / `startTime` / `endTime` に直す（`normalizeCalendarEventTimes`）。Google Cloud の Authorized redirect URIs にアプリのオリジンが要る。secrets は `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`。`googleConnected` は `status` で決め、`calendarEvents` は端末だけ
+- **Google カレンダー**: Edge Function `google-calendar`。Web は `VITE_GOOGLE_CLIENT_ID` で直接 Google OAuth（`linkIdentity` は使わない。Supabase の `provider_refresh_token` は PKCE で取れないため）。`signIn` → 同意 → コールバック `?code=` → `exchange`（refresh token を `google_oauth` に保存）→ `status` / `events`。アクションは `exchange` / `store` / `status` / `calendars` / `events` / `create` / `update` / `delete` / `move` / `upsert` / `disconnect`。カレンダーは calendarList の全部（自分の・共有された・登録した）で、出すかは Google のチェック → `addons.googleCalendars`（`lib/googleCalendars.ts`、関数は `google-calendar/calendars.ts`）。primary の予定の ID は Google の ID のまま、ほかのカレンダーの予定は「カレンダー ID / 予定 ID」（`scopedGoogleId`・`googleEventRef`）。`events` は `timeZone`（IANA）を受け取り、Web は `start` / `end` からローカルの `date` / `startTime` / `endTime` に直す（`normalizeCalendarEventTimes`）。Google Cloud の Authorized redirect URIs にアプリのオリジンが要る。secrets は `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`。`googleConnected` は `status` で決め、`calendarEvents` は端末だけ
 
 ## データベース（`supabase/migrations/`）
 
@@ -206,12 +206,12 @@
 
 - 種類: 端末は `Task.kind`（`'todo'` / `'event'` / `'log'` / `'sleep'`、`src/types/task.ts`）。サーバーと前の版のバックアップは印 `is_time_log`・`is_sleep`・`is_event`（`014`）で持ち、`supabaseData.ts`・`backupFormat.ts` で相互に直す（書き出しは `kind` と印の両方）
 - ラベル: `tasks.category`（記録のラベル名。前の版の端末のため記録の `tags` にも同じ名前を 1 つ写す、`lib/taskDefaults.ts` の `withLogCategory`）・`tasks.color`・`tasks.label_id`（`033`、端末は `Task.labelId`）。この版は `label_id_sent` を付けて送り、付けない書き込みが `category` / `color` を変えるとトリガー `tasks_label_id_guard` が `label_id` を外す
-- そのほか: `estimate_minutes`（`015`）・`source_task_id`（`016`、▶ で始めた記録の元）・`event_series`（`027`、毎週の予定の印 `{ id, weekdays, until, skipHolidays }`。端末は `series`）・`moved_plans`（`032`、`[{ date, startTime, endTime, to }]`、`lib/movedPlans.ts`）・`someday_tier`（`034`、`'dream'` か null、`lib/somedayTier.ts`）・`carried_days`（`037`、`lib/carryDays.ts`）・`dream_id`（`040`、夢の一歩から作った To-Do の元の夢）
+- そのほか: `estimate_minutes`（`015`）・`source_task_id`（`016`、▶ で始めた記録の元）・`event_series`（`027`、毎週の予定の印 `{ id, weekdays, until, skipHolidays }`。端末は `series`）・`moved_plans`（`032`、`[{ date, startTime, endTime, to }]`、`lib/movedPlans.ts`）・`someday_tier`（`034`、`'dream'` か null、`lib/somedayTier.ts`）・`someday_months`（`054`、1〜12 の重複なしの `smallint[]` か null（いつでも）、check は `someday_months_valid`、`lib/somedayMonths.ts`）・`carried_days`（`037`、`lib/carryDays.ts`）・`dream_id`（`040`、夢の一歩から作った To-Do の元の夢）
 - 項目ごとの合わせ方で、前回同期のときにどの行も持っていなかった `series` / `movedPlans` などは「無い」値として比べる（`syncMerge.ts` の `ABSENT_WHEN_EMPTY`）
 
 ### `habits` の列
 
-- `archived_at`（`003`）・`time_overrides`（`018`、日ごとの時間。`Habit.timeOverrides`、`lib/habitTiming.ts` の `habitTimesOn`）・`rest_dates`（`031`、休みの日。`isHabitScheduledOnDate`、同期は `mergeHabitRestDates`・控えは `SyncBaseline.habitRestDates`）・`weekday_times`（`031`、`habitUsualTimesOn`）・`goal_minutes`（`031`、`habitMinutesOn`）・`deleted_at`（`042`、ゴミ箱）・`past_rules`（`047`、前の日の設定。`habitAsOf`・`lib/habitPastRules.ts`）・`kind`（`048`、`habit` / `routine`）・`ended_on`（`050`、やめた日。`isHabitEndedOn`）
+- `archived_at`（`003`）・`time_overrides`（`018`、日ごとの時間。`Habit.timeOverrides`、`lib/habitTiming.ts` の `habitTimesOn`）・`rest_dates`（`031`、休みの日。`isHabitScheduledOnDate`、同期は `mergeHabitRestDates`・控えは `SyncBaseline.habitRestDates`）・`weekday_times`（`031`、`habitUsualTimesOn`）・`goal_minutes`（`031`、`habitMinutesOn`）・`deleted_at`（`042`、ゴミ箱）・`past_rules`（`047`、前の日の設定。`habitAsOf`・`lib/habitPastRules.ts`）・`kind`（`048`、`habit` / `routine`）・`ended_on`（`050`、やめた日。`isHabitEndedOn`）・`sort_order`（`057`、並び順。`Habit.order`、`lib/habitOrder.ts` の `sortHabits`）
 - `deleted_at`・`past_rules`・`kind`・`ended_on` は `ABSENT_WHEN_EMPTY`。端末は時間指定を `Habit.timeMode`（`none` / `fixed` / `range`）で持つ
 
 ### 設定の表
@@ -223,15 +223,15 @@
 | `user_event_templates.templates` | よく入れる予定（`022`、`lib/eventTemplates.ts` の `planEventTemplateSync`） |
 | `user_course_links.links` | 授業の予定の名前と LMS の科目のつながり（`024`、`lib/courseLinks.ts` の `planCourseLinkSync`） |
 | `user_timetable.timetable` | 時間割（`027`。時限・学期・祝日を除くか・前の版の欠席 `absences` / `absenceLimits`。`lib/timetable.ts` の `planTimetableSync`。一度も変えていない既定の値は送らない） |
-| `user_addons.addons` | 追加機能（`041`）: `{ enabled, dues, googleSkip, absenceCourses, school, googleEventColors }`。`googleEventColors` は Google の予定にアプリで付けた色 `{ "e:<予定 ID>" / "s:<繰り返し ID>": { hex, title } }`（`lib/googleEventColors.ts`。手元はストアの `googleEventColors` で、送る・届くときに `addonsWithEventColors`・`splitEventColors`）。`dues` は `[{ id, title, date, repeat: none / monthly / yearly, notifyDays }]`（`lib/dues.ts`）、`school` は学期と授業 `{ terms: [{ id, name, termStart, termEnd, absences, absenceLimits, courses, hidden }] }`（`lib/schoolTerms.ts`。null なら時間割と前の版の `absenceCourses` から 1 つめの学期 `LEGACY_TERM_ID` を作って見せる `schoolOf`、欠席の数は `courseAttendance`）。判定は `lib/addons.ts` の `isAddonOn`・画面は `useAddonOn`、同期は `planAddonsSync`（知らない項目は残して送る） |
-| `user_active_timer` | 動いているタイマー（`019`、`started_at` が null なら止まっている。`ends_at` は「あと何分」の終わり `028`、前の版のアプリが替えたらトリガー `user_active_timer_clear_ends_at` が null に）。同期は `lib/timerSync.ts` の `planActiveTimerSync`、手元の時刻は `activeTimerUpdatedAt` |
+| `user_addons.addons` | 追加機能（`041`）: `{ enabled, dues, googleSkip, absenceCourses, school, googleEventColors, googleCalendars }`。`googleCalendars` は Google のカレンダーのチェックをアプリで変えたもの `{ <カレンダー ID（primary は primary）>: 出すか }`（Google のチェックと同じにしたら消す、`lib/googleCalendars.ts`）。`googleEventColors` は Google の予定にアプリで付けた色 `{ "e:<予定 ID>" / "s:<繰り返し ID>": { hex, title } }`（`lib/googleEventColors.ts`。手元はストアの `googleEventColors` で、送る・届くときに `addonsWithEventColors`・`splitEventColors`）。`dues` は `[{ id, title, date, repeat: none / monthly / yearly, notifyDays }]`（`lib/dues.ts`）、`school` は学期と授業 `{ terms: [{ id, name, termStart, termEnd, absences, absenceLimits, courses, hidden }] }`（`lib/schoolTerms.ts`。null なら時間割と前の版の `absenceCourses` から 1 つめの学期 `LEGACY_TERM_ID` を作って見せる `schoolOf`、欠席の数は `courseAttendance`）。判定は `lib/addons.ts` の `isAddonOn`・画面は `useAddonOn`、同期は `planAddonsSync`（知らない項目は残して送る） |
+| `user_active_timer` | 動いているタイマー（`019`、`started_at` が null なら止まっている。`ends_at` は「あと何分」の終わり `028`、前の版のアプリが替えたらトリガー `user_active_timer_clear_ends_at` が null に。`habit_id` は習慣の ▶ の習慣 `056`、同じくトリガー `user_active_timer_clear_habit_id`）。同期は `lib/timerSync.ts` の `planActiveTimerSync`、手元の時刻は `activeTimerUpdatedAt` |
 | `user_sleep_timer` | 睡眠のタイマー（`043`、`started_at` が null なら寝ていない。`lib/sleepTimerSync.ts`） |
 | `user_skipped_events.events` | やらなかった予定（`045`、`lib/skippedEvents.ts` の `mergeSkipped`） |
 | `day_moods` | 1 日の気分とひとこと（`025`、主キー `(user_id, day)`、`mood` は 1〜5 か null、行は消さない。トリガー `day_mood_write_guard`。同期は `lib/dayMood.ts` の `runDayMoodSync`、手元は `dayMoods[日付]` の `updatedAt` / `syncedAt`） |
 
 ### サーバー専用の表と通知
 
-- `google_oauth` / `notion_connection` / `canvas_connection` はクライアント向けポリシーなし（Edge Function が service_role で読み書き）。`google_oauth.access_token` / `access_token_expires_at`（`039`）はアクセストークンの使い回し
+- `google_oauth` / `notion_connection` / `canvas_connection` / `api_tokens` はクライアント向けポリシーなし（Edge Function が service_role で読み書き）。`google_oauth.access_token` / `access_token_expires_at`（`039`）はアクセストークンの使い回し
 - トークンの列（`google_oauth.refresh_token` / `access_token`・`notion_connection.token`・`canvas_connection.token` / `feed_url`）は `enc:v2:<鍵の名前>:` で始まる AES-GCM の暗号文（`_shared/secretBox.ts`。今の鍵 `TOKEN_ENCRYPTION_KEY`、前の鍵 `TOKEN_ENCRYPTION_PREVIOUS_KEYS` は開くときだけ、鍵の名前は鍵から決まる 8 桁の 16 進、追加データは表・列・利用者。`enc:v1:` は今の鍵・前の鍵の順に試す）。今の鍵の `enc:v2:` でない値は読んだときに閉じ直し、読まれない行は `daily-reminders` が回の終わりに表ごと 100 行まで閉じ直す（`_shared/tokenSweep.ts`）。平文は閉じ直す処理のほかでは開かない（`PlaintextSecretError`）
 - Web Push: pg_cron が 5 分ごとに Edge Function `daily-reminders` を `x-cron-secret` 付きで呼ぶ（`net.http_post` の `timeout_milliseconds := 60000`、秘密は Vault。手順は `SETUP.md` の「通知」）。何をいつ出すかは `daily-reminders/schedule.ts`（純粋関数、サーバーとブラウザで共有）
   - 送る時間は前の成功の回から今まで（上限 60 分。`reminder_runs`（`012`、1 行、service_role だけ）の `last_ok_at`、失敗が 1 つでもあった回は進めない）。送った通知は購読ごとの `reminder_sent`。前の回が走っている間（`running_since`、10 分より古ければ取り直す）は何もしない。幅と記録は `daily-reminders/batch.ts` の `runWindowStart` / `runFinishPatch`
@@ -246,6 +246,17 @@
 - pgTAP は `supabase/tests/*.sql`（RLS・`sync_write_guard` / `settings_write_guard`・印と上限・行数の上限・サーバー専用の表と関数（`006_server_only.test.sql`）・版の記録（`010_app_versions_seen.test.sql`）・列ごとのテスト）。手元では `supabase start` → `supabase test db`（Docker が要る。本番には向けない）
 - CI（`.github/workflows/ci.yml`）の `database` は migration を流し、pg_cron を有効にしてもう一度全部を流してから `supabase test db`。`functions` は全 Edge Function を `deno check --config supabase/functions/deno.json --frozen`（手元でも同じ）
 - Edge Function の Deno の設定は `supabase/functions/deno.json`（`nodeModulesDir: none`、ルートの `package.json` は読まない）と `deno.lock`。supabase-js は `npm:@supabase/supabase-js@<版>`（ルートの `package.json` と同じ版）、web-push は `npm:web-push@3.6.7`
+
+## 外から読み書きする API（Edge Function `agent`、`053`）
+
+- 認証は個人用アクセストークン `chg_<prefix 8 文字>_<秘密>`（ブラウザのログインとは別）。表 `api_tokens` には SHA-256 のハッシュと prefix だけ。prefix で引いてハッシュを定数時間で比べる（`agent/tokens.ts`）。最終使用の時刻は 1 時間に 1 回まで書く
+- 入口の JWT の確かめは外す（`supabase/config.toml` の `[functions.agent] verify_jwt = false`。トークンは JWT ではないので）。関数の中でトークンかログインの JWT を確かめる
+- 発行・一覧・取り消しは設定の「API トークン」（`components/settings/ApiTokenSettings.tsx`・`lib/apiTokens.ts`）が `agent` の `token.*` をログインの JWT で呼ぶ。平文は発行の応答で 1 回だけ返し、どこにも保存しない。発行は 10 分以内にログインしたセッションだけ（`_shared/reauth.ts`、ログインし直しの欄は `components/ReauthCodeForm.tsx` でアカウントの削除と共有）
+- 権限は `api_tokens.scope`（`055`、`read` / `write`、既定は `read`）。`read` のトークンで add / update / complete は 403 `agent_read_only`。応答の行の `source`（`canvas` / `notion`、id の形から）
+- 書く行はアプリと同じ形: 新しい行は `_shared/taskRow.ts` の `newTodoRow`（アプリの `makeTask` → `taskToRow` と同じ。違うのは時刻と `time_zone_anchor` が null）、変更は `todoPatchColumns`（`applyTaskPatch` と同じ決まり）。`src/lib/agentTaskRow.test.ts` が両方を比べる。並びの位置（`orderForNewSiblingAtFront`）・持ち越しの日数（`carriedDaysAfter`）・移した予定の控え（`movedPlansAfter`）・夢の一歩（`dreamSteps`）はアプリも `_shared` の同じ関数を使う
+- 書くときは `base_updated_at`（新しい行は `-infinity`、変更は読んだ `updated_at`）を送り、`sync_write_guard` がサーバーの時刻を付ける。差分（`sync_changes_since`）と Realtime の通知でほかの端末に届く。読んだ後にアプリが変えた行は書かず 409 `agent_conflict`
+- 「今日」は呼び出しの `timeZone`、無ければ通知の購読の新しいもの（`push_subscriptions.timezone`）、無ければ UTC
+- 削除は無い（`sync_tombstones` を作らない）
 
 ## 端末のエラー（`client_errors`、`011`・種類は `020`）
 

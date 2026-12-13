@@ -1,7 +1,7 @@
-import { addDays, differenceInCalendarDays } from 'date-fns'
+import { differenceInCalendarDays } from 'date-fns'
 import { isTodoTask, type Task } from '../types/task'
 import { isActiveTask } from './taskLifecycle'
-import { fromDateKey, toDateKey } from './dateKey'
+import { fromDateKey } from './dateKey'
 
 /** 今日の計画の行に「3日目」を出し、週のふりかえりの「持ち越しが多いタスク」に入れる、続けて持ち越した日数の下限 */
 export const CARRY_SHOW_DAYS = 2
@@ -9,20 +9,10 @@ export const CARRY_SHOW_DAYS = 2
 type CarryFields = Pick<Task, 'completed' | 'scheduledDate' | 'carriedDays'>
 
 /**
- * 実行日を付け替えたあとの「続けて持ち越した日数」（`carriedDays`）。
- * 今日かそれより前に置いていた終わっていない To-Do を後ろの日へ回したら、やらずに過ぎた日の分だけ足す
- * （今日 → 明日で +1、3 日前 → 今日で +3、3 日前 → 来週で +4）。
- * 完了した・実行日を外したら 0。先の日どうしの付け替え・前へ戻すのは数えない
+ * 実行日を付け替えたあとの「続けて持ち越した日数」（`carriedDays`）。Edge Function `agent` と同じ関数
+ * （`supabase/functions/_shared/taskRow.ts`。今日 → 明日で +1、完了・実行日を外すと 0）
  */
-export function carriedDaysAfter(prev: CarryFields, next: CarryFields, todayKey: string): number {
-  if (next.completed || next.scheduledDate === null) return 0
-  const from = prev.scheduledDate
-  const to = next.scheduledDate
-  const base = prev.carriedDays ?? 0
-  if (prev.completed || from === null || from > todayKey || to <= from) return base
-  const until = to > todayKey ? toDateKey(addDays(fromDateKey(todayKey), 1)) : to
-  return base + differenceInCalendarDays(fromDateKey(until), fromDateKey(from))
-}
+export { carriedDaysAfter } from '../../supabase/functions/_shared/taskRow.ts'
 
 /**
  * その日（`dateKey`）までに続けて持ち越した日数。付け替えで数えた分（`carriedDays`）に、

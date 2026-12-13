@@ -14,6 +14,7 @@ import { META_TONE_CLASS } from './plannerRowMeta'
 import { PlannerTaskRow, type PlannerRowEnv } from './PlannerTaskRow'
 import { MoveHereButton } from './PlannerRowActions'
 import { daysBeforeDue, dueFits } from '../../lib/dayLoad'
+import { useEstimateScale } from '../../hooks/useEstimateScale'
 import { useDayLoads } from '../../hooks/useDayLoads'
 import { useAppTodayKey } from '../../hooks/useAppClock'
 import { formatDuration } from '../../lib/timeGrid'
@@ -79,12 +80,17 @@ export function PlannerSuggestions({
   )
   const lastDue = dayGroups.at(-1)?.dueDate
   const loads = useDayLoads(lastDue ? daysBeforeDue(dateKey, lastDue) : [])
-  const fits = useMemo(() => dueFits(dayGroups, dateKey, (k) => loads.get(k)?.freeMinutes ?? 0), [dayGroups, dateKey, loads])
+  // 見積もりにはくせ（#742）を掛ける。掛けたときはヒントに掛ける前の時間も
+  const scale = useEstimateScale()
+  const fits = useMemo(() => dueFits(dayGroups, dateKey, (k) => loads.get(k)?.freeMinutes ?? 0, scale), [dayGroups, dateKey, loads, scale])
   /** 入りきらない締切の数字（ツールチップ・読み上げ） */
   const fitHintOf = (dueDate: string | null) => {
     const fit = dueDate ? fits.get(dueDate) : undefined
     return fit?.over
-      ? t('planner.dueFitHint', { estimate: formatDuration(fit.estimateMinutes), free: formatDuration(fit.freeMinutes) })
+      ? t('planner.dueFitHint', { estimate: formatDuration(fit.estimateMinutes), free: formatDuration(fit.freeMinutes) }) +
+          (fit.unscaledMinutes !== fit.estimateMinutes
+            ? ` ${t('estimateBias.scaledFrom', { time: formatDuration(fit.unscaledMinutes) })}`
+            : '')
       : undefined
   }
 

@@ -34,6 +34,7 @@ import { normalizeAddons, type RemoteAddons } from './addons'
 import { readEventSeries, withSeries } from './eventSeries'
 import { readMovedPlans, withMovedPlans } from './movedPlans'
 import { readDreamId, readSomedayTier, withDreamId, withSomedayTier } from './somedayTier'
+import { readSomedayMonths, withSomedayMonths } from './somedayMonths'
 import { DAY_MOOD_NOTE_MAX, isMood, type DayMoodPush, type DayMoodPushResult, type RemoteDayMood } from './dayMood'
 import { buildRecurrence } from './recurrence'
 import { readEstimateMinutes } from './estimate'
@@ -69,6 +70,8 @@ interface HabitRow {
   archived_at?: string | null
   /** 日ごとの時間（`018`）。古い DB には無い。無い・null は無し */
   time_overrides?: unknown
+  /** 並び順（`057`、#753）。古い DB には無い。無い・null はまだ並べ替えていない */
+  sort_order?: number | null
   /** 休みの日（`031`）。古い DB には無い。無い・null は無し */
   rest_dates?: unknown
   /** 曜日ごとの時間（`031`）。古い DB には無い。無い・null は無し */
@@ -85,7 +88,7 @@ interface HabitRow {
   ended_on?: string | null
 }
 
-interface TaskRow {
+export interface TaskRow {
   id: string
   user_id: string
   list_id: string
@@ -116,6 +119,8 @@ interface TaskRow {
   moved_plans?: unknown
   /** いつかの段（`034`、'dream' か null）。古い DB には無い */
   someday_tier?: string | null
+  /** いつかの行きやすい月（`054`、1〜12 の並びか null）。古い DB には無い */
+  someday_months?: unknown
   /** 夢の一歩だった To-Do の元の夢（`040`）。古い DB には無い */
   dream_id?: string | null
   /** 古い DB には無い */
@@ -211,6 +216,7 @@ function rowToHabit(row: HabitRow): Habit {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     archivedAt: typeof row.archived_at === 'string' ? row.archived_at : null,
+    ...(typeof row.sort_order === 'number' && Number.isFinite(row.sort_order) ? { order: row.sort_order } : {}),
     ...withTimeOverrides(row.time_overrides),
     ...withRestDates(row.rest_dates),
     ...withWeekdayTimes(row.weekday_times),
@@ -265,6 +271,7 @@ function habitToRow(userId: string, h: Habit): HabitRow {
     created_at: h.createdAt,
     updated_at: h.updatedAt,
     archived_at: h.archivedAt ?? null,
+    sort_order: h.order ?? null,
     time_overrides: h.timeOverrides ?? null,
     rest_dates: h.restDates ?? null,
     weekday_times: h.weekdayTimes ?? null,
@@ -289,7 +296,7 @@ export function parseReminders(raw: unknown): TaskReminder[] | null {
 }
 
 /** サーバーの行をタスクに（記録の分類は category。前の版の端末が書いた行は tags の先頭から） */
-function rowToTask(row: TaskRow): Task {
+export function rowToTask(row: TaskRow): Task {
   const task = withLogCategory(rowToTaskFields(row))
   // 前の版の端末が作った「なんとなく」の記録はゴミ箱に入れて読む（記録の無い時間に戻す）
   if (task.kind === 'log' && row.is_vague === true) task.deletedAt ??= row.updated_at
@@ -297,7 +304,10 @@ function rowToTask(row: TaskRow): Task {
   if (task.kind === 'event') return withMovedPlans(withSeries(task, readEventSeries(row.event_series)), readMovedPlans(row.moved_plans))
   return task.kind === 'todo'
     ? withDreamId(
-        withSomedayTier(withMovedPlans(task, readMovedPlans(row.moved_plans)), readSomedayTier(row.someday_tier)),
+        withSomedayMonths(
+          withSomedayTier(withMovedPlans(task, readMovedPlans(row.moved_plans)), readSomedayTier(row.someday_tier)),
+          readSomedayMonths(row.someday_months),
+        ),
         readDreamId(row.dream_id),
       )
     : task
@@ -311,7 +321,7 @@ function rowToTaskFields(row: TaskRow): Task {
     const type = r.type
     const interval = r.interval
     if ((type === 'daily' || type === 'weekly' || type === 'monthly' || type === 'yearly') && typeof interval === 'number') {
-      recurrence = buildRecurrence(type, interval, r.weekdays, r.monthDay)
+      recurrence = buildRecurrence(type, interval, r)
     }
   }
   const priority =
@@ -368,7 +378,7 @@ function listToRow(userId: string, list: TaskList): ListRow {
   }
 }
 
-function taskToRow(userId: string, task: Task): TaskRow {
+export function taskToRow(userId: string, task: Task): TaskRow {
   return {
     id: task.id,
     user_id: userId,
@@ -405,6 +415,7 @@ function taskToRow(userId: string, task: Task): TaskRow {
     event_series: isEventTask(task) ? (task.series ?? null) : null,
     moved_plans: isTodoTask(task) || isEventTask(task) ? (task.movedPlans ?? null) : null,
     someday_tier: isTodoTask(task) ? (task.somedayTier ?? null) : null,
+    someday_months: isTodoTask(task) ? (task.somedayMonths ?? null) : null,
     dream_id: isTodoTask(task) ? (task.dreamId ?? null) : null,
     is_sleep: isSleepTask(task),
     is_event: isEventTask(task),

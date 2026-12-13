@@ -98,8 +98,9 @@ export function applyTaskPatch(task: Task, patch: TaskPatch, now: string = new D
   }
   if (patch.listId !== undefined && patch.listId !== task.listId) {
     applied.sectionId = null
-    // いつかの段（夢）はそのいつかの中だけのもの。ほかのリストへ移したら外す
+    // いつかの段（夢）と行きやすい月はそのいつかの中だけのもの。ほかのリストへ移したら外す
     if ('somedayTier' in applied) delete applied.somedayTier
+    if ('somedayMonths' in applied) delete applied.somedayMonths
   }
   // 毎週の印は予定だけ。To-Do にしたらその回は繰り返しから外れる
   if (patch.kind !== undefined && patch.kind !== 'event' && 'series' in applied) delete applied.series
@@ -115,16 +116,15 @@ export function applyTaskPatch(task: Task, patch: TaskPatch, now: string = new D
     // 夢の一歩のつながり（#430）は To-Do だけ
     if ('dreamId' in applied) delete applied.dreamId
   }
-  // 期限（dueDate）を外したら締め切り時刻と繰り返しもクリア（予定の時間幅は予定日側に紐づくので残す）
-  if (patch.dueDate === null) {
-    applied.dueTime = null
-    applied.recurrence = null
-  }
+  // 期限（dueDate）を外したら締め切り時刻もクリア（予定の時間幅は予定日側に紐づくので残す）
+  if (patch.dueDate === null) applied.dueTime = null
   // 予定日（scheduledDate）を外したら予定の時間幅もクリア
   if (patch.scheduledDate === null) {
     applied.startTime = null
     applied.endTime = null
   }
+  // 繰り返しは締切か実行日から数える。どちらも無くなったら外す
+  if ((patch.dueDate === null || patch.scheduledDate === null) && !applied.dueDate && !applied.scheduledDate) applied.recurrence = null
   // 今日・前の日に置いて終わっていない To-Do を後ろの日へ回したら、続けて持ち越した日数を足す（完了・実行日を外すと 0）
   if (isTodoTask(applied)) {
     const carried = carriedDaysAfter(task, applied, appDayKeyOf(now))
@@ -165,15 +165,8 @@ export function patchChangesTask(task: Task, patch: TaskPatch): boolean {
   return false
 }
 
-export function orderForNewSiblingAtFront(tasks: Task[], listId: string, parentId: string | null, sectionId: string | null = null): number {
-  const siblings = tasks.filter((t) => {
-    if (t.listId !== listId || t.parentId !== parentId) return false
-    if (parentId !== null) return true
-    return t.sectionId === (sectionId ?? null)
-  })
-  if (siblings.length === 0) return 0
-  return Math.min(...siblings.map((t) => t.order)) - 1
-}
+/** 兄弟の先頭に入れる位置。Edge Function `agent` と同じ関数（`supabase/functions/_shared/taskRow.ts`） */
+export { orderForNewSiblingAtFront } from '../../supabase/functions/_shared/taskRow.ts'
 
 export function makeTask(
   fields: {

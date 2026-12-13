@@ -1,6 +1,7 @@
 import { isTodoTask, type Task } from '../types/task'
 import { isActiveTask } from './taskLifecycle'
 import { compareByOrder } from './orderCompare'
+import { NO_SCALE, type EstimateScale } from './estimateActual'
 
 /**
  * タイムラインの空きをドラッグしたとき、その枠に置ける To-Do を 1 件だけ選ぶ（作成カードの「◯◯を置く」）。
@@ -13,17 +14,41 @@ export function pickTodoForSlot(
   dateKey: string,
   slotMinutes: number,
   excludedListIds: ReadonlySet<string>,
+  scale: EstimateScale = NO_SCALE,
 ): Task | null {
-  let best: Task | null = null
+  return todosForSlot(tasks, dateKey, slotMinutes, excludedListIds, { limit: 1, scale })[0] ?? null
+}
+
+/** 時刻の無い・未完了の To-Do で、空きに置けるもの（見積もりは見ない） */
+function slotCandidate(task: Task, dateKey: string, excludedListIds: ReadonlySet<string>): boolean {
+  if (!isActiveTask(task) || !isTodoTask(task) || task.completed || task.parentId) return false
+  if (excludedListIds.has(task.listId) || task.startTime) return false
+  return !(task.scheduledDate && task.scheduledDate > dateKey)
+}
+
+/**
+ * 空き（`slotMinutes` 分）に入る To-Do を `pickTodoForSlot` と同じ順に `limit` 件まで（今日の計画の「空き時間」・作成カード）。
+ * `withoutEstimate` のときは、見積もりの無い To-Do も入るものの後ろに同じ順で足す（長さが分からないので、置くときは枠の長さで決める）
+ */
+export function todosForSlot(
+  tasks: readonly Task[],
+  dateKey: string,
+  slotMinutes: number,
+  excludedListIds: ReadonlySet<string>,
+  { limit = 3, withoutEstimate = false, scale = NO_SCALE }: { limit?: number; withoutEstimate?: boolean; scale?: EstimateScale } = {},
+): Task[] {
+  const fits: Task[] = []
+  const unknown: Task[] = []
   for (const task of tasks) {
-    if (!isActiveTask(task) || !isTodoTask(task) || task.completed || task.parentId) continue
-    if (excludedListIds.has(task.listId) || task.startTime) continue
-    if (task.scheduledDate && task.scheduledDate > dateKey) continue
-    const estimate = task.estimateMinutes
-    if (!estimate || estimate <= 0 || estimate > slotMinutes) continue
-    if (!best || compareForSlot(task, best, dateKey) < 0) best = task
+    if (!slotCandidate(task, dateKey, excludedListIds)) continue
+    // 入るかどうかは見積もりのくせを掛けた長さで（#742）
+    const estimate = scale(task).minutes
+    if (estimate > 0) {
+      if (estimate <= slotMinutes) fits.push(task)
+    } else if (withoutEstimate) unknown.push(task)
   }
-  return best
+  const byOrder = (a: Task, b: Task) => compareForSlot(a, b, dateKey)
+  return [...fits.sort(byOrder), ...unknown.sort(byOrder)].slice(0, limit)
 }
 
 function compareForSlot(a: Task, b: Task, dateKey: string): number {

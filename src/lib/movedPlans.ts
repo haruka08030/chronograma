@@ -9,6 +9,7 @@ import type { PlannedItem } from '../types/plannedItem'
 import { isActiveTask, isArchivedTask, isDeletedTask } from './taskLifecycle'
 import { wallMinutes, wallMinutesOf } from './wallTime'
 import { toAppWall } from './timeZone'
+import { movedPlansAfter as sharedMovedPlansAfter } from '../../supabase/functions/_shared/taskRow.ts'
 
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/
 const CLOCK = /^\d{2}:\d{2}$/
@@ -55,28 +56,13 @@ function startedBy(date: string, startTime: string | null, nowWall: number): boo
 /**
  * 予定日・時刻を `next` に変えたあとの控え。始まった予定を別の日・同じ日の別の時刻へ動かしたら元の予定を足す
  * （同じ日から何度動かしても、元の時刻は最初のまま・行き先だけ新しく）。元の日・時刻へ戻したら、その控えは消す。
- * `nowWall` はアプリのタイムゾーンの壁時計の通しの分（`wallMinutesOf`）
+ * `nowWall` はアプリのタイムゾーンの壁時計の通しの分（`wallMinutesOf`）。本体は Edge Function `agent` と共有
+ * （`supabase/functions/_shared/taskRow.ts`）
  */
 export function movedPlansAfter(task: Task, next: PlanSlot, nowWall: number): MovedPlan[] | undefined {
-  const from = task.scheduledDate
-  const plans = task.movedPlans ?? []
-  if (!next.date) return task.movedPlans
-  const sameDay = from === next.date
-  const timed = !!(next.startTime && next.endTime)
-  if (sameDay && (task.startTime === next.startTime || !timed || !task.startTime)) return task.movedPlans
-  // 元の日（時刻の無い控えは日だけ）・元の時刻へ戻ったら、その控えは予定どおりに戻った
-  const kept = plans.filter(
-    (p) => !(p.date === next.date && (!p.startTime || (p.startTime === next.startTime && p.endTime === next.endTime))),
-  )
-  if (sameDay && kept.length !== plans.length) return kept
-  const prior = from ? kept.find((p) => p.date === from) : undefined
-  if (!from || !tracksPlan(task) || (!prior && !startedBy(from, task.startTime, nowWall))) {
-    return kept.length === plans.length ? task.movedPlans : kept
-  }
-  const entry: MovedPlan = prior
-    ? { ...prior, to: next.date }
-    : { date: from, startTime: task.startTime, endTime: task.endTime, to: next.date }
-  return [...kept.filter((p) => p.date !== from), entry].slice(-MAX_MOVED_PLANS)
+  const plans = sharedMovedPlansAfter({ ...task, tracksPlan: tracksPlan(task) }, next, (date, start) => startedBy(date, start, nowWall))
+  // 変わらないときは元の配列のまま返す（同じ参照なら同期で比べ直さない）
+  return plans && task.movedPlans && JSON.stringify(plans) === JSON.stringify(task.movedPlans) ? task.movedPlans : plans
 }
 
 /** 元の位置の跡 1 つ。`to` が null は始まってから消した（やめた）予定 */

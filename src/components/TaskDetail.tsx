@@ -10,10 +10,13 @@ import { TaskMemoField } from './detail/TaskMemoField'
 import { TaskLocationField } from './detail/TaskLocationField'
 import { TaskPlanFields } from './detail/TaskPlanFields'
 import { LogTimeFields } from './detail/LogTimeFields'
+import { LogSourceField } from './detail/LogSourceField'
 import { TaskTagsField } from './detail/TaskTagsField'
 import { TaskColorSectionFields } from './detail/TaskColorSectionFields'
 import { SubtasksField } from './detail/SubtasksField'
 import { SeriesScopeField } from './detail/SeriesScopeField'
+import { SomedayMonthsField } from './detail/SomedayMonthsField'
+import { DreamStepsField } from './detail/DreamStepsField'
 import { deleteTaskAsking } from '../lib/seriesScope'
 
 /**
@@ -73,6 +76,9 @@ export function TaskDetail({
       {/* 日時は題名のすぐ下（Google カレンダー・右クリックのメニュー・追加欄のチップと同じ順） */}
       {!isLog && plannable && <TaskPlanFields task={task} />}
       {isLog && <LogTimeFields task={task} />}
+      {isLog && <LogSourceField task={task} />}
+      {/* いつかのルートの行（夢・やりたい）は日時の代わりに行きやすい月（#733） */}
+      {!isLog && listKind === 'someday' && !task.parentId && <SomedayMonthsField task={task} />}
       <TaskLocationField task={task} />
       <TaskMemoField task={task} isLog={isLog} />
 
@@ -88,6 +94,8 @@ export function TaskDetail({
           <TaskColorSectionFields task={task} />
           {/* 予定にはサブタスクを付けない */}
           {!isEventTask(task) && <SubtasksField task={task} />}
+          {/* 夢は予定にした一歩の一覧と、次の一歩を日付を選んで予定にする欄（#759） */}
+          {listKind === 'someday' && !task.parentId && task.somedayTier === 'dream' && <DreamStepsField task={task} />}
         </>
       )}
     </div>

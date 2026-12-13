@@ -9,6 +9,15 @@ import { fromDateKey } from './dateKey'
 import { minutesToTime, pad2, timeToMinutes } from './clockTime'
 import { forgetGoogleConnected } from './googleConnectedHint'
 import { clearGoogleEventCache, dropCachedGoogleEvent } from './googleEventCache'
+import i18n from '../i18n/config'
+import {
+  type CalendarVisibility,
+  type GoogleCalendarInfo,
+  googleEventRef,
+  PRIMARY_CALENDAR,
+  scopedGoogleId,
+  visibilityKey,
+} from './googleCalendars'
 
 type GoogleCalendarPayload = {
   ok?: boolean
@@ -86,9 +95,9 @@ export function googleWriteFailure(e: unknown): GoogleWriteFailure {
   return 'failed'
 }
 
-// 自分のカレンダーの予定の読み書き（events.owned）＋カレンダーの色の取得（calendarlist.readonly）。
+// 見られるカレンダー（自分の・共有された・登録した）の予定の読み書き（calendar.events）＋カレンダーの一覧と色（calendarlist.readonly）。
 // Edge Function `google-calendar` の SCOPES とそろえる
-const SCOPES = 'https://www.googleapis.com/auth/calendar.events.owned https://www.googleapis.com/auth/calendar.calendarlist.readonly'
+const SCOPES = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly'
 const GCAL_OAUTH_STATE_KEY = 'chronograma_gcal_oauth_state'
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
 
@@ -235,6 +244,42 @@ export async function googleCalendarStatus(): Promise<{ connected: boolean; canW
   return { connected: payload.connected === true, canWrite: typeof payload.canWrite === 'boolean' ? payload.canWrite : null }
 }
 
+/** カレンダーの一覧（設定に並べる）と、共有された・登録したカレンダーも読める許可か。聞けなかったら投げる */
+export async function fetchGoogleCalendars(
+  visibility: CalendarVisibility,
+): Promise<{ calendars: GoogleCalendarInfo[]; fullAccess: boolean }> {
+  const payload = await invokeGoogleCalendar<{ ok?: boolean; calendars?: unknown; fullAccess?: boolean }>({
+    action: 'calendars',
+    visibility,
+  })
+  const calendars = readCalendars(payload.calendars) ?? []
+  rememberCalendarColors(calendars)
+  return { calendars, fullAccess: payload.fullAccess === true }
+}
+
+const ROLES = new Set(['owner', 'writer', 'reader', 'freeBusyReader'])
+
+/** 関数が返したカレンダーの一覧。前の版の関数は返さない（null） */
+function readCalendars(raw: unknown): GoogleCalendarInfo[] | null {
+  if (!Array.isArray(raw)) return null
+  const out: GoogleCalendarInfo[] = []
+  for (const x of raw as Partial<GoogleCalendarInfo>[]) {
+    if (!x || typeof x.id !== 'string' || !ROLES.has(x.accessRole as string)) continue
+    out.push({
+      id: x.id,
+      name: typeof x.name === 'string' ? x.name : '',
+      color: typeof x.color === 'string' ? x.color : null,
+      colorId: typeof x.colorId === 'string' ? x.colorId : null,
+      accessRole: x.accessRole!,
+      primary: x.primary === true,
+      shown: x.shown !== false,
+      googleShown: x.googleShown !== false,
+      readable: x.readable !== false,
+    })
+  }
+  return out
+}
+
 /** `connected`: つながっている / `lost`: つながっていたのに Google に断られた（つなぎ直しが要る） / `none`: つないでいない・聞けなかった */
 export type GoogleConnectionState = 'connected' | 'lost' | 'none'
 
@@ -299,12 +344,38 @@ export function normalizeCalendarEventTimes(event: CalendarEvent): CalendarEvent
   }
 }
 
-/** 最後に取れたカレンダーの色（色の付いていない新しい予定に使う） */
-let lastCalendarHex: string | null | undefined
+/** 最後に取れたカレンダーごとの色（予定に色が無いときの色。色の付いていない新しい予定にも使う） */
+const calendarHexes = new Map<string, string | null>()
+
+function rememberCalendarColors(calendars: readonly GoogleCalendarInfo[]) {
+  for (const c of calendars) calendarHexes.set(c.id, calendarColorHex(c.color, c.colorId))
+}
+
+/** そのカレンダーの色（予定に色が無いとき）。分からなければ null */
+export function googleCalendarHex(calendarId: string | null | undefined): string | null {
+  return calendarHexes.get(calendarId || PRIMARY_CALENDAR) ?? null
+}
 
 function withColors(e: CalendarEvent): CalendarEvent {
-  const baseColor = googleEventHex(e.colorId, lastCalendarHex)
+  const baseColor = googleEventHex(e.colorId, googleCalendarHex(e.calendarId))
   return { ...e, baseColor, ownColor: hasOwnEventColor(e.colorId), color: baseColor }
+}
+
+/**
+ * 関数が返した予定を、アプリの中の形にする: primary 以外は ID・繰り返しの ID にカレンダーを付ける（`googleCalendars.ts`）。
+ * 空き時間だけ見えるカレンダーの予定は「予定あり」
+ */
+function fromServer(e: CalendarEvent): CalendarEvent {
+  const calendarId = e.calendarId && e.calendarId !== PRIMARY_CALENDAR ? e.calendarId : undefined
+  const scoped: CalendarEvent = calendarId
+    ? {
+        ...e,
+        calendarId,
+        id: scopedGoogleId(calendarId, e.id),
+        ...(e.recurringEventId ? { recurringEventId: scopedGoogleId(calendarId, e.recurringEventId) } : {}),
+      }
+    : e
+  return withColors(normalizeCalendarEventTimes(e.busy ? { ...scoped, summary: i18n.t('googleCalendars.busy') } : scoped))
 }
 
 /**
@@ -323,8 +394,19 @@ export type DeletedPushedEvent = { id: string; updated: string | null }
 /** やらなかった予定（開始を過ぎてから消された予定、#528）と、消された時刻 */
 export type SkippedGoogleEvent = CalendarEvent & { skippedAt: string }
 
-/** `deletedPushed`・`skipped` は前の版の関数は返さない（空） */
-type FetchedEvents = { events: CalendarEvent[]; canWrite: boolean; deletedPushed: DeletedPushedEvent[]; skipped: SkippedGoogleEvent[] }
+/**
+ * `deletedPushed`・`skipped` は前の版の関数は返さない（空）。`calendars` も返さない（null）。
+ * `failedCalendars`: 読めなかったカレンダー（ほかのカレンダーの予定は出ている）
+ */
+type FetchedEvents = {
+  events: CalendarEvent[]
+  canWrite: boolean
+  deletedPushed: DeletedPushedEvent[]
+  skipped: SkippedGoogleEvent[]
+  calendars: GoogleCalendarInfo[] | null
+  fullAccess: boolean | null
+  failedCalendars: string[]
+}
 
 function readSkipped(raw: unknown): SkippedGoogleEvent[] {
   if (!Array.isArray(raw)) return []
@@ -348,16 +430,17 @@ function readDeletedPushed(raw: unknown): DeletedPushedEvent[] {
 /** 取得中の範囲。同じ範囲を同時に何度も頼まれたら（画面に戻ったときの focus と visibilitychange など）、1 回の取得を分け合う */
 const fetchesInFlight = new Map<string, Promise<FetchedEvents>>()
 
-export function fetchCalendarEvents(timeMin: Date, timeMax: Date): Promise<FetchedEvents> {
-  const key = `${timeMin.getTime()}|${timeMax.getTime()}|${appTimeZone()}`
+/** `visibility`: アプリで変えたカレンダーのチェック（`addons.googleCalendars`） */
+export function fetchCalendarEvents(timeMin: Date, timeMax: Date, visibility: CalendarVisibility = {}): Promise<FetchedEvents> {
+  const key = `${timeMin.getTime()}|${timeMax.getTime()}|${appTimeZone()}|${visibilityKey(visibility)}`
   const running = fetchesInFlight.get(key)
   if (running) return running
-  const fetching = loadCalendarEvents(timeMin, timeMax).finally(() => fetchesInFlight.delete(key))
+  const fetching = loadCalendarEvents(timeMin, timeMax, visibility).finally(() => fetchesInFlight.delete(key))
   fetchesInFlight.set(key, fetching)
   return fetching
 }
 
-async function loadCalendarEvents(timeMin: Date, timeMax: Date): Promise<FetchedEvents> {
+async function loadCalendarEvents(timeMin: Date, timeMax: Date, visibility: CalendarVisibility): Promise<FetchedEvents> {
   const sb = getSupabase()
   if (!sb) throw new Error('Supabase is not configured')
 
@@ -369,6 +452,9 @@ async function loadCalendarEvents(timeMin: Date, timeMax: Date): Promise<Fetched
     canWrite?: boolean
     deletedPushed?: unknown
     skipped?: unknown
+    calendars?: unknown
+    failedCalendars?: unknown
+    fullAccess?: boolean
     /** 範囲の予定が多すぎて、関数がページ送りの上限で止めた（後ろの予定が欠けている） */
     truncated?: boolean
     error?: string
@@ -380,17 +466,25 @@ async function loadCalendarEvents(timeMin: Date, timeMax: Date): Promise<Fetched
     timeMin: fromAppWall(timeMin).toISOString(),
     timeMax: fromAppWall(timeMax).toISOString(),
     timeZone: appTimeZone(),
+    visibility,
   })
   // 古い関数は失敗も 200 で { events: [], error } を返す
   if (payload.error) throw new Error(payload.error)
   if (payload.truncated) console.warn('[google] too many events in the range; later events were left out')
-  // 自分で色を付けていない予定はカレンダーの色
-  lastCalendarHex = calendarColorHex(payload.calendarColor, payload.calendarColorId)
+  // 自分で色を付けていない予定はカレンダーの色（前の版の関数は primary の色だけ返す）
+  const calendars = readCalendars(payload.calendars)
+  if (calendars) rememberCalendarColors(calendars)
+  else calendarHexes.set(PRIMARY_CALENDAR, calendarColorHex(payload.calendarColor, payload.calendarColorId))
   return {
-    events: (payload.events ?? []).map(normalizeCalendarEventTimes).map(withColors),
+    events: (payload.events ?? []).map(fromServer),
     canWrite: payload.canWrite === true,
     deletedPushed: readDeletedPushed(payload.deletedPushed),
     skipped: readSkipped(payload.skipped),
+    calendars,
+    fullAccess: typeof payload.fullAccess === 'boolean' ? payload.fullAccess : null,
+    failedCalendars: Array.isArray(payload.failedCalendars)
+      ? payload.failedCalendars.filter((x): x is string => typeof x === 'string')
+      : [],
   }
 }
 
@@ -476,31 +570,45 @@ export function applyTimingLocally(e: CalendarEvent, t: GoogleEventTiming): Cale
   })
 }
 
+/**
+ * `eventId` はアプリの中の ID（ほかのカレンダーの予定は「カレンダー ID / 予定 ID」）。関数にはカレンダーと Google の ID に分けて送る
+ */
 async function writeGoogle(body: Record<string, unknown>): Promise<CalendarEvent | null> {
   writesInFlight++
   writeGeneration++
   // 覚えている予定は書き込む前のもの。次に開いたとき、動かす前の位置が一瞬出ないように外す
   if (typeof body.eventId === 'string') dropCachedGoogleEvent(body.eventId)
+  const ref = typeof body.eventId === 'string' ? googleEventRef(body.eventId) : null
+  const calendarId = ref?.calendarId ?? (typeof body.calendarId === 'string' ? body.calendarId : PRIMARY_CALENDAR)
   try {
     const payload = await invokeGoogleCalendar<{ ok?: boolean; event?: CalendarEvent | null; error?: string }>({
       ...body,
+      ...(ref ? { eventId: ref.eventId } : {}),
+      // primary は送らない（前の版の関数も受け付ける形のまま）
+      ...(calendarId !== PRIMARY_CALENDAR ? { calendarId } : { calendarId: undefined }),
       timeZone: appTimeZone(),
     })
     if (payload.ok === false) throw new Error(payload.error ?? 'Google Calendar write failed')
-    return payload.event ? withColors(normalizeCalendarEventTimes(payload.event)) : null
+    return payload.event ? fromServer(payload.event) : null
   } finally {
     writesInFlight--
     writeGeneration++
   }
 }
 
-/** `extra`: コピーのときに写すメモ・予定の色 */
+/** `extra`: コピーのときに写すメモ・予定の色。`calendarId`: 作るカレンダー（省略は primary） */
 export async function createGoogleEvent(
   summary: string,
   timing: GoogleEventTiming,
   extra: { description?: string; colorId?: string } = {},
+  calendarId: string = PRIMARY_CALENDAR,
 ): Promise<CalendarEvent | null> {
-  return writeGoogle({ action: 'create', fields: { summary, ...extra, ...toGoogleTimes(timing) } })
+  return writeGoogle({ action: 'create', calendarId, fields: { summary, ...extra, ...toGoogleTimes(timing) } })
+}
+
+/** 予定を別のカレンダーへ移す（Google の予定の「カレンダー」を変えるのと同じ）。返る予定の ID は移した先のカレンダーのもの */
+export async function moveGoogleEventToCalendar(eventId: string, destination: string): Promise<CalendarEvent | null> {
+  return writeGoogle({ action: 'move', eventId, destination })
 }
 
 export async function updateGoogleEvent(

@@ -39,4 +39,21 @@ describe('元に戻すのトースト（#718）', () => {
     await flush(UNDO_WINDOW_MS + 10)
     expect(useTaskStore.getState().undoBanner).toBeNull()
   })
+
+  it('「元に戻す」を押したら「元に戻しました · やり直す」を出し、押すとやり直す', async () => {
+    useTaskStore.setState({ undoBanner: null })
+    const id = useTaskStore.getState().addTask('やり直しの確かめ')!
+    await flush(0)
+    useTaskStore.getState().updateTask(id, { title: '名前を変えた' })
+    await flush(0)
+    useTaskStore.setState({ undoBanner: { text: 'Renamed', at: Date.now() } })
+    render(<UndoToast />)
+    await flush(0)
+    fireEvent.click(screen.getByRole('button', { name: /元に戻す|Undo/ }))
+    await flush(300)
+    expect(useTaskStore.getState().tasks.find((x) => x.id === id)?.title).toBe('やり直しの確かめ')
+    fireEvent.click(screen.getByRole('button', { name: /やり直す|Redo/ }))
+    await flush(0)
+    expect(useTaskStore.getState().tasks.find((x) => x.id === id)?.title).toBe('名前を変えた')
+  })
 })

@@ -4,7 +4,7 @@ import { BAD_JSON, errorResponse, jsonResponse, readJsonBody } from '../_shared/
 import { RATE_LIMITS, withinRateLimit } from '../_shared/rateLimit.ts'
 import { openSecret, secretContext } from '../_shared/secretBox.ts'
 import { pinnedFetch } from '../_shared/pinnedFetch.ts'
-import { decodeJwtPayload, isRecentSignIn, signedInAt } from './reauth.ts'
+import { decodeJwtPayload, isRecentSignIn, signedInAt } from '../_shared/reauth.ts'
 
 /**
  * アカウントの削除。利用者が自分でアカウントとクラウドのデータを全部消せるようにする。

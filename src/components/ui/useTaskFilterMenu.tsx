@@ -4,7 +4,8 @@ import { useTaskStore } from '../../store/taskStore'
 import type { Task } from '../../types/task'
 import type { ActionEntry } from './ActionMenu'
 import { ColorDot, type FilterChip } from './FilterChips'
-import { colorLabelText } from '../../lib/todoColorLabels'
+import { colorLabelText, NO_LABEL } from '../../lib/todoColorLabels'
+import { NEUTRAL_HEX } from '../../lib/googleColors'
 import { displayListName } from '../../lib/displayListName'
 import { formatDuration } from '../../lib/timeGrid'
 import {
@@ -74,12 +75,14 @@ export function useTaskFilterMenu({
     const listIds = new Set<string>()
     const colors = new Set<string>()
     const tags = new Set<string>()
+    let unlabeled = false
     for (const task of pool) {
       listIds.add(task.listId)
       if (task.color) colors.add(task.color.toUpperCase())
+      else unlabeled = true
       for (const tag of task.tags) tags.add(tag)
     }
-    return { listIds, colors: [...colors], tags: [...tags].sort((a, b) => a.localeCompare(b, 'ja')) }
+    return { listIds, unlabeled, colors: [...colors], tags: [...tags].sort((a, b) => a.localeCompare(b, 'ja')) }
   }, [pool])
 
   const listName = (id: string) => {
@@ -117,16 +120,14 @@ export function useTaskFilterMenu({
         ),
       )
     } else if (key === 'color') {
-      const colors = withCurrent(options.colors, filter.color)
-      if (colors.length === 0) continue
-      entries.push(
-        sub(
-          'color',
-          colors
-            .map((hex) => ({ value: hex, label: colorName(hex), icon: <ColorDot hex={hex} /> }))
-            .sort((a, b) => a.label.localeCompare(b.label, 'ja')),
-        ),
-      )
+      const colors = withCurrent(options.colors, filter.color === NO_LABEL ? null : filter.color)
+      if (colors.length === 0 && filter.color !== NO_LABEL) continue
+      const named = colors
+        .map((hex) => ({ value: hex, label: colorName(hex), icon: <ColorDot hex={hex} /> }))
+        .sort((a, b) => a.label.localeCompare(b.label, 'ja'))
+      // 「ラベルなし」は最後（To-Do のナビと同じ）
+      const none = { value: NO_LABEL, label: colorName(NO_LABEL), icon: <ColorDot hex={NEUTRAL_HEX} /> }
+      entries.push(sub('color', options.unlabeled || filter.color === NO_LABEL ? [...named, none] : named))
     } else if (key === 'tag') {
       const tags = withCurrent(options.tags, filter.tag)
       if (tags.length === 0) continue
@@ -157,7 +158,12 @@ export function useTaskFilterMenu({
   const chips: FilterChip[] = []
   if (filter.listId) chips.push({ key: 'listId', label: listName(filter.listId), onRemove: remove('listId') })
   if (filter.color)
-    chips.push({ key: 'color', label: colorName(filter.color), icon: <ColorDot hex={filter.color} />, onRemove: remove('color') })
+    chips.push({
+      key: 'color',
+      label: colorName(filter.color),
+      icon: <ColorDot hex={filter.color === NO_LABEL ? NEUTRAL_HEX : filter.color} />,
+      onRemove: remove('color'),
+    })
   if (filter.tag) chips.push({ key: 'tag', label: filter.tag, onRemove: remove('tag') })
   if (filter.priority)
     chips.push({ key: 'priority', label: t('filter.priorityChip', { value: priorityName(filter.priority) }), onRemove: remove('priority') })

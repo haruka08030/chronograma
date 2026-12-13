@@ -1,18 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
+import { requestAction } from '../lib/pendingAction'
+import { OPEN_LOG_LATER_ACTION } from '../lib/logLater'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { differenceInCalendarDays, format } from 'date-fns'
+import { addDays, differenceInCalendarDays, format } from 'date-fns'
 import { useAbsentOn } from '../hooks/useAbsentOn'
 import { useTaskStore, selectHabitsByDay } from '../store/taskStore'
 import {
   compareReviews,
   dayTooltipText,
   foldLabelMinutes,
+  getPlanDriftCells,
   getPrevReview,
   getReview,
+  logIdsForLabel,
   pickReviewInsight,
   reviewInsightText,
   UNPLANNED_ROWS,
+  worstDriftCell,
+  type DaySlot,
   type LabelSource,
   type ReviewInsight,
 } from '../lib/weekReview'
@@ -42,6 +48,8 @@ import { ReviewShareDialog } from './ReviewShareDialog'
 /** 予定の時間の枠（棒の後ろと凡例の見本で同じ） */
 const PLANNED_FRAME = 'border border-dashed border-zinc-400 dark:border-zinc-500'
 import { tip } from '../lib/tooltip'
+import { UntaggedLogList } from './UntaggedLogList'
+import { MENU_ROW_HOVER } from './ui/surface'
 import { clearReviewDay, peekReviewDay } from '../lib/reviewFocus'
 import { mostCarriedTasks } from '../lib/carryDays'
 import { openTaskMenu } from '../lib/overlays'
@@ -89,6 +97,13 @@ function loggedDiffText(diff: number, period: ReviewPeriod, current: boolean, t:
  * 統計の先頭に置く「ふりかえり」。週 / 月を見出しで切り替える（#304。カードは 1 枚のまま）。
  * 数字は責めない言い方で、次への一言を添える
  */
+
+/** ずれやすい時間帯の呼び名 */
+const SLOT_KEY: Record<DaySlot, string> = {
+  morning: 'weekReview.slotMorning',
+  afternoon: 'weekReview.slotAfternoon',
+  evening: 'weekReview.slotEvening',
+}
 export function WeekReviewCard() {
   const { t, i18n } = useTranslation()
   const tasks = useTaskStore((s) => s.tasks)
@@ -149,9 +164,11 @@ export function WeekReviewCard() {
   const carriedRows = useMemo(() => (atCurrent ? mostCarriedTasks(tasks, todayKey, excluded) : []), [atCurrent, tasks, todayKey, excluded])
   const estimateMax = Math.max(1, ...estimateRows.map((r) => Math.max(r.estimateMinutes, r.loggedMinutes)))
   const weekStart = reviewPeriodStart(period, anchor)
+  // 押すとその日の今日の計画を開く。記録の無い時間がある日は、そのまま後から記録の欄を開き、記録の無い時間を候補に出す（#748）
   const openDay = (key: string) => {
     setPlannerDateKey(key)
     selectView('planner')
+    if ((review.days.find((d) => d.dateKey === key)?.unrecordedMinutes ?? 0) > 0) requestAction(OPEN_LOG_LATER_ACTION)
   }
 
   const pct = (r: number | null) => (r == null ? '—' : `${Math.round(r * 100)}%`)
@@ -203,6 +220,30 @@ export function WeekReviewCard() {
   const [sharing, setSharing] = useState(false)
   // 「予定 N 件中 M 件」の残り（記録・完了の無かった予定）。数字だけでは次に何を変えるか決められないので、開いて辿れる（#713）
   const [showMissed, setShowMissed] = useState(false)
+  // ずれやすい曜日・時間帯は直近 4 週（昨日まで）から決まるので、今の週を見ているときだけ 1 行で。数えるのは昨日までなので今日の 0 時で足りる
+  const driftCell = useMemo(
+    () => (period === 'week' && atCurrent ? worstDriftCell(getPlanDriftCells(tasks, habits, excluded, fromDateKey(todayKey))) : null),
+    [period, atCurrent, tasks, habits, excluded, todayKey],
+  )
+  const drift = driftCell
+    ? t('weekReview.driftLine', {
+        when: t('weekReview.driftWhen', {
+          // 0 = 月曜。2024-01-01 は月曜
+          weekday: format(addDays(new Date(2024, 0, 1), driftCell.weekday), 'EEEE', { locale: dateLocale }),
+          slot: t(SLOT_KEY[driftCell.slot]),
+        }),
+        plans: driftCell.plans,
+        off: driftCell.drifted + driftCell.missed,
+      })
+    : null
+  // ラベル別の行を開いたときの記録（開いたときの記録で固定し、ラベルを直しても行が消えない）
+  // 週・月を替えたら閉じる（開いた期間ごとに覚える）
+  const periodKey = `${period}|${toDateKey(anchor)}`
+  const [opened, setOpened] = useState<{ tag: string; at: string; ids: string[] } | null>(null)
+  const openLabel = opened?.at === periodKey ? opened.tag : null
+  const openLabelIds = opened?.ids ?? []
+  const setOpenLabel = (tag: string | null) =>
+    setOpened(tag == null ? null : { tag, at: periodKey, ids: logIdsForLabel(tasks, period, anchor, tag, labelOf) })
   const missedPlans = useMemo(() => review.days.flatMap((d) => d.missed.map((m) => ({ ...m, dateKey: d.dateKey }))), [review.days])
   const shareTip = review.loggedMinutes > 0 ? t('weekReview.shareImage') : t('weekReview.shareImageEmpty')
 
@@ -353,6 +394,15 @@ export function WeekReviewCard() {
         </div>
       )}
 
+      {/* 動かした・やめた予定の数と、ずれやすい曜日・時間帯（#745）。数え方はヒントで言葉に */}
+      {(review.movedPlans > 0 || review.droppedPlans > 0) && (
+        <p className="mt-2 text-xs tabular-nums text-zinc-500 dark:text-zinc-400" {...tip(t('weekReview.planChangesHint'))}>
+          {t('weekReview.planChanges', { moved: review.movedPlans, dropped: review.droppedPlans })}
+          <span className="sr-only"> {t('weekReview.planChangesHint')}</span>
+        </p>
+      )}
+      {drift && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{drift}</p>}
+
       {insightLine}
 
       <div className={`mt-4 grid gap-5 ${showLabelDiff ? 'sm:grid-cols-[1fr_15rem]' : 'sm:grid-cols-[1fr_12rem]'}`}>
@@ -498,9 +548,16 @@ export function WeekReviewCard() {
                         weekly: formatDuration(x.weekly),
                       })
                     : undefined
+                const open = openLabel === x.tag
                 return (
                   <li key={x.tag} className="text-xs">
-                    <div className="flex items-center justify-between gap-2">
+                    {/* 押すとその期間・そのラベルの記録の一覧（その場でラベルを直せる、#749） */}
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => setOpenLabel(open ? null : x.tag)}
+                      className={`-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between gap-2 rounded-md px-1.5 py-0.5 text-left ${MENU_ROW_HOVER}`}
+                    >
                       <span className="flex min-w-0 items-center gap-1.5">
                         <span className="gc-dot h-2 w-2 shrink-0 rounded-full" style={colorVars(hex)} aria-hidden />
                         <span className="truncate text-zinc-700 dark:text-zinc-300">
@@ -518,7 +575,7 @@ export function WeekReviewCard() {
                         )}
                         {showLabelDiff && <LabelDiff diff={comparison.labelDiff.get(x.tag) ?? 0} />}
                       </span>
-                    </div>
+                    </button>
                     {/* 細い進みの線: 点線の枠が予定した時間（予定が無ければ目安）、塗りが記録（日ごとの棒の予定の枠・見積もりと記録と同じ見方）。
                         予定は超えた分も見えるよう長いほうに合わせ、目安は超えたら枠いっぱいで止める。予定は枠の横に文字でも出す（色だけに頼らない） */}
                     {(x.planned || target) && (
@@ -530,6 +587,11 @@ export function WeekReviewCard() {
                             {t('weekReview.plannedRow', { time: formatDuration(x.planned) })}
                           </span>
                         ) : null}
+                      </div>
+                    )}
+                    {open && (
+                      <div className="ml-3.5 mt-1">
+                        <UntaggedLogList ids={openLabelIds} showDate stacked />
                       </div>
                     )}
                   </li>

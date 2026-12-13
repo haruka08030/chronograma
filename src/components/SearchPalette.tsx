@@ -1,7 +1,7 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTaskStore } from '../store/taskStore'
-import { searchTasks } from '../lib/searchTasks'
+import { parentTitleOf, searchTasks } from '../lib/searchTasks'
 import { openTaskDetail, openTaskMenu } from '../lib/overlays'
 import { canPickTime, openTimeSlotUnderRow, timeSlotDateKey, TIME_SLOT_MENU_WIDTH } from '../lib/timeSlotTarget'
 import { canStartTimerFor, startTimerForTask } from '../lib/timerDrop'
@@ -157,6 +157,8 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
             const selected = task.id === current?.id
             const listName = lists.find((l) => l.id === task.listId)?.name
             const date = taskPlacementDate(task)
+            // サブタスクはリストの名前の代わりに親の題名
+            const parentTitle = parentTitleOf(task, tasks)
             return (
               // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- キーは入力欄の ↑↓・Enter（aria-activedescendant）で扱う
               <div
@@ -178,8 +180,11 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
                 >
                   {task.title}
                 </span>
-                <span className={`flex-shrink-0 truncate ${META_TEXT}`}>
-                  {[listName !== undefined ? displayListName(task.listId, listName) : null, date ? df.shortDateWeekday(date) : null]
+                <span className={`max-w-[50%] flex-shrink-0 truncate ${META_TEXT}`}>
+                  {[
+                    parentTitle ?? (listName !== undefined ? displayListName(task.listId, listName) : null),
+                    date ? df.shortDateWeekday(date) : null,
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
                 </span>

@@ -56,6 +56,11 @@
 | [`050_habit_ended_on.sql`](050_habit_ended_on.sql) | 習慣をやめた日 `habits.ended_on`（date。アーカイブ・ゴミ箱へ入れた日で、この日から先は予定の日にしない。どちらでもなければ null）。前からアーカイブ・ゴミ箱にある行は、入れた時刻を通知の端末のタイムゾーン（無ければ UTC）の日付にして入れる |
 | [`051_vague_logs.sql`](051_vague_logs.sql) | 「なんとなく」の記録 `tasks.is_vague`（not null、既定 false。記録で睡眠でない行だけ true `tasks_is_vague_check`）と、「なんとなく」にしたタイマーの始めた時刻 `user_active_timer.vague_for`（`started_at` と同じときだけ「なんとなく」。列を知らない前の版のアプリが別のタイマーを始めると合わなくなる） |
 | [`052_drop_vague_logs.sql`](052_drop_vague_logs.sql) | 「なんとなく」をやめる: `is_vague` の記録をゴミ箱に入れて印を下ろし、`vague_for` を空にする。前の版のアプリが送るので列は残す（今のアプリは `is_vague` に false だけを書き、true の行が届いたらゴミ箱に入れて読む） |
+| [`053_api_tokens.sql`](053_api_tokens.sql) | 個人用アクセストークン `api_tokens`（Edge Function `agent`。平文は持たず SHA-256 のハッシュと先頭 8 文字 `prefix`、取り消しは `revoked_at`）。クライアント向けポリシーなし。同時に使えるのは 1 人 10 本（トリガー `enforce_api_token_limit`、`api_token_limit_exceeded`）、取り消したものも含めて 100 行（`enforce_row_limit`） |
+| [`054_someday_months.sql`](054_someday_months.sql) | いつかの行きやすい月 `tasks.someday_months`（`smallint[]`。1〜12・重複なし・空にしない、null は「いつでも」。check は関数 `someday_months_valid`）。いつかのリストのルートの行だけで、ほかのリストへ移す・予定にして To-Do にするとアプリが外す。列を含まない古いアプリの upsert では消えない |
+| [`055_api_token_scope.sql`](055_api_token_scope.sql) | API トークンの権限 `api_tokens.scope`（`read` 読むだけ / `write` 追加・変更・完了も。既定は `read`、`053` で作った行は `write`） |
+| [`056_timer_habit_id.sql`](056_timer_habit_id.sql) | 習慣の ▶ で始めたタイマーの習慣 `user_active_timer.habit_id`（null は習慣からではない。止めた記録の `tasks.habit_id` になる）。列を知らない前の版のアプリが別のタイマーを始めた・止めたときは、トリガー `user_active_timer_clear_habit_id` が null にする（`028` の `ends_at` と同じ） |
+| [`057_habit_sort_order.sql`](057_habit_sort_order.sql) | 習慣の並び順 `habits.sort_order`（小さいほど上。null はまだ並べ替えていない。列を知らない前の版のアプリは送らないので今の値のまま） |
 
 テーブル（最新の形）:
 
@@ -78,6 +83,7 @@
 | `push_subscriptions` | Web Push の端末ごとの購読と通知設定（朝のまとめ・予定の前・締切の前・記録の確認・タイマーの止め忘れ）。送信は Edge Function `daily-reminders`。止め忘れの列（`timer_started_at` / `timer_title`）と「あと何分」の終わり（`timer_ends_at`）は `user_active_timer` の写し（`019` / `028`）。`timer_end_notified_for` は時間の通知を送った終わり |
 | `google_oauth` | Google カレンダーのリフレッシュトークン（暗号化して保存、`_shared/secretBox.ts`）。クライアント向けポリシーなし（Edge Function `google-calendar` が service_role で読み書き） |
 | `notion_connection` | Notion の統合トークン（暗号化して保存）と対象データベース。クライアント向けポリシーなし（Edge Function `notion` が service_role で読み書き） |
+| `api_tokens` | 個人用アクセストークン（`053`）。表にはハッシュと prefix だけ。クライアント向けポリシーなし（発行・一覧・取り消しは Edge Function `agent` がログインの JWT を確かめて service_role で行う） |
 | `edge_rate_limits` | Edge Function の呼び出し回数（利用者ごと・機能ごとの固定の時間枠）。クライアント向けポリシーなし。数えるのは `hit_rate_limit`（service_role だけが呼べる） |
 | `canvas_connection` | Canvas LMS のアクセストークン・フィードの URL（どちらも暗号化して保存）と学校の URL（学校ごとに 1 行、主キー `(user_id, id)`、`id` はホスト名）。クライアント向けポリシーなし（Edge Function `canvas` が service_role で読み書き） |
 | `sync_tombstones` | 消えた行の印（`lists` / `list_sections` / `tasks` / `habits`）。印があれば、その行はいまサーバーに無い。書くのはトリガーだけ、端末は読むだけ。1 人 50,000 件まで（超えたら古い印から消す）、30 日より古い印は毎日消す（`010`）。アカウントの削除では Edge Function `account` が先に消す |

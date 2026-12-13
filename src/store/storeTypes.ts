@@ -1,4 +1,5 @@
 /** ストア（`taskStore.ts`）の状態と操作の型。中身は `slices/*.ts` に分けて書く */
+import type { GoogleCalendarInfo } from '../lib/googleCalendars'
 import type { SleepPrefs } from '../lib/sleepPrefs'
 import type { SleepPlan, SleepSchedule } from '../lib/sleepSchedule'
 import type { Task } from '../types/task'
@@ -22,7 +23,7 @@ import type { DueItem } from '../lib/dues'
 import type { SeriesRule, SeriesScope } from '../lib/eventSeries'
 import type { DayMoods, Mood } from '../lib/dayMood'
 import type { CandidateView } from '../lib/plannerCandidates'
-import type { CompletedFilter, TodoFilter } from '../lib/taskFilter'
+import type { CompletedFilter, DockFilter, TodoFilter } from '../lib/taskFilter'
 import type { SyncErrorReason, SyncState } from '../types/sync'
 import type { WeekStartDay } from '../lib/weekStart'
 import type { QuickAddPrefill } from '../lib/shareTarget'
@@ -54,7 +55,7 @@ export type SmartView =
   | 'sleep'
 
 /** 設定画面を開いたときの一度きりのスクロール先（永続化しない） */
-export type SettingsScrollTarget = 'appearance' | 'account' | 'install' | 'google' | 'notion' | 'canvas'
+export type SettingsScrollTarget = 'appearance' | 'account' | 'install' | 'notifications' | 'google' | 'notion' | 'canvas'
 
 export type SortMode = 'manual' | 'dueDate' | 'priority' | 'title' | 'createdAt'
 
@@ -76,6 +77,8 @@ export interface ActiveTimer {
   taskId?: string | null
   /** 元タスクの名前の無い色。記録にそのまま付ける */
   color?: string | null
+  /** 習慣の ▶ で始めたときの習慣。記録の `habitId` にして、題名を直しても習慣と組にする（#747） */
+  habitId?: string | null
   /**
    * 「あと何分」の終わりの時刻（ISO、#290）。無い・null は終わりなし（数え上げ）。時間になっても記録は止めない。
    * 端末間で同じになる（`user_active_timer.ends_at`）
@@ -116,8 +119,10 @@ export interface TaskState {
   sectionGrouping: SectionGrouping
   /** 今日の計画の「今日やる候補」の並び順・絞り込み */
   plannerCandidateView: CandidateView
-  /** To-Do 一覧の絞り込み（優先度・見積もり。リスト・ビューをまたいで同じ） */
-  todoFilter: TodoFilter
+  /** To-Do 一覧の絞り込み（タグ・優先度・見積もり）。並び順と同じくリスト・ビュー・色ラベルごと（鍵は `sortKeyOf`、読むのは `openTodoFilter`） */
+  todoFilterByKey: Record<string, TodoFilter>
+  /** カレンダーの時間未定の To-Do の絞り込み */
+  calendarDockFilter: DockFilter
   /** 完了済みの絞り込み（リスト・ラベル・期間） */
   completedFilter: CompletedFilter
   /**
@@ -128,7 +133,6 @@ export interface TaskState {
   quickAddRequested: boolean
   /** 共有（share_target）から開いたとき、追加欄に入れておく中身。追加欄が読んだら消す */
   quickAddPrefill: QuickAddPrefill | null
-  filterTag: string | null
   /** To‑Do を色（ラベル）で絞っているときの `#RRGGBB`（大文字）。「すべて」と組み合わせて「ラベルを開いた」状態になる */
   filterColor: string | null
   /** 締切の前の通知（前日 20:00 ＋ 時刻つきは 3 時間前） */
@@ -165,6 +169,10 @@ export interface TaskState {
   googleCanWrite: boolean
   /** 何度送っても Google に送れなかったアプリの予定の数（`lib/googlePushQueue.ts`） */
   googlePushFailed: number
+  /** Google のカレンダーの一覧（#730、`lib/googleCalendars.ts`）。最後に取れたもの。端末だけ（保存しない） */
+  googleCalendars: GoogleCalendarInfo[]
+  /** 共有された・登録したカレンダーも読める許可か。分からなければ null（前の許可なら設定に「もう一度接続する」） */
+  googleFullAccess: boolean | null
 
   activeTimer: ActiveTimer | null
   /** 手元でタイマーを始めた・止めた時刻（端末間でどちらに合わせるかを比べる、`timerSync.ts`）。同期で届いた変更では付けない */
@@ -289,7 +297,8 @@ export interface TaskState {
   /** 分類を追加（色は空いているものを自動で）。既にあれば何もしない */
   /** 分類を候補に足す。色（24 色のキーか `#RRGGBB`）を省くとまだ使っていない色 */
   addLogCategory: (name: string, color?: CategoryColorKey | string) => void
-  moveLogCategory: (name: string, delta: -1 | 1) => void
+  /** ラベルを `delta` だけ離れたラベルと入れ替える（ナビは出ていないラベルを飛ばすので 1 とは限らない） */
+  moveLogCategory: (name: string, delta: number) => void
   /**
    * ラベル（Google カレンダーのラベル編集と同じ）をまとめて保存する。Undo は 1 段。
    * - `from` は元の名前（新しい行は null）。名前を変えると記録も付け替える
@@ -313,7 +322,6 @@ export interface TaskState {
   selectListSection: (listId: string, sectionId: string) => void
   clearSectionScrollTarget: () => void
   /** リストを開いてタグで絞る（サイドバーの Canvas の科目タグ） */
-  selectListTag: (listId: string, tag: string) => void
   setCalendarMode: (mode: CalendarMode) => void
   setSelectedCalendarDateKey: (key: string) => void
   setPlannerDateKey: (key: string) => void
@@ -325,13 +333,16 @@ export interface TaskState {
   /** 今日やる候補の並び順・絞り込みを変える（渡した項目だけ） */
   setPlannerCandidateView: (patch: Partial<CandidateView>) => void
   /** To-Do 一覧の絞り込みを変える（渡した項目だけ） */
+  /** 開いているリスト・ビューの絞り込みを替える */
   setTodoFilter: (patch: Partial<TodoFilter>) => void
+  setCalendarDockFilter: (patch: Partial<DockFilter>) => void
   /** 完了済みの絞り込みを変える（渡した項目だけ） */
   setCompletedFilter: (patch: Partial<CompletedFilter>) => void
   /** 追加欄を開いてフォーカスする。`prefill` があれば欄に入れておく（足すのは利用者が確かめてから） */
   requestQuickAdd: (prefill?: QuickAddPrefill | null) => void
   clearQuickAddRequest: () => void
-  setFilterTag: (tag: string | null) => void
+  /** 行のタグを押した: 開いている一覧をそのタグで絞る（検索結果から押したら検索を抜ける） */
+  filterByTag: (tag: string) => void
   /** To‑Do の色ラベルを開く（「すべて」をその色で絞る） */
   selectColor: (hex: string) => void
 
@@ -346,6 +357,10 @@ export interface TaskState {
   setGoogleConnectionError: (error: string | null) => void
   setGoogleReconnectNeeded: (needed: boolean) => void
   setGoogleCanWrite: (canWrite: boolean) => void
+  /** カレンダーの一覧と許可（取れたときだけ） */
+  setGoogleCalendars: (calendars: GoogleCalendarInfo[], fullAccess: boolean | null) => void
+  /** カレンダーを出す・出さない（`addons.googleCalendars`。Google のチェックと同じにしたら覚えない） */
+  setGoogleCalendarShown: (calendarId: string, shown: boolean) => void
   setGooglePushFailed: (count: number) => void
 
   /** 足した習慣の id を返す */
@@ -390,6 +405,8 @@ export interface TaskState {
   /** ゴミ箱から完全に削除 */
   permanentlyDeleteHabits: (ids: string[]) => void
   /** 今日の計画・一覧・タイムライン・統計から外す（達成日は残す）。「元に戻す」付きのトースト */
+  /** 同じまとまり（使用中の習慣・ルーティン・アーカイブ）の中で `delta` だけ上（-）・下（+）へ（#753） */
+  moveHabit: (id: string, delta: number) => void
   archiveHabit: (id: string) => void
   /** 寝る時間の習慣を睡眠に移す（#653）: 習慣の時間を睡眠の予定に、その記録を睡眠に直し、習慣はアーカイブ。⌘Z で 1 回で戻す */
   moveHabitToSleep: (id: string) => void
@@ -426,8 +443,10 @@ export interface TaskState {
     endDate?: string | null,
     /** 名前の無い色（To-Do の色を引き継ぐとき）。あれば分類は推定しない */
     color?: string | null,
-    /** 元の To-Do（記録の候補から To-Do を選んだとき）。統計の「見積もりと記録」に入る */
+    /** 元の To-Do・予定（▶・✓・記録の候補から作ったとき）。統計の「見積もりと記録」・計画どおりの突き合わせに入る */
     sourceTaskId?: string | null,
+    /** 元の習慣（よく使う記録のチップで習慣の記録を続けたとき）。題名を直しても習慣と組にする */
+    habitId?: string | null,
   ) => string
   /**
    * 睡眠（寝た時刻・起きた時刻、起きた日）を入れる。`id` を渡せばその睡眠を直す。
@@ -446,7 +465,13 @@ export interface TaskState {
   /** 止めたばかりの睡眠のタイマーを戻す（トーストの「元に戻す」）。ほかで寝ると押していれば戻さない */
   restoreCancelledSleep: () => boolean
   /** 記録を開始。既に走っていれば先にそれを記録として閉じる（黙って捨てない） */
-  startTimer: (title: string, tags?: string[], taskId?: string | null, color?: string | null, options?: { minutes?: number | null }) => void
+  startTimer: (
+    title: string,
+    tags?: string[],
+    taskId?: string | null,
+    color?: string | null,
+    options?: { minutes?: number | null; habitId?: string | null },
+  ) => void
   /** 動いているタイマーの「あと何分」の終わり（ISO）を付ける・選び直す。null で外す（数え上げに戻す）。#290 */
   setTimerEnd: (endsAt: string | null) => void
   /** 動いているタイマーの題名・ラベルを直す（止めた記録にそのまま入る）。空の題名は無視。ラベルを選び直したら元の To-Do の色は外す */
@@ -469,6 +494,8 @@ export interface TaskState {
   finishOnboarding: () => void
   /** 3 ステップをやり終えて案内を閉じる（終えたあとの誘いを出せるようにする） */
   completeOnboarding: () => void
+  /** はじめの案内を出し直す（前に使った端末で、データの無い新しいアカウントに初めて同期したとき） */
+  restartOnboarding: () => void
   dismissInstallNudge: () => void
   dismissHint: (id: string) => void
   dismissSignInNudge: () => void
@@ -495,6 +522,8 @@ export interface TaskState {
     sessionTaskIds?: ReadonlySet<string>,
   ) => { kind: 'added' | 'removed'; taskId: string } | null
   /** 予定の名前と科目をつなぐ（同じ名前の予定はみな同じ科目）。`course` が '' なら「つながない」 */
+  /** 授業（その名前の予定すべて）の科目のタグを付け替え、名前のつながりも同じにする（#760）。空は「つながない」 */
+  setCourseTag: (eventTitle: string, course: string) => void
   setCourseLink: (eventTitle: string, course: string) => void
   /** やらなかった予定を足す（もう持っている予定はそのまま） */
   addSkippedEvents: (events: SkippedEvent[]) => void
@@ -538,9 +567,14 @@ export interface TaskState {
   setCourseAbsenceLimit: (termId: string, title: string, limit: number | null) => void
   /** 学期に授業を足す（「授業を追加」。時間割・LMS に無くても並ぶ） */
   addCourse: (termId: string, title: string) => void
-  /** 追加した授業の名前を直す（欠席・休める回数も新しい名前に移す） */
+  /**
+   * 授業の時間（曜日・開始〜終了）ごとに、学期の間の毎週の予定を作る（#518。時間割のマスと同じ `addTimetableClass`。時限に合わなくてもよい）。
+   * 授業は学期の授業の一覧にも入る。作った回の数を返す
+   */
+  addCourseTimes: (termId: string, title: string, slots: { weekday: number; startTime: string; endTime: string }[]) => number
+  /** 追加した授業の名前を直す（欠席・休める回数・授業の時間の毎週の予定も新しい名前に移す） */
   renameAddedCourse: (from: string, to: string) => void
-  /** 授業を学期の一覧から外す（欠席・休める回数も消す。Canvas・Moodle の科目は外した印を付ける。⌘Z で戻せる） */
+  /** 授業を学期の一覧から外す（欠席・休める回数も消す。授業の時間の毎週の予定は今日から後の回をゴミ箱へ。Canvas・Moodle の科目は外した印を付ける。⌘Z で戻せる） */
   removeCourse: (termId: string, title: string, lms: boolean) => void
   /** 時間割の設定を保存する（同じ中身なら何もしない） */
   saveTimetable: (timetable: Timetable) => void
@@ -591,6 +625,8 @@ export interface TaskState {
     /** 「元に戻す」トーストに出す文（ドラッグで動かしたときなど、変わったことが目に入りにくいとき） */
     label?: ToastText,
   ) => void
+  /** 繰り返しの To-Do をこの回だけ飛ばし、行を次の回の日付にする（#739） */
+  skipRecurrence: (id: string, label?: ToastText) => void
   /** 予定日をまとめて付け替える（持ち越し・明日へ回す）。時刻はクリアし、Undo は 1 段 */
   rescheduleTasks: (ids: string[], dateKey: string, label?: ToastText) => void
   /** まとめて書き換える。`label` を渡すと「元に戻す」トーストに出す（何件に何をしたか） */
@@ -616,6 +652,8 @@ export interface TaskState {
   promoteToPlanned: (id: string, dateKey: string) => void
   /** いつかの段を変える（#221）。`dream` は夢、`wish` はやりたい。ルートの行だけ（一歩＝子は段を持たない） */
   setSomedayTier: (ids: string[], tier: 'dream' | 'wish') => void
+  /** いつかの行きやすい月（#733）。null・空・12 か月ぜんぶは「いつでも」（項目ごと外す） */
+  setSomedayMonths: (id: string, months: number[] | null) => void
   /** ゴミ箱から復元（対象と全子孫の deletedAt をクリア） */
   restoreDeletedTask: (id: string) => void
   /** ゴミ箱からまとめて復元（2 件以上なら件数のトースト）。Undo は 1 段 */

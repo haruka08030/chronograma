@@ -23,6 +23,10 @@ export interface CalendarEvent {
    * そのとき start / end / date / startTime / endTime は自分の時間
    */
   held?: { start: string; end: string }
+  /** primary 以外のカレンダーの予定だけ。そのカレンダーの ID（#730、`lib/googleCalendars.ts`。`id` は「カレンダー ID / 予定 ID」） */
+  calendarId?: string
+  /** 空き時間だけ見えるカレンダーの予定（題名は「予定あり」） */
+  busy?: boolean
   /** Google カレンダーで開くリンク */
   htmlLink?: string
   /** 繰り返し予定のシリーズ ID（色を「すべての繰り返し」に付けるとき用） */

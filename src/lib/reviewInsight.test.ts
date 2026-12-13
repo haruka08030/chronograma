@@ -52,6 +52,8 @@ const day = (dateKey: string, over: Partial<WeekReviewDay> = {}): WeekReviewDay 
   followed: 0,
   unplannedMinutes: 0,
   missed: [],
+  movedPlans: 0,
+  droppedPlans: 0,
   ...over,
 })
 
@@ -70,6 +72,8 @@ const review = (over: Partial<WeekReview> = {}): WeekReview => ({
   labelPlans: [],
   unplanned: [],
   unplannedMinutes: 0,
+  movedPlans: 0,
+  droppedPlans: 0,
   ...over,
 })
 

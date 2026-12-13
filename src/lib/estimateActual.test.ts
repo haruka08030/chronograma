@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Task } from '../types/task'
 import { TASK_DEFAULTS } from './taskDefaults'
-import { adjustedMinutes, estimateBias, getEstimateRows, loggedMinutesByTask, loggedMinutesForTask } from './estimateActual'
+import { adjustedMinutes, estimateBias, estimateScale, getEstimateRows, loggedMinutesByTask, loggedMinutesForTask } from './estimateActual'
 
 const task = (id: string, over: Partial<Task> = {}): Task =>
   ({
@@ -208,6 +208,13 @@ describe('estimateBias（見積もりのクセ、#417）', () => {
   ]
   const many = (n: number, est: number, logged: number, over: Partial<Task> = {}) =>
     Array.from({ length: n }, (_, i) => sample(`${over.labelId ?? 'none'}-${est}-${logged}-${i}`, est, logged, over)).flat()
+
+  it('estimateScale: くせが出たら倍率を掛け（15 分単位）、出ない間は見積もりのまま（#742）', () => {
+    const scale = estimateScale(many(5, 60, 90, { labelId: 'hw' }), new Set(), TODAY)
+    expect(scale({ estimateMinutes: 40, labelId: 'hw' })).toEqual({ minutes: 60, ratio: 1.5 })
+    expect(estimateScale([], new Set(), TODAY)({ estimateMinutes: 40 })).toEqual({ minutes: 40, ratio: null })
+    expect(scale({ estimateMinutes: null })).toEqual({ minutes: 0, ratio: null })
+  })
 
   it('ラベルに 5 件以上あれば、そのラベルの中央値', () => {
     const tasks = many(5, 60, 90, { labelId: 'hw' })

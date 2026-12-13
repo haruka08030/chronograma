@@ -4,8 +4,6 @@
  * 夢だけを `somedayTier: 'dream'` で持ち、持たないものはやりたい。一歩（子）のある夢はタイルに次の一歩と進み具合を出す
  */
 import type { Task } from '../types/task'
-import { compareByOrder } from './orderCompare'
-import { isActiveTask } from './taskLifecycle'
 
 export type SomedayTier = 'dream' | 'wish'
 
@@ -26,11 +24,6 @@ export function splitSomeday(active: readonly Task[], sectionId: string | null):
   return { dreams: rows.filter((t) => somedayTierOf(t) === 'dream'), wishes: rows.filter((t) => somedayTierOf(t) === 'wish') }
 }
 
-/** 夢のタイルに出す次の一歩の日付（予定の日、無ければ締切の日）。一歩が無い・日付が無ければ null */
-export function stepDateKey(step: Pick<Task, 'scheduledDate' | 'dueDate'> | null): string | null {
-  return step ? (step.scheduledDate ?? step.dueDate ?? null) : null
-}
-
 export function somedayTierOf(task: Pick<Task, 'somedayTier'>): SomedayTier {
   return task.somedayTier === 'dream' ? 'dream' : 'wish'
 }
@@ -49,21 +42,8 @@ export function withSomedayTier<T extends Task>(t: T, tier: SomedayTier | 'dream
   return rest
 }
 
-/**
- * 夢の一歩（夢の下の子と、予定にして To-Do になった一歩 `dreamId`、#430）と進み具合（済んだ一歩 / 全部）。一歩が無ければ null。
- * 次の一歩は、予定にした済んでいない一歩（日付の早い順）を先に、無ければ夢の下の並び順で最初の済んでいない子。
- * 予定にした一歩は、済んでアーカイブしても数える（消したものは数えない）
- */
-export function dreamSteps(tasks: readonly Task[], dreamId: string): { next: Task | null; done: number; total: number } | null {
-  const children = tasks.filter((t) => t.parentId === dreamId && isActiveTask(t)).sort(compareByOrder)
-  const linked = tasks
-    .filter((t) => t.dreamId === dreamId && !t.deletedAt && t.parentId !== dreamId)
-    .sort((a, b) => (stepDateKey(a) ?? '9999').localeCompare(stepDateKey(b) ?? '9999') || compareByOrder(a, b))
-  const steps = [...linked, ...children]
-  if (steps.length === 0) return null
-  const done = steps.filter((t) => t.completed).length
-  return { next: steps.find((t) => !t.completed) ?? null, done, total: steps.length }
-}
+/** 夢の一歩と進み具合・次の一歩の日付。Edge Function `agent` と同じ関数（`supabase/functions/_shared/somedaySteps.ts`） */
+export { dreamSteps, stepDateKey } from '../../supabase/functions/_shared/somedaySteps.ts'
 
 /** 夢の一歩だった To-Do の、元の夢（いつかのリストで消していない夢のときだけ）。行に夢の名前を添えるのに使う */
 export function dreamOfStep(tasks: readonly Task[], step: Pick<Task, 'dreamId'>, somedayListIds: ReadonlySet<string>): Task | null {
@@ -83,6 +63,18 @@ export function withDreamId<T extends Task>(t: T, dreamId: string | null | undef
   if (!('dreamId' in t)) return t
   const rest = { ...t }
   delete rest.dreamId
+  return rest
+}
+
+/**
+ * いつかの中だけの項目（段・行きやすい月）を外した形。ほかのリストへ移す・予定にして To-Do になるときに使う。
+ * 持っていなければ同じ行を返す
+ */
+export function withoutSomedayFields<T extends Task>(t: T): T {
+  if (!('somedayTier' in t) && !('somedayMonths' in t)) return t
+  const rest = { ...t }
+  delete rest.somedayTier
+  delete rest.somedayMonths
   return rest
 }
 

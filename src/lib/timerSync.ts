@@ -51,6 +51,7 @@ export function normalizeActiveTimer(raw: unknown): ActiveTimer | null {
     tags: Array.isArray(x.tags) ? x.tags.filter((t): t is string => typeof t === 'string') : [],
     taskId: typeof x.taskId === 'string' ? x.taskId : null,
     color: typeof x.color === 'string' ? x.color : null,
+    ...(typeof x.habitId === 'string' && x.habitId ? { habitId: x.habitId } : {}),
     ...(endsAt ? { endsAt } : {}),
   }
 }
@@ -58,7 +59,7 @@ export function normalizeActiveTimer(raw: unknown): ActiveTimer | null {
 // 終わりを選び直しただけでも違うタイマーとして送る・取り込む（どの端末でも同じ残り時間になる）
 const timerKey = (t: ActiveTimer | null) => {
   const n = normalizeActiveTimer(t)
-  return n ? JSON.stringify([n.startedAt, n.taskTitle, n.tags, n.taskId, n.color, n.endsAt ?? null]) : ''
+  return n ? JSON.stringify([n.startedAt, n.taskTitle, n.tags, n.taskId, n.color, n.endsAt ?? null, n.habitId ?? null]) : ''
 }
 
 export const sameActiveTimer = (a: ActiveTimer | null, b: ActiveTimer | null) => timerKey(a) === timerKey(b)
@@ -111,6 +112,8 @@ interface ActiveTimerRow {
   tags: unknown
   task_id: string | null
   color: string | null
+  /** 習慣の ▶ で始めたときの習慣（`056`、#747） */
+  habit_id?: string | null
   /** 「あと何分」の終わり（`028`、#290）。null は終わりなし */
   ends_at?: string | null
   updated_at: string
@@ -120,7 +123,7 @@ interface ActiveTimerRow {
 export async function fetchActiveTimer(supabase: SupabaseClient, userId: string): Promise<RemoteActiveTimer | null | { error: string }> {
   const { data, error } = await supabase
     .from('user_active_timer')
-    .select('started_at, task_title, tags, task_id, color, ends_at, updated_at')
+    .select('started_at, task_title, tags, task_id, color, habit_id, ends_at, updated_at')
     .eq('user_id', userId)
     .maybeSingle()
   if (error) return { error: error.message }
@@ -135,6 +138,7 @@ export async function fetchActiveTimer(supabase: SupabaseClient, userId: string)
           tags: row.tags,
           taskId: row.task_id,
           color: row.color,
+          habitId: row.habit_id ?? null,
           endsAt: row.ends_at ?? null,
         })
   return { timer, updatedAt: String(row.updated_at) }
@@ -157,6 +161,7 @@ export function pushActiveTimer(
       tags: t?.tags ?? [],
       task_id: t?.taskId ?? null,
       color: t?.color ?? null,
+      habit_id: t?.habitId ?? null,
       ends_at: t?.endsAt ?? null,
       updated_at: value.updatedAt,
     },

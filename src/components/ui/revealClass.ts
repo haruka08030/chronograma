@@ -7,6 +7,13 @@
 export const REVEAL_ON_HOVER =
   '[@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100'
 
+/**
+ * 名前の変更・削除・並べ替えのように、ふだんから「ここでできる」と見えていてほしい操作。
+ * マウスの画面でも薄く出しておき、行に乗せる・キーで入ると濃くする（乗せないと見えない操作を作らない）。タッチでは常に濃く出す
+ */
+export const FAINT_UNTIL_HOVER =
+  '[@media(hover:hover)]:opacity-40 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100'
+
 /** `group/row` の行用（今日の計画の行など、内側に別の `group` がある行） */
 export const REVEAL_ON_ROW_HOVER =
   '[@media(hover:hover)]:opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100'

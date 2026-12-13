@@ -58,6 +58,7 @@ export function timerLogTask(timer: ActiveTimer, endedAt: string, tasks: readonl
         tags: timer.tags,
         color: timer.color ?? null,
         sourceTaskId: timer.taskId ?? null,
+        habitId: timer.habitId ?? null,
       },
       maxOrder + 1,
     ),
@@ -75,7 +76,7 @@ export function createTimeLogsSlice({ set, get, undo }: SliceContext): TimeLogsA
       pushUndo()
       set((s) => completedRecordPatch(s, { title, dueDate, startTime, endTime, color }, logColorNames()))
     },
-    addTimeLog: (title, date, startTime, endTime, tags, description, endDateArg, color, sourceTaskId) => {
+    addTimeLog: (title, date, startTime, endTime, tags, description, endDateArg, color, sourceTaskId, habitId) => {
       const maxOrder = Math.max(0, ...get().tasks.map((t) => t.order))
       const endDate = endDateArg !== undefined && endDateArg !== null && endDateArg !== date ? endDateArg : null
       const made = makeTask(
@@ -91,6 +92,7 @@ export function createTimeLogsSlice({ set, get, undo }: SliceContext): TimeLogsA
           tags: color ? (tags ?? []) : withInferredCategory(tags ?? [], get(), title, { taskId: sourceTaskId }),
           color: color ?? null,
           sourceTaskId: sourceTaskId ?? null,
+          habitId: habitId ?? null,
         },
         maxOrder + 1,
       )
@@ -197,6 +199,7 @@ export function createTimeLogsSlice({ set, get, undo }: SliceContext): TimeLogsA
           tags: color ? (tags ?? []) : withInferredCategory(tags ?? [], get(), title, { taskId }),
           taskId: taskId ?? null,
           color: color ?? null,
+          ...(options?.habitId ? { habitId: options.habitId } : {}),
           ...(endsAt ? { endsAt } : {}),
         },
         completePromptTaskId: null,
@@ -304,6 +307,8 @@ export function createTimeLogsSlice({ set, get, undo }: SliceContext): TimeLogsA
             color: timer.color ?? null,
             // 元の To-Do・予定を覚える（止めたあとに題名を直しても、計画どおりかの突き合わせで元の予定と組にする）
             sourceTaskId: timer.taskId ?? null,
+            // 習慣の ▶ なら習慣（題名ではなくこの印で習慣と組にする）
+            habitId: timer.habitId ?? null,
           },
           maxOrder + 1,
         ),
@@ -335,7 +340,7 @@ export function createTimeLogsSlice({ set, get, undo }: SliceContext): TimeLogsA
       get().asOneUndo(() => {
         const { timeLogTagPresets, logCategoryColors } = get()
         const label = logLabelFromTask(task, timeLogTagPresets, logCategoryColors)
-        get().addTimeLog(task.title, date, task.startTime!, end, label.tags, undefined, null, label.color)
+        get().addTimeLog(task.title, date, task.startTime!, end, label.tags, undefined, null, label.color, task.id)
         get().toggleTask(task.id)
       })
     },

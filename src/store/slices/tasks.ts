@@ -1,5 +1,6 @@
 /** タスクの追加・完了・編集・一括操作・ゴミ箱・アーカイブ */
-import { somedayTierOf, withDreamId, withSomedayTier } from '../../lib/somedayTier'
+import { somedayTierOf, withDreamId, withoutSomedayFields, withSomedayTier } from '../../lib/somedayTier'
+import { withSomedayMonths } from '../../lib/somedayMonths'
 import { isHabitDeleted } from '../../types/habit'
 import { isEventTask, type Task } from '../../types/task'
 import { INBOX_ID, TRASH_KEEP_DAYS } from '../storeConstants'
@@ -12,7 +13,7 @@ import {
   patchChangesTask,
   takenTogetherIds,
 } from '../taskHelpers'
-import { toggleTaskCompletion } from '../taskRecurrence'
+import { skipOccurrence, toggleTaskCompletion } from '../taskRecurrence'
 import { toggleChecklistTree } from '../../lib/listTree'
 import type { TaskState } from '../storeTypes'
 import type { SliceContext } from './sliceTypes'
@@ -35,6 +36,7 @@ type TasksActions = Pick<
   | 'uncheckTasks'
   | 'promoteToPlanned'
   | 'setSomedayTier'
+  | 'setSomedayMonths'
   | 'deleteTasks'
   | 'restoreDeletedTask'
   | 'restoreDeletedTasks'
@@ -43,6 +45,7 @@ type TasksActions = Pick<
   | 'discardBlankTask'
   | 'emptyDeleted'
   | 'purgeExpiredDeleted'
+  | 'skipRecurrence'
   | 'archiveTask'
   | 'archiveTasks'
   | 'unarchiveTask'
@@ -147,6 +150,12 @@ export function createTasksSlice({ set, get, undo }: SliceContext): TasksActions
         const tasks = toggleByListKind(s, id, at ?? new Date().toISOString())
         return tasks ? { tasks } : s
       })
+    },
+    skipRecurrence: (id, label) => {
+      const tasks = skipOccurrence(get().tasks, id, new Date().toISOString())
+      if (!tasks) return
+      pushUndo(label)
+      set({ tasks })
     },
     updateTask: (id, patch, label) => {
       const s0 = get()
@@ -284,20 +293,17 @@ export function createTasksSlice({ set, get, undo }: SliceContext): TasksActions
             if (!family.has(t.id)) return t
             if (t.id === id) {
               // 「中国語」の下の「HSK 合格」だけを予定にしたら、未分類では 1 件のタスクとして出す
-              // To-Do になったら、いつかの段（夢）は外す
+              // To-Do になったら、いつかの段（夢）と行きやすい月は外す
               return withDreamId(
-                withSomedayTier(
-                  {
-                    ...t,
-                    listId: INBOX_ID,
-                    sectionId: null,
-                    parentId: null,
-                    order: maxOrder + 1,
-                    scheduledDate: dateKey,
-                    updatedAt: now,
-                  },
-                  null,
-                ),
+                withoutSomedayFields({
+                  ...t,
+                  listId: INBOX_ID,
+                  sectionId: null,
+                  parentId: null,
+                  order: maxOrder + 1,
+                  scheduledDate: dateKey,
+                  updatedAt: now,
+                }),
                 dreamId ?? t.dreamId,
               )
             }
@@ -368,6 +374,15 @@ export function createTasksSlice({ set, get, undo }: SliceContext): TasksActions
           return o === undefined || o === t.order ? t : { ...t, order: o, updatedAt: now }
         }),
       }))
+    },
+    setSomedayMonths: (id, months) => {
+      const cur = get().tasks.find((t) => t.id === id)
+      if (!cur) return
+      const next = withSomedayMonths(cur, months)
+      if (next === cur) return
+      pushUndo()
+      const now = new Date().toISOString()
+      set((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...withSomedayMonths(t, months), updatedAt: now } : t)) }))
     },
     deleteTasks: (ids, label) => {
       if (ids.length === 0) return

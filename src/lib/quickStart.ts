@@ -28,6 +28,8 @@ export interface ResumeSeed {
   tags: string[]
   taskId: string | null
   color: string | null
+  /** 前回が習慣の記録なら、その習慣 */
+  habitId: string | null
 }
 
 /** 記録の終わり（日付が変わる記録は終わりの日）。並べ替え用 */
@@ -49,6 +51,7 @@ export function lastLogSeed(tasks: readonly Task[]): ResumeSeed | null {
     tags: last.category ? [last.category] : [],
     taskId: source && isActiveTask(source) ? source.id : null,
     color: last.color ?? null,
+    habitId: last.habitId ?? null,
   }
 }
 
@@ -59,7 +62,7 @@ export function runQuickStart(store: Pick<TaskState, 'tasks' | 'startTimer'> & {
   if (store.activeTimer) return { kind: 'running', title: store.activeTimer.taskTitle }
   const seed = lastLogSeed(store.tasks)
   if (!seed) return { kind: 'none' }
-  store.startTimer(seed.title, seed.tags, seed.taskId, seed.color)
+  store.startTimer(seed.title, seed.tags, seed.taskId, seed.color, seed.habitId ? { habitId: seed.habitId } : undefined)
   return { kind: 'started', title: seed.title }
 }
 

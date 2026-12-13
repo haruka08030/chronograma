@@ -182,4 +182,35 @@ describe('追加機能「学校」の学期と授業（#503・#622）', () => {
     render(<GoogleEventPopover eventId="g1" anchor={anchor} onClose={() => {}} />)
     expect(screen.queryByText(/^欠席 \d/)).toBeNull()
   })
+
+  it('授業を足すときに曜日・時刻を入れると、時限に関係なく学期の間の毎週の予定になり、授業のページで外せる（#518）', async () => {
+    const user = userEvent.setup()
+    const today = appTodayKey()
+    useTaskStore.setState({
+      addons: { ...DEFAULT_ADDONS, enabled: { school: true }, school: { terms: [emptyTerm('t1', termAroundToday(today), '後期')] } },
+    })
+    render(<AddonsView />)
+    await user.click(screen.getByRole('button', { name: '学校' }))
+    await user.click(screen.getByRole('button', { name: '授業を追加' }))
+    const dialog = screen.getByRole('dialog', { name: '授業を追加' })
+    expect(within(dialog).getByText(/Google カレンダーに授業がある人は空のままに/)).toBeTruthy()
+    await user.type(within(dialog).getByLabelText('授業の名前'), '統計学')
+    await user.click(within(dialog).getByRole('button', { name: '時間を追加' }))
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: '曜日' }), '3')
+    await user.click(within(dialog).getByRole('combobox', { name: '始まり' }))
+    await user.click(screen.getByRole('option', { name: /^13:00/ }))
+    expect(within(dialog).getByText(/の間、毎週$/)).toBeTruthy()
+    await user.click(within(dialog).getByRole('button', { name: '保存' }))
+
+    const events = S().tasks.filter((t) => t.kind === 'event' && !t.deletedAt)
+    expect(events.length).toBeGreaterThan(0)
+    expect(events.every((t) => t.title === '統計学' && t.startTime === '13:00' && fromDateKey(t.scheduledDate!).getDay() === 3)).toBe(true)
+    expect(term0().courses).toEqual(['統計学'])
+
+    // 授業のページに時間が出て、外すと今日から後の回がゴミ箱へ
+    await user.click(within(screen.getByRole('list', { name: '授業' })).getByRole('button', { name: /^統計学欠席/ }))
+    const remove = screen.getByRole('button', { name: /^水 13:00–\d\d:\d\d を外す（今日から後の回）$/ })
+    await user.click(remove)
+    expect(S().tasks.filter((t) => t.kind === 'event' && !t.deletedAt && t.scheduledDate! >= today)).toHaveLength(0)
+  })
 })

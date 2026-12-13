@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest'
 import { authLinkErrorKey, parseAuthLinkError } from './authLinkError'
 
 describe('parseAuthLinkError', () => {
@@ -26,5 +27,25 @@ describe('authLinkErrorKey', () => {
 
   it('explains a cancelled or failed Google sign-in as such', () => {
     expect(authLinkErrorKey('access_denied', true)).toBe('account.googleFailed')
+  })
+})
+
+describe('takeOAuthSignInReturn', () => {
+  async function loadWith(hash: string) {
+    vi.resetModules()
+    sessionStorage.setItem('chronograma_oauth_sign_in', '1')
+    window.history.replaceState(null, '', `/${hash}`)
+    return import('./authLinkError')
+  }
+
+  it('Google のログインから戻ってきたら 1 回だけ true', async () => {
+    const mod = await loadWith('')
+    expect(mod.takeOAuthSignInReturn()).toBe(true)
+    expect(mod.takeOAuthSignInReturn()).toBe(false)
+  })
+
+  it('やめた・失敗して戻ってきたら false', async () => {
+    const mod = await loadWith('#error=access_denied')
+    expect(mod.takeOAuthSignInReturn()).toBe(false)
   })
 })

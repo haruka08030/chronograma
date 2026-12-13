@@ -1,5 +1,5 @@
 import { readCandidateView } from '../lib/plannerCandidates'
-import { isRecord as isFilterRecord, oneOf, PERIOD_FILTERS, readTaskFilter } from '../lib/taskFilter'
+import { hasTaskFilter, isRecord as isFilterRecord, oneOf, PERIOD_FILTERS, readTaskFilter, type TodoFilter } from '../lib/taskFilter'
 import type { CalendarMode, SectionGrouping, SmartView, SortMode, TaskState } from './storeTypes'
 
 /**
@@ -14,7 +14,8 @@ type ViewState = Pick<
   | 'sortByKey'
   | 'sectionGrouping'
   | 'plannerCandidateView'
-  | 'todoFilter'
+  | 'todoFilterByKey'
+  | 'calendarDockFilter'
   | 'completedFilter'
 >
 
@@ -60,9 +61,18 @@ export function readViewState(raw: unknown): Partial<ViewState> {
   }
   const candidateView = readCandidateView(raw.plannerCandidateView)
   if (candidateView) out.plannerCandidateView = candidateView
-  if (isFilterRecord(raw.todoFilter)) {
-    const { priority, estimate } = readTaskFilter(raw.todoFilter)
-    out.todoFilter = { priority, estimate }
+  if (isFilterRecord(raw.todoFilterByKey)) {
+    const byKey: Record<string, TodoFilter> = {}
+    for (const [key, value] of Object.entries(raw.todoFilterByKey)) {
+      if (!isFilterRecord(value)) continue
+      const { tag, priority, estimate } = readTaskFilter(value)
+      if (hasTaskFilter({ tag, priority, estimate })) byKey[key] = { tag, priority, estimate }
+    }
+    out.todoFilterByKey = byKey
+  }
+  if (isFilterRecord(raw.calendarDockFilter)) {
+    const { color, tag, priority, estimate } = readTaskFilter(raw.calendarDockFilter)
+    out.calendarDockFilter = { color, tag, priority, estimate }
   }
   if (isFilterRecord(raw.completedFilter)) {
     const { listId, color } = readTaskFilter(raw.completedFilter)

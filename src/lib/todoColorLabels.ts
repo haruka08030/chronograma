@@ -70,6 +70,26 @@ export function unlabeledTodoCount(tasks: Task[], excludedListIds: ReadonlySet<s
   ).length
 }
 
+export interface TodoNavTag {
+  tag: string
+  /** 未完了のルートタスク数 */
+  count: number
+}
+
+/**
+ * To‑Do のナビに出すタグ（未完了の To-Do に付いているもの。名前順）。範囲は `todoColorLabels` と同じ。
+ * 開いているタグ（`keepTag`）は、操作中に消えないよう 0 件で残す
+ */
+export function todoNavTags(tasks: Task[], excludedListIds: ReadonlySet<string>, keepTag: string | null = null): TodoNavTag[] {
+  const counts = new Map<string, number>()
+  for (const t of tasks) {
+    if (t.completed || !isTodoTask(t) || t.parentId !== null || !isActiveTask(t) || excludedListIds.has(t.listId)) continue
+    for (const tag of new Set(t.tags)) counts.set(tag, (counts.get(tag) ?? 0) + 1)
+  }
+  if (keepTag && !counts.has(keepTag)) counts.set(keepTag, 0)
+  return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => a.tag.localeCompare(b.tag, 'ja'))
+}
+
 /** 色ラベルの表示名: ラベル名 → Google の色名（「セージ」など）→ 自分で作った色は `#RRGGBB`。`NO_LABEL` は「ラベルなし」 */
 export function colorLabelText(
   hex: string,

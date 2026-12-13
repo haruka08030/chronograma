@@ -6,6 +6,7 @@ import { colorVars } from '../../lib/logCategoryColors'
 import { formatDate } from '../../lib/dateFormat'
 import { openTaskDetail, openTaskMenu } from '../../lib/overlays'
 import { useLongPress } from '../../hooks/useLongPress'
+import { useSomedayMonthsText } from '../../hooks/useSomedayMonthsText'
 import { FulfilledMark } from '../ui/CompletionCircle'
 import { GROUP_HEADING_TEXT } from '../ListSectionHeading'
 
@@ -28,6 +29,9 @@ function DreamTile({ task, hex, sectionName }: { task: Task; hex: string | null;
   const openMenu = (x: number, y: number) => openTaskMenu({ kind: 'task', x, y, taskIds: [task.id] })
   const longPress = useLongPress((e) => openMenu(e.clientX, e.clientY))
   const doneDate = task.completed && task.completedAt ? formatDate(new Date(task.completedAt), 'fullDate') : null
+  // 行きやすい月（#733）はかなえる前だけ、セクション名の上に
+  const monthsText = useSomedayMonthsText()
+  const months = task.completed ? '' : monthsText(task.somedayMonths)
   return (
     <div
       data-task-row={task.id}
@@ -76,6 +80,11 @@ function DreamTile({ task, hex, sectionName }: { task: Task; hex: string | null;
               />
             </span>
           </>
+        )}
+        {months && (
+          <span aria-label={t('someday.monthsAria', { months })} className="truncate text-[11px]">
+            {months}
+          </span>
         )}
         {doneDate ? (
           <span className="text-[11px]">{doneDate}</span>

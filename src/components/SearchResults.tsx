@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTaskStore } from '../store/taskStore'
-import { searchRecords, searchTasks } from '../lib/searchTasks'
+import { parentTitleOf, searchRecords, searchTasks } from '../lib/searchTasks'
 import { TaskItem } from './TaskItem'
 import { CheckIcon, SearchIcon } from './icons'
 import { EmptyState } from './ui/EmptyState'
@@ -20,7 +20,7 @@ import { MENU_ROW_HOVER } from './ui/surface'
 import type { Task } from '../types/task'
 
 /**
- * 検索の結果。To-Do（と予定）は一覧の行で、記録・睡眠は下に件数と「記録を見る」で分けて出す（性質の違うものを混ぜない。#288）。
+ * 検索の結果。To-Do（と予定）は一覧の行で（サブタスクは親の題名を添える）、記録・睡眠は下に件数と「記録を見る」で分けて出す（性質の違うものを混ぜない。#288）。
  * 当たった行は先頭から 100 件だけ描き、「さらに表示」・最後の行で ↓ で足す。
  * 語は `useDeferredValue` で受ける（打つのを待たせず、結果は手が空いたときに描き直す）
  */
@@ -41,7 +41,7 @@ export function SearchResults() {
 
   // 選択とキー操作は To-Do 一覧と同じ（検索欄の ↓ で最初の結果に枠が移る）。⌘A・削除は描いている行だけ
   const clearSelectedRef = useRef<() => void>(() => {})
-  const { selected, clearSelection, makeRowClick, makeSelection, listboxProps } = useTaskListSelection({
+  const { selected, selectAll, allSelected, clearSelection, makeRowClick, makeSelection, listboxProps } = useTaskListSelection({
     rowIds: shownIds,
     openDetail: openTaskDetail,
     toggleRow: toggleTask,
@@ -76,7 +76,13 @@ export function SearchResults() {
             <>
               <div {...listboxProps} aria-label={t('search.title')} className="space-y-1 outline-none">
                 {shown.map((r) => (
-                  <TaskItem key={r.id} task={r} onRowClick={makeRowClick(r.id)} selection={makeSelection(r.id)} />
+                  <TaskItem
+                    key={r.id}
+                    task={r}
+                    sectionLabel={parentTitleOf(r, tasks)}
+                    onRowClick={makeRowClick(r.id)}
+                    selection={makeSelection(r.id)}
+                  />
                 ))}
               </div>
               {showMore && <ShowMoreButton onClick={showMore} remaining={remaining} />}
@@ -87,6 +93,9 @@ export function SearchResults() {
       </div>
       <SelectionBar
         selectedIds={selected}
+        onSelectAll={selectAll}
+        allSelected={allSelected}
+        onDelete={deleteTasks}
         actions={
           selectionAllDone
             ? []

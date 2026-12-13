@@ -1,6 +1,6 @@
 # 設定の手順
 
-Supabase（ログインと同期）・バックアップ・通知・Google・Notion を自分の環境で動かすときの手順。公開するときの順番と秘密の一覧は [`PUBLISHING.md`](./PUBLISHING.md)。
+Supabase（ログインと同期）・バックアップ・通知・Google・Notion・AI から使う API トークンを自分の環境で動かすときの手順。公開するときの順番と秘密の一覧は [`PUBLISHING.md`](./PUBLISHING.md)。
 
 ## Supabase（ログインと同期）
 
@@ -9,7 +9,7 @@ Supabase（ログインと同期）・バックアップ・通知・Google・Not
    どのファイルも何度流しても同じ形になります。先に **Database → Extensions** で `pg_cron` を有効にしておくと、`010`（古い同期の印）と `011`（端末のエラーの記録）を 30 日で消す毎日のジョブができます（後から有効にしたら `010`・`011` を流し直す）。
 3. **Authentication → URL Configuration** で **Site URL** に本番のオリジン（開発時は `http://localhost:5173` など）を設定し、**Redirect URLs** にも同じオリジンを追加します（マジックリンクのリダイレクト用）。
    アカウント削除用の Edge Function をデプロイします: `supabase functions deploy account`（設定 → アカウント の「アカウントを削除」が使う）。
-   ブラウザから呼ぶ Edge Function（account・google-calendar・notion・canvas）は、secret `ALLOWED_ORIGINS` に入れたオリジンからだけ呼べます。本番の URL を入れてください: `supabase secrets set ALLOWED_ORIGINS=https://your-app.vercel.app`（複数はカンマ区切り）。開発用（`http://localhost:5173`・`:4173`）は環境変数 `ALLOW_DEV_ORIGINS=true` のときだけ足します（ローカルの `supabase functions serve` なら `supabase/functions/.env` に書く。本番の secret には入れない）。
+   ブラウザから呼ぶ Edge Function（account・google-calendar・notion・canvas・agent のトークンの発行）は、secret `ALLOWED_ORIGINS` に入れたオリジンからだけ呼べます。本番の URL を入れてください: `supabase secrets set ALLOWED_ORIGINS=https://your-app.vercel.app`（複数はカンマ区切り）。開発用（`http://localhost:5173`・`:4173`）は環境変数 `ALLOW_DEV_ORIGINS=true` のときだけ足します（ローカルの `supabase functions serve` なら `supabase/functions/.env` に書く。本番の secret には入れない）。
    連携のトークン（Google のリフレッシュトークンとアクセストークン・Notion / Canvas のトークン・Canvas のフィード URL）は、DB に置く前に Edge Function が暗号化します。鍵を secret に入れてください: `supabase secrets set TOKEN_ENCRYPTION_KEY=$(openssl rand -base64 32)`。入れる前に保存したトークン（平文）は、`daily-reminders` が 5 分ごとに少しずつ暗号化し直します（それまでの間、平文のトークンは使わずにエラーにします）。鍵が無い間は連携の保存を断り、500 を返します。
    **鍵の入れ替え**（漏れたときや定期的に）は、連携を切らずにできます:
    1. 今の鍵を前の鍵に回し、新しい鍵を入れる（2 つを 1 回で）: `supabase secrets set TOKEN_ENCRYPTION_PREVIOUS_KEYS=<今の鍵> TOKEN_ENCRYPTION_KEY=$(openssl rand -base64 32)`。前の鍵がすでにあるなら、カンマ区切りで並べる（`TOKEN_ENCRYPTION_PREVIOUS_KEYS=<今の鍵>,<その前の鍵>`）。secret は次の呼び出しから効き、デプロイし直しは要りません
@@ -140,7 +140,7 @@ Google の両方からログインすると、Supabase が同じアカウント�
 1. **Google Cloud Console**
    で次の2点（開発中はスコープの手動追加は不要。アプリが OAuth URL
    に自動付与する。一般公開には OAuth 同意画面に
-   `calendar.events.owned`・`calendar.calendarlist.readonly` を登録し（理由は
+   `calendar.events`・`calendar.calendarlist.readonly` を登録し（理由は
    [`doc/GOOGLE_VERIFICATION.md`](./GOOGLE_VERIFICATION.md)）、プライバシーポリシー（`/privacy.html`）の
    URL を添えて Google の審査を受ける）:
    - **APIs & Services → Library** で **Google Calendar API** を有効化
@@ -212,3 +212,17 @@ supabase functions deploy notion
 
 アプリから Notion のトークンは取り消せません。連携をやめたあと Notion
 からのアクセスも止めるには、Notion の設定でインテグレーションを外します。
+
+## AI から使う（API トークン、任意）
+
+Claude などの AI や自分のプログラムから、To-Do・やりたいことを読み書きできます（Edge Function `agent`。action と例は [`supabase/functions/agent/README.md`](../supabase/functions/agent/README.md)）。
+
+1. `supabase/migrations/` の SQL を全部実行しておきます（`api_tokens` は `053`）。
+2. Edge Function をデプロイします。シークレットの設定は要りません（トークンの発行は上の `ALLOWED_ORIGINS` のアプリから）:
+
+```bash
+supabase functions deploy agent
+```
+
+3. 使う人がアプリで **設定 → 外部連携 → その他の連携 → API トークン** を開き、名前（例: Claude）を入れて「発行」を押します。AI に To-Do を足させる・変えさせるなら「To-Do の追加・変更・完了も許可する」を選びます（選ばなければ読むだけ）。ログインしてから 10 分より経っていれば、メールに届くコードでログインし直してから発行します。表示された `chg_…` のトークンをコピーし、AI のツールの設定に `Authorization: Bearer <トークン>` として渡します。トークンが表示されるのはこのときだけです。
+4. 要らなくなったら同じ欄で「取り消す」を押します。取り消したトークンはすぐ使えなくなります。1 人 10 個まで。

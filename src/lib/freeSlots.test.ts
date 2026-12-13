@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findFreeSlots } from './freeSlots'
+import { findFreeSlots, freeGaps } from './freeSlots'
 
 const h = (hh: number, mm = 0) => hh * 60 + mm
 
@@ -25,5 +25,20 @@ describe('findFreeSlots', () => {
 
   it('stops at the end of the day', () => {
     expect(findFreeSlots(busy, { from: h(22, 30), duration: 120 })).toEqual([])
+  })
+})
+
+describe('freeGaps (#741)', () => {
+  it('returns the stretches between busy spans from the given time, skipping short ones', () => {
+    const busy = [
+      { start: 600, end: 690 },
+      { start: 700, end: 720 },
+      { start: 780, end: 900 },
+    ]
+    expect(freeGaps(busy, { from: 545, until: 1080, minLength: 15 })).toEqual([
+      { start: 555, end: 600 },
+      { start: 720, end: 780 },
+      { start: 900, end: 1080 },
+    ])
   })
 })

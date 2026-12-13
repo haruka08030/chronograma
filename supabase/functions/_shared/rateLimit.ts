@@ -16,6 +16,10 @@ export const RATE_LIMITS = {
   canvas: { bucket: 'canvas', limit: 300, windowSeconds: 600 },
   /** 学校のサイトを新しく確かめに行く（connect）。1 時間あたり */
   canvasConnect: { bucket: 'canvas-connect', limit: 20, windowSeconds: 3600 },
+  /** AI などが個人用アクセストークンで呼ぶ `agent`（#732）。会話 1 回で数回〜十数回 */
+  agent: { bucket: 'agent', limit: 300, windowSeconds: 600 },
+  /** `agent` のトークンの発行・一覧・取り消し（設定画面から）。1 時間あたり */
+  agentTokens: { bucket: 'agent-tokens', limit: 60, windowSeconds: 3600 },
   /** アカウントの削除。1 時間あたり */
   account: { bucket: 'account', limit: 10, windowSeconds: 3600 },
 } satisfies Record<string, RateLimit>

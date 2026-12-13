@@ -197,6 +197,21 @@ const TODAY_NAP = (state) => ({
   order: 200,
 })
 
+/** 元の To-Do（s5）から ▶ で始めた記録（#747 の記録の詳細の「元の To-Do」） */
+const SOURCED_LOG = (state) => ({
+  id: 'log-sourced',
+  title: '研究室のゼミ資料を読む',
+  kind: 'log',
+  completed: true,
+  tags: ['課題'],
+  dueDate: state.tasks.find((x) => x.id === 's6').scheduledDate,
+  endDate: null,
+  startTime: '10:00',
+  endTime: '11:00',
+  sourceTaskId: 's5',
+  order: 201,
+})
+
 const BLANK_TASK = {
   description: '',
   completed: false,
@@ -365,7 +380,7 @@ function auditPage(page, hasTouch) {
   }, hasTouch)
 }
 
-/** 撮る画面。`view` は store の selectedView、`click` は撮る前に押すもの（配列なら順に。`mobileClick` はスマホ幅だけその前に押す）、`hover` は撮る前にマウスを乗せるもの（PC 幅だけ）、`swipeRight` は画面の中ほどを右へ払う（スマホ幅だけ）、`mobileOnly` / `desktopOnly` はその幅だけ撮る、`at` は時刻を固定する（'HH:MM'、TIMEZONE の今日）、`iosSafari` は iPhone の Safari（ホーム画面に未追加・通知なし）として開く、`doneNow` はその ID の To-Do を撮る瞬間に完了にする、`state` は種データに上書きする store の値、`timer` は動いているタイマー（題名・ラベル・何分前に始めたか・何分後に終わるか）、`steps` は最後に順に行う操作（PC の click / rightClick と、スマホで代わりにする longPress / mobileClick。キーを押す press、欄に書く fill、今日の列の空きを時刻でドラッグする dragTime、要素を枠の下の端まで送る scrollToEnd、待つ wait）、`estimates` はその ID の To-Do の見積もり（分）、`query` は開く URL に付ける（通知から開いたときの `?record=<id>` など）、`taskPatch` はその ID の To-Do に上書きする値、`extraTasks` は種データに足す To-Do（種データから作る関数でもよい）、`habitsDeleted` はその ID の習慣を消した状態にする、`seedVersion` は保存データの版を変える、`rawSeed` は保存データの文字列そのもの、`blockRequests` は失敗させる読み込み（URL のパターン）、`ignoreErrors` はわざと起こしたエラー（正規表現）、`notificationsGranted` は通知を許可した状態にする、`lang` は表示の言語（既定は 'ja'）、`mobileWidth` はスマホ幅の横幅（既定 390）。手の `select` は <select> の選択肢を選ぶ */
+/** 撮る画面。`view` は store の selectedView、`click` は撮る前に押すもの（配列なら順に。`mobileClick` はスマホ幅だけその前に押す）、`hover` は撮る前にマウスを乗せるもの（PC 幅だけ）、`swipeRight` は画面の中ほどを右へ払う（スマホ幅だけ）、`swipeRowLeft` はその行を左へ少し払って止める（スマホ幅だけ）、`mobileOnly` / `desktopOnly` はその幅だけ撮る、`at` は時刻を固定する（'HH:MM'、TIMEZONE の今日）、`iosSafari` は iPhone の Safari（ホーム画面に未追加・通知なし）として開く、`doneNow` はその ID の To-Do を撮る瞬間に完了にする、`state` は種データに上書きする store の値、`timer` は動いているタイマー（題名・ラベル・何分前に始めたか・何分後に終わるか）、`steps` は最後に順に行う操作（PC の click / rightClick と、スマホで代わりにする longPress / mobileClick。キーを押す press、欄に書く fill、今日の列の空きを時刻でドラッグする dragTime、要素を枠の下の端まで送る scrollToEnd、待つ wait）、`estimates` はその ID の To-Do の見積もり（分）、`query` は開く URL に付ける（通知から開いたときの `?record=<id>` など）、`taskPatch` はその ID の To-Do に上書きする値、`extraTasks` は種データに足す To-Do（種データから作る関数でもよい）、`habitsDeleted` はその ID の習慣を消した状態にする、`seedVersion` は保存データの版を変える、`rawSeed` は保存データの文字列そのもの、`blockRequests` は失敗させる読み込み（URL のパターン）、`ignoreErrors` はわざと起こしたエラー（正規表現）、`notificationsGranted` は通知を許可した状態にする、`lang` は表示の言語（既定は 'ja'）、`mobileWidth` はスマホ幅の横幅（既定 390）。手の `select` は <select> の選択肢を選ぶ */
 /** 撮影用の睡眠の予定（平日は 23:30–7:00、土日の朝は 1:00–9:00） */
 const SLEEP_SCHEDULE = {
   1: { bed: '23:30', wake: '07:00' },
@@ -396,6 +411,13 @@ const SCREENS = [
   },
   { name: 'first-run-signin', fresh: true, view: 'settings', click: 'button:has-text("ログイン") >> visible=true' },
   { name: 'planner', view: 'planner' },
+  // 見出しの「空き ▾」から空き時間と、そこに入る To-Do（#741）
+  {
+    name: 'planner-free-time',
+    view: 'planner',
+    at: '13:10',
+    click: ['button[data-day-free] >> visible=true', '[role=menuitem] >> nth=0'],
+  },
   // 睡眠のタイマー（#519）: 夜は睡眠の行に寝る（▶）、押すと ☾ 23:40 ▬╌ と起きた（☀）
   { name: 'sleep-bedtime', view: 'planner', at: '22:30' },
   {
@@ -438,6 +460,11 @@ const SCREENS = [
   { name: 'timer-time-up', view: 'planner', timer: { title: 'レポート', tags: ['課題'], startedAgo: 52, endsIn: -2 } },
   // 今日の「後から記録」を開いた所（直前の記録の終わり〜今、#393）
   { name: 'planner-unrecorded', view: 'planner', click: 'button:has-text("後から記録") >> visible=true' },
+  {
+    name: 'planner-yesterday-later',
+    view: 'planner',
+    click: ['button[aria-label="前の日"] >> visible=true', 'button:has-text("後から記録") >> visible=true'],
+  },
   // 振り返るとき（今日の締めの時刻から・前の日）はラベル別の時間だけ（#542）
   { name: 'planner-evening-top', view: 'planner', at: '19:30' },
   { name: 'planner-yesterday', view: 'planner', click: 'button[aria-label="前の日"] >> visible=true' },
@@ -766,8 +793,52 @@ const SCREENS = [
   // スマホで題名の左の ≡ を押した状態・画面を右へ払った状態（どちらもリストのドロワーが出る）
   { name: 'todo-mobile-open-lists', view: 'all', mobileOnly: true, click: 'button[aria-label="リストを開く"] >> visible=true' },
   { name: 'todo-mobile-swipe', view: 'all', mobileOnly: true, swipeRight: true },
+  // 今日の計画の習慣の名前から開いた詳細（上にその日の時間。時間を決めていない習慣は「時間に置く」）
+  {
+    name: 'log-source-detail',
+    view: 'planner',
+    desktopOnly: true,
+    extraTasks: [SOURCED_LOG],
+    click: ['text=研究室のゼミ資料を読む >> nth=-1', 'button[aria-label="詳細を編集"] >> visible=true'],
+  },
+  { name: 'planner-habit-detail', view: 'planner', click: '[data-habit-row] button:has-text("ジム") >> visible=true' },
+  {
+    name: 'habit-rest-from',
+    view: 'planner',
+    click: [
+      '[data-habit-row] button:has-text("ジム") >> visible=true',
+      'button:has-text("休む") >> visible=true',
+      '[role="menuitem"]:has-text("ほかの日から休む") >> visible=true',
+    ],
+  },
+  // 行を左へ払って止めた状態（明日へ・削除のボタン）。今日の計画の行も同じ
+  { name: 'todo-row-swipe-left', view: 'all', mobileOnly: true, swipeRowLeft: '[data-task-row] >> nth=1' },
+  { name: 'planner-row-swipe-left', view: 'planner', mobileOnly: true, swipeRowLeft: '[data-task-row] >> visible=true >> nth=1' },
+  // 見出しの「選ぶ」を押した状態（行に四角・下のバーに「行を押して選ぶ」「すべて選択」）と、2 件選んだ状態（削除・操作）
+  { name: 'todo-select-mode', view: 'all', click: '[data-start-selecting] >> visible=true' },
+  {
+    name: 'todo-select-two',
+    view: 'all',
+    click: ['[data-start-selecting] >> visible=true', '[data-task-row] >> nth=0', '[data-task-row] >> nth=1'],
+  },
+  {
+    name: 'planner-select-two',
+    view: 'planner',
+    click: [
+      '[data-start-selecting] >> visible=true',
+      '[data-task-row] button[id$="-title"] >> visible=true >> nth=0',
+      '[data-task-row] button[id$="-title"] >> visible=true >> nth=1',
+    ],
+  },
   // ナビから色ラベルを開いた状態（「すべて」を色で絞る）。開いている色ラベルは保存しない値なので、種データではなくナビのラベルを押して開く
   { name: 'todo-label', view: 'all', mobileClick: OPEN_LISTS, click: LABEL_JOBHUNT },
+  // ナビのタグを開いた状態（「すべて」をそのタグで絞る。足した行にそのタグが付く）
+  {
+    name: 'todo-nav-tag',
+    view: 'all',
+    mobileClick: OPEN_LISTS,
+    click: 'button:has-text("レポート"):has(span:text-is("#")) >> visible=true',
+  },
   // 見出しの並び順のメニュー（スマホは下から出すシート）。色ラベル・いつかでも同じメニュー
   { name: 'todo-sort-menu', view: 'all', click: SORT_BUTTON },
   // 締切で集めるビューは、選んだことが無ければ締切順
@@ -778,6 +849,22 @@ const SCREENS = [
     name: 'todo-filtered',
     view: 'all',
     click: [TODO_FILTER, '[role=menu] >> text=優先度で絞る >> visible=true', '[role=menu] >> text=高のみ >> visible=true'],
+  },
+  // 検索（#738）: サブタスクにも当たり、親の題名を添える
+  { name: 'todo-search-subtask', view: 'all', steps: [{ fill: { selector: 'input[placeholder*="検索"] >> visible=true', text: '面接' } }] },
+  // じょうごのタグ（#737）: 今ある一覧の To-Do のタグから 1 つ
+  {
+    name: 'todo-filter-tag-menu',
+    view: 'all',
+    taskPatch: { s1: { tags: ['統計学'] }, s2: { tags: ['資格勉強', '中国語'] }, s5: { tags: ['ゼミ'] } },
+    click: [TODO_FILTER, '[role=menu] >> text=タグで絞る >> visible=true'],
+  },
+  {
+    name: 'calendar-dock-filtered',
+    view: 'calendar',
+    taskPatch: { s1: { tags: ['統計学'] }, s5: { tags: ['ゼミ'] } },
+    state: { calendarDockFilter: { color: null, tag: 'ゼミ', priority: null, estimate: null } },
+    click: 'button[aria-pressed]',
   },
   { name: 'todo-label-sort-menu', view: 'all', mobileClick: OPEN_LISTS, click: [LABEL_JOBHUNT, SORT_BUTTON] },
   { name: 'someday-sort-menu', list: 'seed-someday', click: SORT_BUTTON },
@@ -790,7 +877,35 @@ const SCREENS = [
     mobileClick: 'button[aria-label="リストを開く"] >> visible=true',
     click: 'button[aria-label="ラベルの名前と色"] >> visible=true >> nth=0',
   },
+  // ナビのラベルの ⋯（#740）: 名前と色・上へ・下へ・削除
+  {
+    name: 'todo-label-menu',
+    view: 'all',
+    mobileClick: OPEN_LISTS,
+    click: 'button[aria-label^="ラベル「"] >> visible=true >> nth=1',
+  },
   { name: 'calendar', view: 'calendar' },
+  // 予定の長押し（右クリック）のメニューの「時刻」を開いたところ（#744）
+  {
+    name: 'calendar-block-menu-time',
+    view: 'calendar',
+    steps: [
+      { rightClick: '[data-block-id="s6"] >> visible=true', longPress: '[data-block-id="s6"] >> visible=true' },
+      { click: '[role=menuitem]:has-text("時刻")' },
+    ],
+  },
+  // タイムラインの右下の ＋ と、作成カードのよく入れる予定のチップ（#743）
+  {
+    name: 'calendar-create-plus',
+    view: 'calendar',
+    state: {
+      eventTemplates: [
+        { id: 'tpl-a', title: '早番', startTime: '09:00', endTime: '15:00', color: '#F4511E' },
+        { id: 'tpl-b', title: '遅番', startTime: '17:00', endTime: '22:00', color: '#7986CB' },
+      ],
+    },
+    click: ['button[aria-label="予定・To-Do を追加"] >> visible=true', '[role=dialog] button:has-text("予定") >> nth=0'],
+  },
   // 習慣が多い週（#578）: 種の 3 件に、毎日・平日・週 3 の習慣を足した 7 件。習慣の段が格子を押し下げないか
   { name: 'calendar-habits-many', view: 'calendar', moreHabits: true },
   // 習慣の段の左の「習慣 ▾」を押したところ（今日の習慣の一覧。‹ › で日を替える）
@@ -907,6 +1022,27 @@ const SCREENS = [
       { click: '[data-addon="school"] button:has-text("学校")' },
       ...SCHOOL_CLASSES(),
       { click: 'ul[aria-labelledby="school-courses"] button:has-text("統計学") >> nth=0' },
+    ],
+  },
+  // 授業を足す（#518）: 曜日・時刻の行を 1 つ出したところと、追加した授業（体育）のページの「時間」
+  {
+    name: 'addons-school-times',
+    view: 'addons',
+    state: SCHOOL_ON,
+    steps: [
+      { click: '[data-addon="school"] button:has-text("学校")' },
+      { click: 'button:has-text("授業を追加")' },
+      { fill: { selector: '[role=dialog] input[placeholder="例: 統計学"]', text: '線形代数' } },
+      { click: '[role=dialog] button:has-text("時間を追加")' },
+    ],
+  },
+  {
+    name: 'addons-school-added-course',
+    view: 'addons',
+    state: SCHOOL_ON,
+    steps: [
+      { click: '[data-addon="school"] button:has-text("学校")' },
+      { click: 'ul[aria-labelledby="school-courses"] button:has-text("体育") >> nth=0' },
     ],
   },
   {
@@ -1082,6 +1218,13 @@ const SCREENS = [
     click: ['div.group.cursor-pointer:has-text("ES 書く（第一志望）")', 'div.cursor-text:has-text("志望動機")'],
     clickAt: { x: 4, y: 12 },
   },
+  // 締切の無い To-Do の繰り返し（#739）: 実行日から数え、終わりの日・この回だけ飛ばす
+  {
+    name: 'task-detail-repeat-scheduled',
+    view: 'all',
+    taskPatch: { s5: { scheduledDate: '2026-10-05', recurrence: { type: 'weekly', interval: 1, weekdays: [1, 4], until: '2027-02-05' } } },
+    click: 'button[data-task-title]:has-text("研究室のゼミ資料を読む") >> visible=true',
+  },
   { name: 'task-detail-repeat', view: 'all', click: 'div.group.cursor-pointer:has-text("バイトのシフト提出")', clickAt: { x: 4, y: 12 } },
   {
     name: 'task-detail-scheduled',
@@ -1099,6 +1242,12 @@ const SCREENS = [
     ],
   },
   { name: 'habits', view: 'habits' },
+  // アーカイブした習慣の詳細（見るだけ、#754）
+  {
+    name: 'habits-archived-detail',
+    view: 'habits',
+    click: ['button:has-text("アーカイブ") >> visible=true >> nth=-1', 'li[data-habit-row] button >> visible=true >> nth=-3'],
+  },
   // 習慣の追加欄（色選びはラベル付きの色選び）
   { name: 'habits-add', view: 'habits', click: 'button:has-text("習慣を追加")' },
   // 習慣を追加するフォームで「曜日を指定」を選んだ状態（曜日のピル）
@@ -1178,6 +1327,8 @@ const SCREENS = [
     rightClick: 'li:has-text("日記を書く")',
   },
   { name: 'stats', view: 'stats' },
+  // ふりかえりのラベル別の行を開いたところ（#749）
+  { name: 'stats-label-logs', view: 'stats', click: 'ul[aria-labelledby="review-by-label"] button[aria-expanded] >> nth=0' },
   // ふりかえりの「記録・完了の無かった予定」を開いたところ（#713）
   { name: 'stats-missed', view: 'stats', click: 'button:has-text("記録・完了の無かった予定") >> visible=true' },
   // ふりかえりを画像にして共有する前の見本（#283。画像は共有先で読みやすいライトで作る）
@@ -1319,6 +1470,8 @@ const SCREENS = [
   // 統計の睡眠は要約だけ（押すと睡眠のページ）
   { name: 'stats-sleep', view: 'stats', insightHistory: true, scrollTo: 'button[aria-label="睡眠のページを開く"]' },
   { name: 'settings', view: 'settings' },
+  // 設定の「予定」（既定の予定の長さ・1 時間の高さ）
+  { name: 'settings-planning', view: 'settings', scrollTo: '#settings-planning' },
   // 設定の一番下の「お問い合わせ・フィードバック」を開いたところ（ログインしていない人。Supabase の設定（.env）があるビルドでだけ出る）
   { name: 'settings-feedback', view: 'settings', click: 'button:has-text("お問い合わせ・フィードバック") >> visible=true' },
   // 設定「計画」（1 日に計画する時間・既定の予定の長さ）
@@ -1364,8 +1517,15 @@ const SCREENS = [
   { name: 'calendar-time-zones', view: 'calendar', extraTimeZones: true, hover: '[data-tip^="ロンドンの友達"]' },
   { name: 'someday', list: 'seed-someday' },
   // いつかのやりたい棚と、# セクションで絞り込んだとき（夢とやりたいを上下に、#439）
-  { name: 'someday-wishes', list: 'seed-someday', click: 'button[role=tab]:has-text("やりたい") >> visible=true' },
+  { name: 'someday-wishes', list: 'seed-someday', click: 'button[role=tab]:has-text("近いうちに") >> visible=true' },
   { name: 'someday-filter', list: 'seed-someday', click: 'button:has-text("# 旅行") >> visible=true' },
+  // 行きやすい月（#733）: 「今月」で絞り込んだところと、詳細の月のチップ
+  { name: 'someday-this-month', list: 'seed-someday', click: 'button[aria-pressed]:has-text("今月") >> visible=true' },
+  {
+    name: 'someday-months-detail',
+    list: 'seed-someday',
+    click: 'section[aria-label="人生で"] [data-task-row="dream-machu"] button >> nth=0',
+  },
   // 夢が 1 件も無いとき（切り替えも夢ボードも出さない、#517）と、入れるときの「☆ 夢」
   { name: 'someday-no-dreams', list: 'seed-someday', noDreams: true },
   { name: 'someday-no-dreams-menu', list: 'seed-someday', noDreams: true, rightClick: '[data-task-row="s21"]' },
@@ -1374,6 +1534,22 @@ const SCREENS = [
     list: 'seed-someday',
     noDreams: true,
     typeInto: { selector: 'input[data-quickadd] >> visible=true', text: 'オーロラを見る' },
+  },
+  // 夢の詳細の「予定にした一歩」（#759）
+  {
+    name: 'someday-dream-steps',
+    list: 'seed-someday',
+    extraTasks: [
+      (state) => ({
+        id: 'step-hsk',
+        title: 'HSK の過去問を 1 回分',
+        dreamId: 's21',
+        scheduledDate: state.tasks.find((x) => x.id === 's7').scheduledDate,
+        order: 30,
+      }),
+    ],
+    click: 'section[aria-label="人生で"] [data-task-row="s21"] button >> nth=0',
+    scrollTo: '[role=dialog] input[placeholder="次の一歩を予定する"]',
   },
   { name: 'checklist', list: 'seed-shopping' },
   // 行に乗せたとき（PC だけ）。いつかは締切の代わりに「予定する」
@@ -1387,7 +1563,7 @@ const SCREENS = [
     name: 'todo-add-keeps-filter',
     view: 'all',
     query: '?view=all&tag=%E6%95%B0%E5%AD%A6',
-    state: { todoFilter: { priority: 'high', estimate: null } },
+    state: { todoFilterByKey: { 'view:all': { tag: '数学', priority: 'high', estimate: null } } },
     taskPatch: { s1: { tags: ['数学'], priority: 'high' } },
     typeInto: { selector: '[data-quickadd]', text: '線形代数の問題集' },
   },
@@ -1914,6 +2090,21 @@ async function main() {
               for (let x = 100; x <= 260; x += 20) await touch('touchMove', x)
               await touch('touchEnd', 260)
               await page.waitForTimeout(400)
+            }
+            if (screen.swipeRowLeft && vp.hasTouch) {
+              // 行を指で左へ少し払い、ボタン（明日へ・削除）を出して止めた状態
+              const box = await page.locator(screen.swipeRowLeft).first().boundingBox()
+              if (box) {
+                const cdp = await page.context().newCDPSession(page)
+                const y = box.y + box.height / 2
+                const x0 = box.x + box.width - 40
+                const touch = (type, x) =>
+                  cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+                await touch('touchStart', x0)
+                for (let d = 10; d <= 110; d += 10) await touch('touchMove', x0 - d)
+                await touch('touchEnd', x0 - 110)
+                await page.waitForTimeout(400)
+              }
             }
             if (screen.hover && !vp.hasTouch) {
               // マウスを乗せたときのヒント（TooltipHost は 0.5 秒後に出す）

@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import i18n from '../i18n/config'
 import { useTaskStore, selectHabitsByDay } from '../store/taskStore'
 import { useAuth } from '../contexts/AuthContext'
-import { checkLocalReminders } from '../lib/localReminders'
 import { isWebPushActive, listenForPushResubscribe, refreshWebPush, syncWebPush } from '../lib/webPush'
 import { unplannedListIds } from '../lib/listKind'
 import { subscribeAppClock } from '../lib/appClock'
@@ -56,29 +55,39 @@ export function useReminders() {
   useEffect(() => {
     const tick = () => {
       if (isWebPushActive()) return
-      const state = useTaskStore.getState()
-      checkLocalReminders({
-        tasks: state.tasks,
-        habits: selectHabitsByDay(state),
-        excludedListIds: unplannedListIds(state.lists),
-        daily: state.dailyReminders,
-        settings: {
-          eventReminderMinutes: state.eventReminderMinutes,
-          dueReminders: state.notificationsEnabled,
-          recordPrompts: state.recordPrompts,
-        },
-        activeTimer: state.activeTimer,
-        onOpen: () => useTaskStore.getState().selectView('planner'),
-        onRecord: (taskId) => useTaskStore.getState().openRecordPrompt(taskId),
-        onOpenTask: (taskId, date) => openTaskFromNotification(taskId, date),
-        onWrapUp: () => openWrapUpFromNotification(),
-      })
+      // 通知の組み立て（ふりかえりの数え方も含む）は起動時に要らないので、初めて見回るときに読む（#768）
+      void import('../lib/localReminders')
+        .then(({ checkLocalReminders }) => {
+          if (stopped || isWebPushActive()) return
+          const state = useTaskStore.getState()
+          checkLocalReminders({
+            tasks: state.tasks,
+            habits: selectHabitsByDay(state),
+            excludedListIds: unplannedListIds(state.lists),
+            daily: state.dailyReminders,
+            settings: {
+              eventReminderMinutes: state.eventReminderMinutes,
+              dueReminders: state.notificationsEnabled,
+              recordPrompts: state.recordPrompts,
+            },
+            activeTimer: state.activeTimer,
+            onOpen: () => useTaskStore.getState().selectView('planner'),
+            onRecord: (taskId) => useTaskStore.getState().openRecordPrompt(taskId),
+            onOpenTask: (taskId, date) => openTaskFromNotification(taskId, date),
+            onWrapUp: () => openWrapUpFromNotification(),
+          })
+        })
+        .catch(() => {
+          // 読めなかった（オフライン・デプロイ直後）ときは次の見回りでもう一度
+        })
     }
+    let stopped = false
     tick()
     const id = setInterval(tick, 30_000)
     // 表に戻ったとき・分の境目にも見る（日をまたいだ朝のまとめを次の 30 秒まで待たせない）
     const unsubscribe = subscribeAppClock(tick)
     return () => {
+      stopped = true
       clearInterval(id)
       unsubscribe()
     }

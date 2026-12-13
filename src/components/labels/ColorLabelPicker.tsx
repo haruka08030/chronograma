@@ -1,3 +1,4 @@
+import { useFrequentLabelChips } from '../../hooks/useFrequentLabelChips'
 import { useTaskColor } from '../../hooks/useTaskColor'
 import type { Task } from '../../types/task'
 import { ColorLabelSelect } from './ColorLabelSelect'
@@ -15,14 +16,18 @@ export function ColorLabelPicker({
   compact,
   plan,
   label: rowLabel,
+  withChips = false,
 }: {
   task: Task
   compact?: boolean
   plan?: boolean
   /** 行の頭に出す見出し（カードの中で、上のリスト名と続いて見えないように） */
   label?: string
+  /** 記録のラベル: よく使うラベルのチップを前に並べる（#750） */
+  withChips?: boolean
 }) {
   const color = useTaskColor(task, plan)
+  const chips = useFrequentLabelChips()
   return (
     <ColorLabelSelect
       current={color.current}
@@ -32,6 +37,7 @@ export function ColorLabelPicker({
       defaultHex={color.defaultHex}
       compact={compact}
       label={rowLabel}
+      chips={withChips ? chips : undefined}
     />
   )
 }

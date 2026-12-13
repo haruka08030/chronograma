@@ -21,10 +21,11 @@ import { useDateFormat } from '../../hooks/useDateFormat'
 import { SideSheet } from '../ui/SideSheet'
 import { DayNav } from '../ui/DayNav'
 import { buttonClass } from '../ui/buttonClass'
+import { useHabitMove } from './useHabitMove'
 import { iconButtonClass } from '../ui/iconButtonClass'
 import { tip } from '../../lib/tooltip'
 import { CARD_TITLE_CLASS } from '../ui/headingClass'
-import { ArchiveIcon, CheckIcon, PauseIcon, PencilIcon, TrashIcon } from '../icons'
+import { ArchiveIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, PauseIcon, PencilIcon, RestoreIcon, TrashIcon } from '../icons'
 import { ActionMenu } from '../ui/ActionMenu'
 import { useHabitRestEntry } from './useHabitRestEntry'
 import { HabitFormFields } from './HabitFormFields'
@@ -35,6 +36,9 @@ import { useWeekStartsOn } from '../../hooks/useWeekStartsOn'
 import { monthGridDays, weekdayLabelsFrom } from '../../lib/weekStart'
 import { ROUTINE_DRIFT_DAYS, averageRoutineDrift, routineDriftDays } from '../../lib/routineDrift'
 import { timeRange } from '../../lib/timeRange'
+import { endWithinDay } from '../../lib/clockTime'
+import { placeHabitAt } from '../../lib/timelineBlockEdit'
+import { TimeRangeFields } from '../TimeRangeFields'
 
 /**
  * 習慣の詳細（右から出るシート）: 連続・最長・直近 4 週の達成率、月のカレンダー（押すと達成を付ける / 外す）、編集・アーカイブ・削除。
@@ -60,7 +64,8 @@ export function HabitDetailSheet({
   dateKey?: string | null
   onClose: () => void
 }) {
-  const [editing, setEditing] = useState(startEditing)
+  // アーカイブした習慣は見るだけ（編集は開かない、#754）
+  const [editing, setEditing] = useState(startEditing && !habit.archivedAt)
   return (
     <SideSheet
       label={habit.title}
@@ -71,7 +76,14 @@ export function HabitDetailSheet({
       {editing ? (
         <HabitDetailEdit habit={habit} dateKey={dateKey} todayKey={todayKey} onDone={() => setEditing(false)} />
       ) : (
-        <HabitDetailView habit={habit} habitRecords={habitRecords} todayKey={todayKey} onEdit={() => setEditing(true)} onClose={onClose} />
+        <HabitDetailView
+          habit={habit}
+          habitRecords={habitRecords}
+          todayKey={todayKey}
+          dateKey={dateKey}
+          onEdit={() => setEditing(true)}
+          onClose={onClose}
+        />
       )}
     </SideSheet>
   )
@@ -81,20 +93,25 @@ function HabitDetailView({
   habit: h,
   habitRecords,
   todayKey,
+  dateKey,
   onEdit,
   onClose,
 }: {
   habit: Habit
   habitRecords: HabitRecordIndex
   todayKey: string
+  /** 今日の計画から開いた日。その日にやる日なら上にその日の時間（直す・時間に置く）を出す */
+  dateKey: string | null
   onEdit: () => void
   onClose: () => void
 }) {
   const { t } = useTranslation()
   const archiveHabit = useTaskStore((s) => s.archiveHabit)
   const deleteHabit = useTaskStore((s) => s.deleteHabit)
+  const restoreHabit = useTaskStore((s) => s.restoreHabit)
   // 「休む」は右クリック・長押しのメニューと同じ（今日から。休みの日なら「休みを外す」）
   const rest = useHabitRestEntry(h, todayKey)
+  const move = useHabitMove(h.id)
   const [restMenu, setRestMenu] = useState<{ x: number; y: number } | null>(null)
   const goalText = useHabitGoalText(h)
   const streak = habitStreak(h, habitRecords)
@@ -111,6 +128,10 @@ function HabitDetailView({
           <p className="text-sm text-zinc-500 dark:text-zinc-400">{goalText}</p>
         </div>
       </div>
+
+      {dateKey && dateKey >= todayKey && !h.archivedAt && isHabitDueOnDate(h, fromDateKey(dateKey), habitRecords) ? (
+        <HabitDayTime habit={h} dateKey={dateKey} />
+      ) : null}
 
       {isRoutine(h) ? (
         <RoutineDrift habit={h} habitRecords={habitRecords} todayKey={todayKey} />
@@ -129,37 +150,58 @@ function HabitDetailView({
       {/* 🗑 は右端に固定し、ボタンだけ折り返す（狭い幅で 🗑 だけが下の行に落ちない） */}
       <div className="flex items-start gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
         <div className="flex min-w-0 flex-1 flex-wrap gap-2">
-          <button type="button" onClick={onEdit} className={buttonClass({ variant: 'secondary', size: 'md' })}>
-            <PencilIcon className="h-4 w-4" strokeWidth={1.75} />
-            {t('common.edit')}
-          </button>
-          {rest && !h.archivedAt && (
-            <button
-              type="button"
-              aria-haspopup={rest.entry.kind === 'sub' ? 'menu' : undefined}
-              onClick={(e) => {
-                if (rest.entry.kind === 'leaf') return rest.entry.run()
-                const r = e.currentTarget.getBoundingClientRect()
-                setRestMenu({ x: r.left, y: r.bottom + 4 })
-              }}
-              className={buttonClass({ variant: 'secondary', size: 'md' })}
-            >
-              <PauseIcon className="h-4 w-4" />
-              {rest.entry.label}
+          {/* アーカイブした習慣は見るだけ。戻すと使用中の詳細になる（#754） */}
+          {h.archivedAt ? (
+            <button type="button" onClick={() => restoreHabit(h.id)} className={buttonClass({ variant: 'secondary', size: 'md' })}>
+              <RestoreIcon className="h-4 w-4" />
+              {t('habits.restore')}
             </button>
+          ) : (
+            <>
+              <button type="button" onClick={onEdit} className={buttonClass({ variant: 'secondary', size: 'md' })}>
+                <PencilIcon className="h-4 w-4" strokeWidth={1.75} />
+                {t('common.edit')}
+              </button>
+              {rest && !h.archivedAt && (
+                <button
+                  type="button"
+                  aria-haspopup={rest.entry.kind === 'sub' ? 'menu' : undefined}
+                  onClick={(e) => {
+                    if (rest.entry.kind === 'leaf') return rest.entry.run()
+                    const r = e.currentTarget.getBoundingClientRect()
+                    setRestMenu({ x: r.left, y: r.bottom + 4 })
+                  }}
+                  className={buttonClass({ variant: 'secondary', size: 'md' })}
+                >
+                  <PauseIcon className="h-4 w-4" />
+                  {rest.entry.label}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  archiveHabit(h.id)
+                  onClose()
+                }}
+                className={buttonClass({ variant: 'secondary', size: 'md' })}
+              >
+                <ArchiveIcon className="h-4 w-4" />
+                {t('habits.archive')}
+              </button>
+            </>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              archiveHabit(h.id)
-              onClose()
-            }}
-            className={buttonClass({ variant: 'secondary', size: 'md' })}
-          >
-            <ArchiveIcon className="h-4 w-4" />
-            {t('habits.archive')}
-          </button>
         </div>
+        {/* 並べ替え（#753）。習慣の画面の並び（同じまとまりの中）で上・下へ。端の向きは出さない */}
+        {move.up && (
+          <button type="button" onClick={move.up} {...tip(t('labels.moveUp'), { name: true })} className={iconButtonClass('shrink-0')}>
+            <ChevronUpIcon className="h-5 w-5" />
+          </button>
+        )}
+        {move.down && (
+          <button type="button" onClick={move.down} {...tip(t('labels.moveDown'), { name: true })} className={iconButtonClass('shrink-0')}>
+            <ChevronDownIcon className="h-5 w-5" />
+          </button>
+        )}
         {/* 削除は確認なしでゴミ箱へ。「元に戻す」・ゴミ箱から戻せる（右クリックのメニューと同じ）。タスクの詳細と同じく 🗑 のアイコン */}
         <button
           type="button"
@@ -362,13 +404,16 @@ function HabitDetailEdit({
   )
 }
 
-/** タイムラインで押した日の時間と「時間を変える」。押すとその場で直す欄を開き、保存・キャンセルで閉じる（#621） */
+/**
+ * その日の時間と「時間を変える」。押すとその場で直す欄を開き、保存・キャンセルで閉じる（#621）。
+ * 時間を決めていない習慣は「時間に置く」で、その日だけ時刻を選んで枠にする（PC のドラッグと同じ。指でもできるように）
+ */
 function HabitDayTime({ habit, dateKey }: { habit: Habit; dateKey: string }) {
   const { t } = useTranslation()
   const df = useDateFormat()
   const [open, setOpen] = useState(false)
   const times = habitTimesOn(habit, dateKey)
-  if (!times) return null
+  if (!times) return <HabitPlaceOnDay habit={habit} dateKey={dateKey} />
   return (
     <section className="rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-700">
       <p className="text-sm font-medium text-zinc-800 dark:text-zinc-100">{t('habits.dayTime', { date: df.monthDayWeekday(dateKey) })}</p>
@@ -381,6 +426,58 @@ function HabitDayTime({ habit, dateKey }: { habit: Habit; dateKey: string }) {
           </span>
           <button type="button" onClick={() => setOpen(true)} className={buttonClass({ variant: 'link', size: 'xs' })}>
             {t('weekCalendar.habitChangeTime')}
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** 時間を決めていない習慣を、その日だけ時刻を選んで枠にする（`placeHabitAt`。「元に戻す」付き） */
+function HabitPlaceOnDay({ habit, dateKey }: { habit: Habit; dateKey: string }) {
+  const { t } = useTranslation()
+  const df = useDateFormat()
+  const defaultBlockMinutes = useTaskStore((s) => s.defaultBlockMinutes)
+  const [open, setOpen] = useState(false)
+  const [startTime, setStartTime] = useState('09:00')
+  const [endTime, setEndTime] = useState(() => endWithinDay('09:00', defaultBlockMinutes))
+  return (
+    <section className="rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-700">
+      <p className="text-sm font-medium text-zinc-800 dark:text-zinc-100">{t('habits.dayTime', { date: df.monthDayWeekday(dateKey) })}</p>
+      {open ? (
+        <div className="mt-3 space-y-3">
+          <TimeRangeFields
+            startTime={startTime}
+            endTime={endTime}
+            withEnd
+            overnight
+            fillMinutes={defaultBlockMinutes}
+            onChange={(next) => {
+              setStartTime(next.startTime)
+              setEndTime(next.endTime)
+            }}
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={!endTime}
+              onClick={() => {
+                placeHabitAt(habit.id, dateKey, startTime, endTime)
+                setOpen(false)
+              }}
+              className={buttonClass({ variant: 'primary', size: 'sm' })}
+            >
+              {t('common.save')}
+            </button>
+            <button type="button" onClick={() => setOpen(false)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-1">
+          <button type="button" onClick={() => setOpen(true)} className={buttonClass({ variant: 'link', size: 'xs' })}>
+            {t('weekCalendar.habitPlace')}
           </button>
         </div>
       )}

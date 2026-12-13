@@ -36,7 +36,7 @@ export function toSmartView(raw: string | null | undefined): SmartView | null {
   return (SMART_VIEWS as readonly string[]).includes(view) ? (view as SmartView) : null
 }
 
-/** どの画面を開いているか（ストアの `selectedView`・`selectedListId`・`filterTag`・`filterColor`） */
+/** どの画面を開いているか（ストアの `selectedView`・`selectedListId`・`filterColor` と、そこで選んでいるタグ） */
 export interface ViewLocation {
   view: SmartView | null
   listId: string | null

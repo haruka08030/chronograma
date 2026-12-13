@@ -12,6 +12,7 @@ import { ROW_LIFTED_CLASS } from './rowStateClass'
 export function GestureRow({
   right,
   left,
+  leftButtons,
   liftId,
   enabled = true,
   className = '',
@@ -22,6 +23,8 @@ export function GestureRow({
 }: {
   right?: RowSwipeAction
   left?: RowSwipeAction
+  /** 左へ払うと行の右に出して止めるボタン（明日へ・削除）。払い切ると `left` */
+  leftButtons?: RowSwipeAction[]
   /** 長押しで浮かせる行の id（選択できる行だけ。渡さなければ長押しは何もしない。タッチだけ） */
   liftId?: string
   /** 横に払う操作を効かせるか */
@@ -35,7 +38,7 @@ export function GestureRow({
   children: ReactNode
 }) {
   const rowRef = useRef<HTMLDivElement>(null)
-  const swipe = useRowSwipe(rowRef, { right, left }, enabled)
+  const swipe = useRowSwipe(rowRef, { right, left, leftButtons }, enabled)
   // 浮かせるのは選択中も効かせる（`enabled` は払う操作だけ）
   const longPress = useRowLift(liftId ?? '', !!liftId)
   return (

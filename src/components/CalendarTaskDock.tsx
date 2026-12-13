@@ -1,36 +1,32 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTaskStore } from '../store/taskStore'
 import { unplannedListIds } from '../lib/listKind'
 import { isActiveTask } from '../lib/taskLifecycle'
 import { compareByOrder } from '../lib/orderCompare'
-import { colorLabelText, NO_LABEL, todoColorLabels } from '../lib/todoColorLabels'
+import { DOCK_FILTER_KEYS, filterTasks, hasTaskFilter } from '../lib/taskFilter'
 import { TaskItem } from './TaskItem'
 import { useTaskListSelection } from '../hooks/useTaskListSelection'
 import { useBulkTaskActions } from '../hooks/useBulkTaskActions'
 import { EmptyState } from './ui/EmptyState'
 import { CheckCircleIcon } from './icons'
-import { chipClass } from './ui/chipClass'
-import { ColorDot } from './ui/FilterChips'
+import { FilterChips, FilterNoMatch } from './ui/FilterChips'
+import { FilterMenuButton } from './ui/SortMenuButton'
+import { useTaskFilterMenu } from './ui/useTaskFilterMenu'
 import { openTaskDetail, openTaskMenu } from '../lib/overlays'
 import { META_TEXT } from './ui/textClass'
 import { isLogTask } from '../types/task'
-import { colorVars } from '../lib/logCategoryColors'
-import { NEUTRAL_HEX } from '../lib/googleColors'
 
 /**
  * カレンダーの「時間未定のタスク」: 時刻の無い To-Do（全部。いつか・チェックリストは入れない）を締切の近い順に。
- * To-Do ナビと同じラベル（色）で絞る（To-Do はリストで分けずラベルで分ける）
+ * 絞り込みは To-Do 一覧・今日やる候補と同じじょうご（ラベル・タグ・優先度・見積もり。覚えておく）
  */
 export function CalendarTaskDock() {
   const { t } = useTranslation()
   const tasks = useTaskStore((s) => s.tasks)
   const lists = useTaskStore((s) => s.lists)
-  const presets = useTaskStore((s) => s.timeLogTagPresets)
-  const categoryColors = useTaskStore((s) => s.logCategoryColors)
-
-  /** 絞っているラベルの色（`NO_LABEL` はラベルなし、null はすべて） */
-  const [color, setColor] = useState<string | null>(null)
+  const filter = useTaskStore((s) => s.calendarDockFilter)
+  const setFilter = useTaskStore((s) => s.setCalendarDockFilter)
   const openDetail = openTaskDetail
   const toggleTask = useTaskStore((s) => s.toggleTask)
   const deleteTasks = useTaskStore((s) => s.deleteTasks)
@@ -40,27 +36,21 @@ export function CalendarTaskDock() {
   const unscheduled = useMemo(
     () =>
       tasks
-        .filter((t) => !t.parentId && isActiveTask(t) && !excludedListIds.has(t.listId) && !(t.startTime && t.endTime))
+        .filter(
+          (t) =>
+            !t.parentId &&
+            isActiveTask(t) &&
+            !t.completed &&
+            !isLogTask(t) &&
+            !excludedListIds.has(t.listId) &&
+            !(t.startTime && t.endTime),
+        )
         .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || compareByOrder(a, b)),
     [tasks, excludedListIds],
   )
-  // ここにあるタスクの色だけ（To-Do ナビと同じ並び・名前）。選んでいる色は 0 件になっても残す
-  const labels = useMemo(
-    () => todoColorLabels(unscheduled, excludedListIds, presets, categoryColors, false, color === NO_LABEL ? null : color),
-    [unscheduled, excludedListIds, presets, categoryColors, color],
-  )
-  const hasUnlabeled = unscheduled.some((t) => !t.color && !t.completed && !isLogTask(t))
-  const filtered = useMemo(
-    () =>
-      color === null
-        ? unscheduled
-        : color === NO_LABEL
-          ? unscheduled.filter((t) => !t.color)
-          : unscheduled.filter((t) => t.color?.toUpperCase() === color),
-    [unscheduled, color],
-  )
-
-  const active = useMemo(() => filtered.filter((t) => !t.completed && !isLogTask(t)), [filtered])
+  const filterMenu = useTaskFilterMenu({ filter, setFilter, keys: DOCK_FILTER_KEYS, pool: unscheduled })
+  const filtering = hasTaskFilter(filter)
+  const active = useMemo(() => filterTasks(unscheduled, filter), [unscheduled, filter])
   const activeIds = useMemo(() => active.map((t) => t.id), [active])
 
   // 選択とキー操作は To-Do 一覧と同じ（Shift の範囲・⌘A・↑↓・Delete・⌘Enter・⌘/・Enter・Space・Esc）
@@ -80,7 +70,7 @@ export function CalendarTaskDock() {
     removeRows: deleteTasks,
     completeRows: bulk.toggleComplete,
     openMenu: (m) => openTaskMenu({ kind: 'task', ...m, onDone: () => clearSelectedRef.current() }),
-    resetOn: [color],
+    resetOn: [filter],
   })
   useEffect(() => {
     clearSelectedRef.current = clearSelected
@@ -95,50 +85,22 @@ export function CalendarTaskDock() {
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-row">
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-zinc-50/80 dark:bg-zinc-900/80">
-        {/* ラベルが 1 つも無ければ絞るものが無いので出さない */}
-        {labels.length > 0 && (
-          <div
-            role="group"
-            aria-label={t('calendarDock.labelFilter')}
-            className="flex flex-shrink-0 flex-wrap items-center gap-1.5 border-b border-zinc-200 px-3 py-2 dark:border-zinc-800"
-          >
-            <button
-              type="button"
-              aria-pressed={color === null}
-              onClick={() => setColor(null)}
-              className={chipClass({ variant: 'outline', size: 'sm', selected: color === null })}
-              style={colorVars(NEUTRAL_HEX)}
-            >
-              {t('sidebar.views.all')}
-            </button>
-            {labels.map((l) => (
-              <button
-                key={l.hex}
-                type="button"
-                aria-pressed={color === l.hex}
-                onClick={() => setColor(color === l.hex ? null : l.hex)}
-                className={chipClass({ variant: 'outline', size: 'sm', selected: color === l.hex })}
-                style={colorVars(l.hex)}
-              >
-                <ColorDot hex={l.hex} />
-                {colorLabelText(l.hex, presets, categoryColors, t)}
-              </button>
-            ))}
-            {(hasUnlabeled || color === NO_LABEL) && (
-              <button
-                type="button"
-                aria-pressed={color === NO_LABEL}
-                onClick={() => setColor(color === NO_LABEL ? null : NO_LABEL)}
-                className={chipClass({ variant: 'outline', size: 'sm', selected: color === NO_LABEL })}
-                style={colorVars(NEUTRAL_HEX)}
-              >
-                {t('labels.none')}
-              </button>
-            )}
+        {(unscheduled.length > 0 || filtering) && (
+          <div className="flex flex-shrink-0 items-center justify-between gap-2 border-b border-zinc-200 px-3 py-1 dark:border-zinc-800">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <p className={META_TEXT}>{t('taskList.incompleteTasks', { count: active.length })}</p>
+              <FilterChips chips={filterMenu.chips} />
+            </div>
+            <FilterMenuButton entries={filterMenu.entries} ariaLabel={t('calendarDock.filterMenu')} active={filtering} />
           </div>
         )}
         <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 py-2">
-          {active.length === 0 && <EmptyState size="sm" icon={<CheckCircleIcon strokeWidth={1} />} title={t('calendarDock.empty')} />}
+          {active.length === 0 && filtering && (
+            <FilterNoMatch text={t('taskList.noMatch')} onClear={filterMenu.clear} className="px-2 py-2" />
+          )}
+          {active.length === 0 && !filtering && (
+            <EmptyState size="sm" icon={<CheckCircleIcon strokeWidth={1} />} title={t('calendarDock.empty')} />
+          )}
           {selected.size > 0 && (
             <div className={`flex items-center justify-between px-2 py-1 ${META_TEXT}`}>
               <span>{t('taskList.selectedCount', { count: selected.size })}</span>
@@ -162,6 +124,7 @@ export function CalendarTaskDock() {
                 selection={makeSelection(t.id)}
                 dragGroupIds={getDragGroupIds(t.id)}
                 onNativeDragEnd={clearSelected}
+                onTagClick={(tag) => setFilter({ tag })}
               />
             ))}
           </div>

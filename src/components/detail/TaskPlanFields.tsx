@@ -13,6 +13,7 @@ import { CalendarIcon, DueIcon } from '../icons'
 import { fieldClass, TIME_FIELD_WIDTH } from '../ui/fieldClass'
 import { sectionLabelClass } from '../ui/sectionLabelClass'
 import { TaskRecurrenceField } from './TaskRecurrenceField'
+import { rebased } from '../../lib/recurrence'
 import { useTaskTimes } from './useTaskTimes'
 import { TaskEstimateField } from './TaskEstimateField'
 import { EventRepeatField } from './EventRepeatField'
@@ -20,7 +21,7 @@ import { EventRepeatField } from './EventRepeatField'
 const PRIORITY_OPTIONS: Priority[] = ['none', 'low', 'medium', 'high']
 
 /**
- * 予定を立てるタスク（いつか・チェックリスト・記録以外）の欄: To-Do／予定・実行日（時間帯）・締切（時刻・繰り返し）・見積もり・優先度・タイムゾーン・通知。
+ * 予定を立てるタスク（いつか・チェックリスト・記録以外）の欄: To-Do／予定・実行日（時間帯）・締切（時刻）・繰り返し・見積もり・優先度・タイムゾーン・通知。
  * 日付は右クリックのメニュー・追加欄のチップと同じく実行日 → 締切の順
  * 予定（完了の丸の無いもの）には優先度・締切・繰り返しを出さない
  */
@@ -51,7 +52,13 @@ export function TaskPlanFields({ task }: { task: Task }) {
         <label className={sectionLabelClass('field', 'mb-2 block')}>{t('taskDetail.scheduled')}</label>
         <DueDatePopover
           value={tv.scheduledDate ?? null}
-          onChange={(v) => updateTimes({ scheduledDate: v })}
+          // 締切の無い繰り返しは、ここで選び直した実行日から数え直す（「明日へ回す」などの 1 回だけの移動ではずれない）
+          onChange={(v) =>
+            updateTimes(
+              { scheduledDate: v },
+              v && task.recurrence && !task.dueDate ? { recurrence: rebased(task.recurrence, v) } : undefined,
+            )
+          }
           kind="scheduled"
           align="left"
           wrapperClassName="relative inline-block"
@@ -93,7 +100,7 @@ export function TaskPlanFields({ task }: { task: Task }) {
         )}
         {tzOnScheduled && <TaskTimeZoneNote task={task} />}
       </div>
-      {/* 予定の繰り返し（毎週・終わりの日つき、#279）。To-Do の繰り返しは締切の欄 */}
+      {/* 予定の繰り返し（毎週・終わりの日つき、#279）。To-Do の繰り返しは締切の下 */}
       {isEvent && task.scheduledDate && <EventRepeatField task={task} date={task.scheduledDate} />}
       {!isEvent && (
         <div>
@@ -132,10 +139,9 @@ export function TaskPlanFields({ task }: { task: Task }) {
             {tzOnDeadline && <TaskTimeZoneButton task={task} view={tv} />}
           </div>
           {tzOnDeadline && <TaskTimeZoneNote task={task} />}
-          {/* 繰り返しは締切のあるタスクだけ */}
-          {task.dueDate && <TaskRecurrenceField task={task} dueDate={task.dueDate} />}
         </div>
       )}
+      {!isEvent && <TaskRecurrenceField task={task} />}
 
       {/* 予定は時刻で長さが決まっているので、見積もりは To-Do だけ */}
       {!isEvent && <TaskEstimateField task={task} />}

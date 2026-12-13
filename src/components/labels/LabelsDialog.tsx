@@ -11,7 +11,7 @@ import { iconButtonClass } from '../ui/iconButtonClass'
 import { isSubmitEnter } from '../../lib/keyboard'
 import { tip } from '../../lib/tooltip'
 import { LABEL_NAME_INPUT_CLASS } from './labelNameInputClass'
-import { REVEAL_ON_HOVER } from '../ui/revealClass'
+import { FAINT_UNTIL_HOVER } from '../ui/revealClass'
 import { CATEGORY_MAX_LENGTH } from '../../lib/textLimits'
 import { parseTargetHours, targetHoursInput } from '../../lib/labelTargets'
 import { useDialogDraft } from '../../hooks/useDialogDraft'
@@ -142,7 +142,7 @@ export function LabelsDialog({ onClose }: { onClose: () => void }) {
                   type="button"
                   onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))}
                   {...tip(t('labels.remove'), { name: true })}
-                  className={iconButtonClass(REVEAL_ON_HOVER)}
+                  className={iconButtonClass(FAINT_UNTIL_HOVER)}
                 >
                   <TrashIcon className="h-5 w-5" strokeWidth={1.75} />
                 </button>

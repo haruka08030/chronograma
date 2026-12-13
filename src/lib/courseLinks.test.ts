@@ -2,7 +2,17 @@ import { describe, expect, it } from 'vitest'
 import { makeTask } from '../store/taskHelpers'
 import { INBOX_ID } from '../store/storeConstants'
 import type { Task } from '../types/task'
-import { COURSE_LINK_MAX, courseAssignments, courseKey, eventCourse, lmsCourses, normalizeCourseLinks, withCourseLink } from './courseLinks'
+import {
+  classTags,
+  COURSE_LINK_MAX,
+  courseAssignments,
+  courseKey,
+  eventCourse,
+  lmsCourses,
+  normalizeCourseLinks,
+  withCourseLink,
+  withCourseTag,
+} from './courseLinks'
 import { planCourseLinkSync } from './settingPlans'
 
 const assignment = (id: string, course: string, patch: Partial<Task> = {}): Task => ({
@@ -116,5 +126,32 @@ describe('planCourseLinkSync', () => {
       { links: [b], updatedAt: '2026-10-02T00:00:00Z' },
     )
     expect(plan).toEqual({ apply: { links: [b], updatedAt: '2026-10-02T00:00:00Z' } })
+  })
+})
+
+describe('科目のタグ（#760）', () => {
+  const courses = ['統計学 (2026前期)', '英語 II']
+
+  it('授業の予定のタグが科目と同じなら、名前のつながりより先にその科目', () => {
+    const links = [{ title: '統計', course: '英語 II' }]
+    expect(eventCourse({ title: '統計', tags: ['統計学 (2026前期)'] }, links, courses)).toEqual({
+      course: '統計学 (2026前期)',
+      chosen: true,
+    })
+    expect(eventCourse({ title: '統計', tags: ['ゼミ'] }, links, courses)).toEqual({ course: '英語 II', chosen: true })
+  })
+
+  it('付け替えは前の科目のタグを外して先頭に付け、ほかのタグは残す。空は外すだけ', () => {
+    expect(withCourseTag(['統計', '必修'], '統計学 (2026前期)', courses, ['統計'])).toEqual(['統計学 (2026前期)', '必修'])
+    expect(withCourseTag(['英語 II', '必修'], '', courses, [null])).toEqual(['必修'])
+  })
+
+  it('同じ名前の授業の予定のタグを引く（消した予定は見ない）', () => {
+    const ev = (id: string, tags: string[], deleted = false): Task => ({
+      ...makeTask({ title: '統計', listId: INBOX_ID, kind: 'event', tags }, 0),
+      id,
+      deletedAt: deleted ? '2026-01-01T00:00:00Z' : null,
+    })
+    expect(classTags([ev('a', ['古い'], true), ev('b', []), ev('c', ['統計学 (2026前期)'])], '統計')).toEqual(['統計学 (2026前期)'])
   })
 })

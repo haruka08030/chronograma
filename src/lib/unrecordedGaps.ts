@@ -141,6 +141,25 @@ export function unrecordedMinutes(gaps: readonly MinuteSpan[]): number {
   return gaps.reduce((sum, g) => sum + (g.end - g.start), 0)
 }
 
+/** その日の記録の無い時間（タイムラインの点線の枠と同じ抜け）。後から記録の欄の候補（#748） */
+export function unrecordedGapsOnDay(
+  tasks: readonly Task[],
+  dateKey: string,
+  logLimit: LogLimit,
+  timer?: ActiveTimer | null,
+  excludedListIds?: ReadonlySet<string>,
+  absentOn?: AbsentOn,
+): MinuteSpan[] {
+  const dayLogs = logsOnDay(tasks, dateKey, excludedListIds)
+  return unrecordedGapsForDay(
+    dayLogs,
+    dateKey,
+    logLimit(dateKey),
+    timer,
+    eventSpansOnDay(tasks, dateKey, absentOn, excludedListIds, dayLogs),
+  )
+}
+
 /** その日の記録の無い時間の合計（分）。1 日の見出しと週のふりかえりで使う（タイムラインの点線の枠と同じ抜け） */
 export function unrecordedMinutesOnDay(
   tasks: readonly Task[],
@@ -150,8 +169,5 @@ export function unrecordedMinutesOnDay(
   excludedListIds?: ReadonlySet<string>,
   absentOn?: AbsentOn,
 ): number {
-  const dayLogs = logsOnDay(tasks, dateKey, excludedListIds)
-  return unrecordedMinutes(
-    unrecordedGapsForDay(dayLogs, dateKey, logLimit(dateKey), timer, eventSpansOnDay(tasks, dateKey, absentOn, excludedListIds, dayLogs)),
-  )
+  return unrecordedMinutes(unrecordedGapsOnDay(tasks, dateKey, logLimit, timer, excludedListIds, absentOn))
 }

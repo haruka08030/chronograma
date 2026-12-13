@@ -1,3 +1,4 @@
+import { outdentTask } from './taskOutdent'
 import type { DragEndEvent } from '@dnd-kit/core'
 import { useTaskStore } from '../store/taskStore'
 import { TASK_PREFIX, type TaskRootDragData } from '../components/SortableTaskItem'
@@ -9,11 +10,12 @@ import { unplannedListIds } from './listKind'
 import { buildReorderedActiveRootIdsForGroup, getOrderedActiveRootTasksForDnD, parseSectionDropId } from './mainListTasks'
 import { DRAGSEC_PREFIX, DROPSEC_PREFIX, parseSectionReorderId } from './sectionReorderDnD'
 import { SUBTASK_PREFIX, parseSubtaskDragId } from './subtaskDnD'
-import { sortKeyOf, sortModeOf } from './todoSurfaceView'
+import { openTodoFilter, sortKeyOf, sortModeOf } from './todoSurfaceView'
 import { canNestUnder } from './taskDepth'
 import { todoFilterFor } from './taskFilter'
 import { isIndentIntent, isOutdentIntent } from './taskDragIntent'
 import { compareByOrder } from './orderCompare'
+import { dropHabitRow } from './habitDnD'
 
 /**
  * 画面全体の DndContext でドラッグを離したときの動き（タイマーへ・インデント・セクション/サブタスク/タスク/リストの並べ替え・
@@ -50,24 +52,7 @@ export function applyDragEnd(event: DragEndEvent) {
 
       // 左ドラッグ = 1 段上げる（サブタスクのみ）
       if (isOutdentIntent(event.delta) && activeId.startsWith(SUBTASK_PREFIX)) {
-        const moved = state.tasks.find((t) => t.id === movedId)
-        const parent = moved?.parentId ? state.tasks.find((t) => t.id === moved.parentId) : null
-        if (moved?.parentId && parent) {
-          if (parent.parentId != null) {
-            // 親もサブタスク → 祖父母の直下（旧親の直後）へ
-            const gpChildren = state.tasks
-              .filter((t) => t.parentId === parent.parentId && t.id !== movedId)
-              .sort(compareByOrder)
-              .map((t) => t.id)
-            const parentIdx = gpChildren.indexOf(parent.id)
-            const insertBefore = parentIdx >= 0 ? (gpChildren[parentIdx + 1] ?? null) : null
-            state.moveSubtaskInList(movedId, parent.parentId, insertBefore)
-          } else {
-            // 親がルート → ルートへ昇格
-            state.promoteSubtaskToRoot(movedId)
-          }
-          return
-        }
+        if (outdentTask(movedId)) return
       }
     }
   }
@@ -76,6 +61,9 @@ export function applyDragEnd(event: DragEndEvent) {
     return
   }
   const overId = over.id as string
+
+  // 習慣の画面の行（#753）
+  if (dropHabitRow(activeId, overId)) return
 
   if (activeId.startsWith(DRAGSEC_PREFIX) && overId.startsWith(DROPSEC_PREFIX)) {
     const a = parseSectionReorderId(activeId, DRAGSEC_PREFIX)
@@ -143,13 +131,12 @@ export function applyDragEnd(event: DragEndEvent) {
       selectedView: state.selectedView,
       selectedListId: state.selectedListId,
       sortMode: sortModeOf(state.sortByKey, sortKeyOf(state.selectedListId, state.selectedView, state.filterColor)),
-      filterTag: state.filterTag,
       filterColor: state.filterColor,
       sections: state.sections,
       listOrderById: new Map(state.lists.map((l) => [l.id, l.order])),
       excludedListIds: unplannedListIds(state.lists),
-      // 一覧と同じ行で並べ直す（じょうごの絞り込みは To-Do のリスト・ビューだけ）
-      taskFilter: todoFilterFor(state.lists, state.selectedListId, state.todoFilter),
+      // 一覧と同じ行で並べ直す
+      taskFilter: todoFilterFor(state.lists, state.selectedListId, openTodoFilter(state)),
     })
     const built = buildReorderedActiveRootIdsForGroup(currentOrdered, taskId, overId, group, state.sections, state.selectedListId)
     if (built) state.reorderManualRootTasks(built.orderedIds, built.sectionUpdate)

@@ -54,6 +54,7 @@ function task(fields, stamp) {
     sourceTaskId: fields.sourceTaskId ?? null,
     ...(fields.movedPlans ? { movedPlans: fields.movedPlans } : {}),
     ...(fields.somedayTier ? { somedayTier: fields.somedayTier } : {}),
+    ...(fields.somedayMonths ? { somedayMonths: fields.somedayMonths } : {}),
     archivedAt: null,
     deletedAt: fields.deletedAt ?? null,
   }
@@ -66,13 +67,18 @@ function task(fields, stamp) {
  * ホストと撮るタイムゾーンのずれの分だけ先の時刻になり、完了したタスクがカレンダーの明日に出る。
  */
 export function buildSeedState({ theme = 'light', now = new Date(), instant = now } = {}) {
+  const thisMonth = now.getMonth() + 1
+  const nextMonth = (thisMonth % 12) + 1
   const today = dayKey(now)
   const yesterday = dayKey(shift(now, -1))
   const inTwoDays = dayKey(shift(now, 2))
 
   const tasks = [
     // 期限切れ（赤）と今日（オレンジ）が並ぶように置く
-    task({ id: 's1', title: '統計学レポート 提出', dueDate: yesterday, priority: 'high', order: 0, color: '#33B679' }, instant),
+    task(
+      { id: 's1', title: '統計学レポート 提出', dueDate: yesterday, priority: 'high', order: 0, color: '#33B679', tags: ['レポート'] },
+      instant,
+    ),
     // メモ（長い URL を短く出すか、編集で欄が伸びるか）
     task(
       {
@@ -101,7 +107,7 @@ export function buildSeedState({ theme = 'light', now = new Date(), instant = no
       instant,
     ),
     task({ id: 's4', title: 'TOEIC 申し込み', dueDate: inTwoDays, order: 3, color: '#F6BF26' }, instant),
-    task({ id: 's5', title: '研究室のゼミ資料を読む', order: 4 }, instant),
+    task({ id: 's5', title: '研究室のゼミ資料を読む', order: 4, tags: ['ゼミ'] }, instant),
     // 予定（タイムラインに出る薄い枠）
     task(
       {
@@ -236,8 +242,21 @@ export function buildSeedState({ theme = 'light', now = new Date(), instant = no
     task({ id: 's91', title: 'ES 提出', parentId: 's90', dueDate: inTwoDays, estimateMinutes: 180, order: 0 }, instant),
     task({ id: 's92', title: '一次面接', parentId: 's90', scheduledDate: inTwoDays, dueDate: dayKey(shift(now, 6)), order: 1 }, instant),
     // いつか（Wish）と買い物（チェックリスト）は別リスト
-    task({ id: 's13', title: '北海道に行く', listId: SOMEDAY_ID, sectionId: 'seed-travel', order: 0 }, instant),
+    // 行きやすい月（#733）: 今月と来月・今月だけ・春だけ。月を持たない行もある
+    task(
+      {
+        id: 's13',
+        title: '北海道に行く',
+        listId: SOMEDAY_ID,
+        sectionId: 'seed-travel',
+        order: 0,
+        somedayMonths: [thisMonth, nextMonth].sort((a, b) => a - b),
+      },
+      instant,
+    ),
     task({ id: 's14', title: '『人を動かす』を読む', listId: SOMEDAY_ID, order: 1 }, instant),
+    task({ id: 's17', title: 'イルミネーションを見に行く', listId: SOMEDAY_ID, order: 5, somedayMonths: [thisMonth] }, instant),
+    task({ id: 's18', title: 'お花見', listId: SOMEDAY_ID, sectionId: 'seed-travel', order: 6, somedayMonths: [3, 4] }, instant),
     // 下に置いた子（目標の下の一歩、メニューの下の材料）
     // 一歩を置いた夢（いつかの上の段、#221）
     task({ id: 's21', title: '中国語', listId: SOMEDAY_ID, order: 2, somedayTier: 'dream' }, instant),
@@ -245,7 +264,15 @@ export function buildSeedState({ theme = 'light', now = new Date(), instant = no
     task({ id: 's23', title: '単語帳を 1 冊終える', listId: SOMEDAY_ID, parentId: 's21', order: 1, completed: true }, instant),
     // 一歩の無い夢は夢の段の行（セクションごと、#434）
     task(
-      { id: 'dream-machu', title: 'マチュピチュに行く', listId: SOMEDAY_ID, sectionId: 'seed-travel', order: 3, somedayTier: 'dream' },
+      {
+        id: 'dream-machu',
+        title: 'マチュピチュに行く',
+        listId: SOMEDAY_ID,
+        sectionId: 'seed-travel',
+        order: 3,
+        somedayTier: 'dream',
+        somedayMonths: [5, 6, 7, 8, 9],
+      },
       instant,
     ),
     task({ id: 'dream-marathon', title: 'フルマラソンを完走する', listId: SOMEDAY_ID, order: 4, somedayTier: 'dream' }, instant),
@@ -362,7 +389,7 @@ export function buildSeedState({ theme = 'light', now = new Date(), instant = no
       instant,
     ),
     // やり残し（前の日に置いて終わっていない。今日の計画の「やり残し N 件」に出る）
-    task({ id: 's19', title: '参考文献を集める', scheduledDate: yesterday, order: 14, carriedDays: 2 }, instant),
+    task({ id: 's19', title: '参考文献を集める', scheduledDate: yesterday, order: 14, carriedDays: 2, tags: ['レポート'] }, instant),
     // 先週より前・前の月の記録（月のふりかえりの日のマスと、前の月との差が見えるように。#304）
     ...[
       [-5, '企業研究', '13:00', '15:30', '就活'],

@@ -10,7 +10,9 @@ vi.mock('./supabase', () => ({
 
 const {
   applyTimingLocally,
+  createGoogleEvent,
   fetchCalendarEvents,
+  moveGoogleEventToCalendar,
   googleEventTiming,
   localizeGoogleError,
   movedGoogleEventTiming,
@@ -196,5 +198,95 @@ describe('Google の予定を動かしたときに送る start / end（日数・
     expect(googleEventTiming(moved)).toEqual({ date: '2026-10-17', endDate: '2026-10-19', startTime: '10:00', endTime: '12:00' })
     const movedTrip = applyTimingLocally(trip, movedGoogleEventTiming(trip, '2026-10-17'))
     expect(movedTrip.end.slice(0, 10)).toBe('2026-10-20')
+  })
+})
+
+describe('ほかのカレンダー（#730）', () => {
+  beforeEach(() => invoke.mockReset())
+  const body = (i: number) => (invoke.mock.calls[i]![1] as { body: Record<string, unknown> }).body
+  const raw = (over: Partial<CalendarEvent>): CalendarEvent => ({
+    id: 'x1',
+    summary: 'ゼミ',
+    start: '2026-12-01T01:00:00Z',
+    end: '2026-12-01T02:00:00Z',
+    startTime: '10:00',
+    endTime: '11:00',
+    date: '2026-12-01',
+    isAllDay: false,
+    editable: true,
+    ...over,
+  })
+
+  it('チェックを送り、primary 以外の予定は ID・繰り返しの ID にカレンダーを付け、色はそのカレンダーの色', async () => {
+    invoke.mockResolvedValue({
+      data: {
+        events: [raw({}), raw({ id: 'x2_20261201', recurringEventId: 'x2', calendarId: 'club@group.calendar.google.com' })],
+        calendars: [
+          {
+            id: 'primary',
+            name: 'me',
+            color: '#039be5',
+            colorId: null,
+            accessRole: 'owner',
+            primary: true,
+            shown: true,
+            googleShown: true,
+            readable: true,
+          },
+          {
+            id: 'club@group.calendar.google.com',
+            name: 'サークル',
+            color: '#7986cb',
+            colorId: null,
+            accessRole: 'writer',
+            primary: false,
+            shown: true,
+            googleShown: true,
+            readable: true,
+          },
+        ],
+        fullAccess: true,
+        canWrite: true,
+      },
+      error: null,
+    })
+    const { events, calendars, fullAccess } = await fetchCalendarEvents(new Date(2026, 11, 1), new Date(2026, 11, 2), {
+      'club@group.calendar.google.com': true,
+    })
+    expect(body(0).visibility).toEqual({ 'club@group.calendar.google.com': true })
+    expect(events.map((e) => [e.id, e.recurringEventId, e.calendarId])).toEqual([
+      ['x1', undefined, undefined],
+      ['club@group.calendar.google.com/x2_20261201', 'club@group.calendar.google.com/x2', 'club@group.calendar.google.com'],
+    ])
+    expect(events[1]!.baseColor).toBe('#7986CB')
+    expect(calendars?.map((c) => c.id)).toEqual(['primary', 'club@group.calendar.google.com'])
+    expect(fullAccess).toBe(true)
+  })
+
+  it('空き時間だけの予定は「予定あり」', async () => {
+    invoke.mockResolvedValue({
+      data: { events: [raw({ summary: '', busy: true, calendarId: 'f@gmail.com' })], canWrite: true },
+      error: null,
+    })
+    const { events } = await fetchCalendarEvents(new Date(2026, 11, 3), new Date(2026, 11, 4))
+    expect(events[0]!.summary).not.toBe('')
+  })
+
+  it('書き込みはカレンダーと Google の ID に分けて送る（primary は送らない）', async () => {
+    invoke.mockResolvedValue({ data: { ok: true, event: raw({ id: 'x2', calendarId: 'club@group.calendar.google.com' }) }, error: null })
+    const saved = await updateGoogleEvent('club@group.calendar.google.com/x2', { summary: 'a' })
+    expect(body(0)).toMatchObject({ action: 'update', eventId: 'x2', calendarId: 'club@group.calendar.google.com' })
+    expect(saved?.id).toBe('club@group.calendar.google.com/x2')
+    await updateGoogleEvent('x1', { summary: 'a' })
+    expect(body(1).calendarId).toBeUndefined()
+    await createGoogleEvent('b', { date: '2026-12-01', startTime: '10:00', endTime: '11:00' }, {}, 'club@group.calendar.google.com')
+    expect(body(2)).toMatchObject({ action: 'create', calendarId: 'club@group.calendar.google.com' })
+  })
+
+  it('移すと、返る予定の ID は移した先のカレンダーのもの', async () => {
+    invoke.mockResolvedValue({ data: { ok: true, event: raw({ id: 'x1' }) }, error: null })
+    const saved = await moveGoogleEventToCalendar('club@group.calendar.google.com/x1', 'primary')
+    expect(body(0)).toMatchObject({ action: 'move', eventId: 'x1', calendarId: 'club@group.calendar.google.com', destination: 'primary' })
+    expect(saved?.id).toBe('x1')
   })
 })

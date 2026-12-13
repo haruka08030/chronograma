@@ -50,6 +50,15 @@ export function pendingAuthLinkError(): string | null {
   return pending
 }
 
+/**
+ * Google でのログインから戻ってきた（エラーではなく）。1 回だけ true を返す（「ログインしました」を 1 回だけ出す）
+ */
+export function takeOAuthSignInReturn(): boolean {
+  const back = fromOAuth && pending == null
+  fromOAuth = false
+  return back
+}
+
 /** 見せ終わった */
 export function clearAuthLinkError() {
   pending = null

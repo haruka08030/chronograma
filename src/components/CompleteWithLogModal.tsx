@@ -84,7 +84,7 @@ export function CompleteWithLogModal({
             )
           )}
         </TimeRangeFields>
-        <TimeLogTagField value={draft.tags[0] ?? ''} color={draft.color} onChange={onChange} compact />
+        <TimeLogTagField value={draft.tags[0] ?? ''} color={draft.color} onChange={onChange} compact withChips />
         <textarea
           value={draft.memo}
           onChange={(e) => onChange({ memo: e.target.value })}

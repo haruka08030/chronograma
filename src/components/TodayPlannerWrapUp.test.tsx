@@ -1,3 +1,4 @@
+import { currentLabelText } from '../test/labelPicker'
 import { act, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useTaskStore } from '../store/taskStore'
@@ -143,6 +144,6 @@ describe('ラベルなしの記録（#390・#501）', () => {
     expect(useTaskStore.getState().tasks.find((x) => x.id === '読書')).toMatchObject({ category: 'バイト' })
     // 付けた行も残り、選んだラベルが見える
     expect(within(list).getAllByRole('listitem')).toHaveLength(2)
-    expect(within(rows[0]!).getByRole('button', { name: 'Color and label' })).toHaveTextContent('バイト')
+    expect(currentLabelText(rows[0]!, 'Color and label')).toContain('バイト')
   })
 })

@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { useTaskStore } from '../store/taskStore'
+import { openTodoFilter } from '../lib/todoSurfaceView'
 import { INBOX_ID } from '../store/storeConstants'
 import { taskWallInterval } from '../lib/taskTimeRange'
 import { appTodayKey } from '../lib/timeZone'
@@ -179,7 +180,12 @@ describe('QuickAdd は絞り込みの条件を持って足す', () => {
 
   it('タグ・優先度・見積もりで絞っていれば、足す行に付き、入力中のチップにも出る', async () => {
     const user = userEvent.setup()
-    useTaskStore.setState({ selectedView: 'all', filterTag: '数学', todoFilter: { priority: 'medium', estimate: 30 } })
+    useTaskStore.setState({
+      selectedView: 'all',
+      selectedListId: null,
+      filterColor: null,
+      todoFilterByKey: { 'view:all': { tag: '数学', priority: 'medium', estimate: 30 } },
+    })
     render(<QuickAdd />)
     const input = screen.getByPlaceholderText('Add a to-do')
     await user.type(input, 'Problems #宿題')
@@ -191,7 +197,12 @@ describe('QuickAdd は絞り込みの条件を持って足す', () => {
 
   it('書いた長さ・選んだ優先度のほうが勝つ', async () => {
     const user = userEvent.setup()
-    useTaskStore.setState({ selectedView: 'all', todoFilter: { priority: 'high', estimate: 30 } })
+    useTaskStore.setState({
+      selectedView: 'all',
+      selectedListId: null,
+      filterColor: null,
+      todoFilterByKey: { 'view:all': { tag: null, priority: 'high', estimate: 30 } },
+    })
     render(<QuickAdd />)
     await user.type(screen.getByPlaceholderText('Add a to-do'), 'Problems 45m')
     await user.click(screen.getByRole('button', { name: /^Priority: / }))
@@ -202,7 +213,12 @@ describe('QuickAdd は絞り込みの条件を持って足す', () => {
 
   it('ビューの「今日」は実行日を今日にする。「ラベルなし」・「見積もりあり」は値を付けない', async () => {
     const user = userEvent.setup()
-    useTaskStore.setState({ selectedView: 'today', todoFilter: { priority: null, estimate: 'set' } })
+    useTaskStore.setState({
+      selectedView: 'today',
+      selectedListId: null,
+      filterColor: null,
+      todoFilterByKey: { 'view:today': { tag: null, priority: null, estimate: 'set' } },
+    })
     render(<QuickAdd />)
     await user.type(screen.getByPlaceholderText('Add a to-do'), 'Today thing{Enter}')
     expect(added().scheduledDate).toBe(appTodayKey())
@@ -213,15 +229,20 @@ describe('QuickAdd は絞り込みの条件を持って足す', () => {
     const user = userEvent.setup()
     useTaskStore.getState().addList('Wish', 'someday')
     const listId = useTaskStore.getState().lists.find((l) => l.name === 'Wish')!.id
-    useTaskStore.setState({ selectedView: null, selectedListId: listId, filterTag: '旅行', todoFilter: { priority: 'high', estimate: 30 } })
+    useTaskStore.setState({
+      selectedView: null,
+      selectedListId: listId,
+      todoFilterByKey: { [listId]: { tag: '旅行', priority: 'high', estimate: 30 } },
+    })
     render(<QuickAdd />)
     await user.type(screen.getByPlaceholderText(/./), 'Iceland{Enter}')
     expect(added()).toMatchObject({ tags: ['旅行'], priority: 'none', estimateMinutes: null })
   })
 
   it('行のタグを押して絞ると検索を抜ける', () => {
-    useTaskStore.setState({ searchQuery: 'math' })
-    useTaskStore.getState().setFilterTag('数学')
-    expect(useTaskStore.getState()).toMatchObject({ filterTag: '数学', searchQuery: '' })
+    useTaskStore.setState({ searchQuery: 'math', selectedView: 'all', selectedListId: null, filterColor: null })
+    useTaskStore.getState().filterByTag('数学')
+    expect(useTaskStore.getState()).toMatchObject({ searchQuery: '' })
+    expect(openTodoFilter(useTaskStore.getState()).tag).toBe('数学')
   })
 })

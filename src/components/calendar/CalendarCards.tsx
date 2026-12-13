@@ -22,7 +22,14 @@ export function CalendarCards({ cards }: { cards: CalendarCardsState }) {
     <>
       {googleCard && <GoogleEventPopover eventId={googleCard.eventId} anchor={googleCard.anchor} onClose={closeGoogleCard} />}
       {eventCard && (
-        <EventPopover taskId={eventCard.taskId} anchor={eventCard.anchor} onClose={closeCard} onOpenDetail={openDetailFromCard} />
+        <EventPopover
+          taskId={eventCard.taskId}
+          anchor={eventCard.anchor}
+          onClose={closeCard}
+          onOpenDetail={openDetailFromCard}
+          plan={eventCard.plan}
+          onOpenPlan={(planId) => cards.openPlanCard(planId, eventCard.anchor)}
+        />
       )}
       {habitCard && (
         <HabitSlotPopover

@@ -69,6 +69,9 @@ export function useTaskListSelection({
 }) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const selectedRef = useRef(selected)
+  /** 見出しの「選ぶ」で入った、まだ何も選んでいない選択の状態（行に四角を出し、押すと選ぶ） */
+  const [selecting, setSelecting] = useState(false)
+  const selectingRef = useRef(selecting)
   const lastAnchorRef = useRef<string | null>(null)
   /** Shift+↑↓ の起点。Shift なしで動かしたら外す */
   const shiftAnchorRef = useRef<string | null>(null)
@@ -83,11 +86,17 @@ export function useTaskListSelection({
   useEffect(() => {
     selectedRef.current = selected
   }, [selected])
+  useEffect(() => {
+    selectingRef.current = selecting
+  }, [selecting])
 
   const clearSelection = useCallback(() => {
     setSelected(new Set())
+    setSelecting(false)
     lastAnchorRef.current = null
   }, [])
+  /** 見出しの「選ぶ」: 何も選ばずに選択に入る（長押し・⌘クリックを知らなくても選べる） */
+  const startSelecting = useCallback(() => setSelecting(true), [])
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -153,7 +162,7 @@ export function useTaskListSelection({
           lastAnchorRef.current = id
           return
         }
-        if (isModKey(e) || selectedRef.current.size > 0) {
+        if (isModKey(e) || selectedRef.current.size > 0 || selectingRef.current) {
           toggleInSelection(id)
           return
         }
@@ -181,7 +190,7 @@ export function useTaskListSelection({
   const makeSelection = useCallback(
     (id: string): TaskItemSelection => {
       const isSelected = selected.has(id)
-      const reveal = selected.size > 0
+      const reveal = selected.size > 0 || selecting
       const cursor = cursorVisible && cursorId === id
       const cached = selectionCacheRef.current.get(id)
       if (cached && cached.selected === isSelected && cached.reveal === reveal && cached.cursor === cursor) return cached
@@ -204,16 +213,18 @@ export function useTaskListSelection({
       selectionCacheRef.current.set(id, next)
       return next
     },
-    [selected, toggleInSelection, cursorVisible, cursorId, optionId],
+    [selected, selecting, toggleInSelection, cursorVisible, cursorId, optionId],
   )
 
-  // ⌘A: 操作できる行をすべて選ぶ
-  useSelectAllShortcut(() => {
+  // ⌘A・選択中のバーの「すべて選択」: 操作できる行をすべて選ぶ
+  const selectAll = useCallback(() => {
     if (rowIds.length === 0) return false
     setSelected(new Set(rowIds))
     lastAnchorRef.current = rowIds[rowIds.length - 1]
     return true
-  })
+  }, [rowIds])
+  useSelectAllShortcut(selectAll)
+  const allSelected = rowIds.length > 0 && rowIds.every((id) => selected.has(id))
 
   const completeSelected = useCallback(() => {
     completeRows([...selectedRef.current])
@@ -411,6 +422,10 @@ export function useTaskListSelection({
 
   return {
     selected,
+    selecting: selecting || selected.size > 0,
+    startSelecting,
+    selectAll,
+    allSelected,
     clearSelection,
     toggleInSelection,
     makeRowClick,

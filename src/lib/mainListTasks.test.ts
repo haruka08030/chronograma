@@ -39,7 +39,6 @@ describe('getFilteredRootTasks dueDate sort', () => {
       selectedView: null,
       selectedListId: 'canvas',
       sortMode: 'dueDate',
-      filterTag: null,
       sections: [],
     }).map((t) => t.id)
     expect(ids).toEqual(['cse-tomorrow', 'cse-noon', 'econ-late', 'econ-dayonly', 'none'])
@@ -60,7 +59,6 @@ describe('getFilteredRootTasks priority sort', () => {
       selectedView: null,
       selectedListId: 'canvas',
       sortMode: 'priority',
-      filterTag: null,
       sections: [],
     }).map((t) => t.id)
     expect(ids).toEqual(['high-soon', 'high-late', 'high-none-2', 'high-none-1', 'low-soon'])

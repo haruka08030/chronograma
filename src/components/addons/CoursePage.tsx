@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTaskStore } from '../../store/taskStore'
 import { ABSENCE_LIMIT_MAX, attendanceText, attendanceTone, timetableClasses } from '../../lib/timetable'
-import { inTermRange, isAbsent, type Term } from '../../lib/schoolTerms'
+import { courseSlots, inTermRange, isAbsent, type Term } from '../../lib/schoolTerms'
 import { ABSENCE_COURSE_TITLE_MAX } from '../../lib/absenceCourses'
 import { courseKey, lmsCourses } from '../../lib/courseLinks'
 import { openTaskDetail } from '../../lib/overlays'
@@ -25,6 +25,10 @@ import { formatDuration } from '../../lib/timeGrid'
 import { colorVars } from '../../lib/logCategoryColors'
 import { NEUTRAL_HEX } from '../../lib/googleColors'
 import { tip } from '../../lib/tooltip'
+import { iconButtonClass } from '../ui/iconButtonClass'
+import { CloseIcon } from '../icons'
+import { CourseTimeDrafts } from './CourseTimes'
+import { draftSlots, draftsOk, type CourseTimeDraft } from '../../lib/courseTimeDrafts'
 
 /** 「つながない」を選ぶ値（科目のタグは前後の空白を落としてあるので、空白で始まる値と重ならない） */
 const NONE = ' none'
@@ -55,7 +59,7 @@ export function CoursePage({
   const setCourseAbsenceLimit = useTaskStore((s) => s.setCourseAbsenceLimit)
   const renameAddedCourse = useTaskStore((s) => s.renameAddedCourse)
   const removeCourse = useTaskStore((s) => s.removeCourse)
-  const setCourseLink = useTaskStore((s) => s.setCourseLink)
+  const setCourseTag = useTaskStore((s) => s.setCourseTag)
   const openSettingsWithScroll = useTaskStore((s) => s.openSettingsWithScroll)
   const rows = useTermCourses(term)
   const row = rows.find((r) => courseKey(r.title) === courseKey(title))
@@ -67,6 +71,11 @@ export function CoursePage({
         .sort((a, b) => a.weekday - b.weekday || a.period - b.period),
     [tasks, timetable.periods, term, title],
   )
+  const removeTimes = useTaskStore((s) => s.deleteEventSeries)
+  const addCourseTimes = useTaskStore((s) => s.addCourseTimes)
+  // 授業の時間（#518）の毎週の予定（時間割の授業は上の時間割のコマのほう）
+  const times = useMemo(() => courseSlots(tasks, term, title, today), [tasks, term, title, today])
+  const [drafts, setDrafts] = useState<CourseTimeDraft[]>([])
   const savedLimit = term.absenceLimits[courseKey(title)]
   const [limit, setLimit] = useState(savedLimit === undefined ? '' : String(savedLimit))
   const [name, setName] = useState(title)
@@ -125,23 +134,75 @@ export function CoursePage({
         </label>
       )}
 
-      <section aria-labelledby="course-slots">
-        <h2 id="course-slots" className={CARD_TITLE_CLASS}>
-          {t('timetable.title')}
-        </h2>
-        {slots.length === 0 ? (
-          <p className={`mt-1 ${HINT_TEXT}`}>{t('school.noSlots')}</p>
-        ) : (
-          <ul className="mt-1 space-y-0.5 text-sm tabular-nums text-zinc-700 dark:text-zinc-200">
-            {slots.map((c) => (
-              <li key={`${c.weekday}:${c.period}`}>
-                {t('timetable.cellPlace', { weekday: weekdayLabels[c.weekday - 1], n: c.period + 1 })}
-                <span className={`ml-2 ${META_TEXT}`}>{`${c.startTime}${sep}${c.endTime}`}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {!row.fromTimetable ? (
+        <section aria-labelledby="course-times">
+          <h2 id="course-times" className={CARD_TITLE_CLASS}>
+            {t('absences.times')}
+          </h2>
+          {times.length === 0 && drafts.length === 0 && <p className={`mt-1 ${HINT_TEXT}`}>{t('absences.noTimes')}</p>}
+          {times.length > 0 && (
+            <ul className="mt-1 space-y-0.5">
+              {times.map((slot) => {
+                const text = `${slot.weekdays.map((w) => weekdayLabels[w - 1]).join(t('common.listSeparator'))} ${slot.startTime}${sep}${slot.endTime}`
+                return (
+                  <li key={slot.seriesId} className="flex items-center gap-2 text-sm tabular-nums text-zinc-700 dark:text-zinc-200">
+                    <span>{text}</span>
+                    <button
+                      type="button"
+                      onClick={() => removeTimes(slot.nextTaskId, 'following')}
+                      aria-label={t('absences.removeTimeAria', { time: text })}
+                      {...tip(t('absences.removeTimeAria', { time: text }))}
+                      className={iconButtonClass('p-1')}
+                    >
+                      <CloseIcon className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          <div className="mt-2">
+            <CourseTimeDrafts drafts={drafts} onChange={setDrafts} />
+          </div>
+          {draftSlots(drafts).length > 0 && (
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={!draftsOk(drafts)}
+                onClick={() => {
+                  addCourseTimes(term.id, title, draftSlots(drafts))
+                  setDrafts([])
+                }}
+                className={buttonClass({ variant: 'primary', size: 'sm' })}
+              >
+                {t('common.add')}
+              </button>
+              <span className={META_TEXT}>
+                {t('absences.termWeekly', { term: `${df.monthDay(term.termStart)}${sep}${df.monthDay(term.termEnd)}` })}
+              </span>
+            </div>
+          )}
+          {times.length === 0 && <p className={`mt-1 ${HINT_TEXT}`}>{t('absences.timesHint')}</p>}
+        </section>
+      ) : (
+        <section aria-labelledby="course-slots">
+          <h2 id="course-slots" className={CARD_TITLE_CLASS}>
+            {t('timetable.title')}
+          </h2>
+          {slots.length === 0 ? (
+            <p className={`mt-1 ${HINT_TEXT}`}>{t('school.noSlots')}</p>
+          ) : (
+            <ul className="mt-1 space-y-0.5 text-sm tabular-nums text-zinc-700 dark:text-zinc-200">
+              {slots.map((c) => (
+                <li key={`${c.weekday}:${c.period}`}>
+                  {t('timetable.cellPlace', { weekday: weekdayLabels[c.weekday - 1], n: c.period + 1 })}
+                  <span className={`ml-2 ${META_TEXT}`}>{`${c.startTime}${sep}${c.endTime}`}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="course-absences">
         <h2 id="course-absences" className={CARD_TITLE_CLASS}>
@@ -238,7 +299,7 @@ export function CoursePage({
               <span className={sectionLabelClass('field')}>{t('school.lmsCourse')}</span>
               <select
                 value={row.lms ?? NONE}
-                onChange={(e) => setCourseLink(title, e.target.value === NONE ? '' : e.target.value)}
+                onChange={(e) => setCourseTag(title, e.target.value === NONE ? '' : e.target.value)}
                 className={fieldClass({ size: 'sm' }, 'max-w-[14rem] truncate')}
               >
                 {lms.map((c) => (

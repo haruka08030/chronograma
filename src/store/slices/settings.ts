@@ -39,6 +39,7 @@ type SettingsActions = Pick<
   | 'dismissGoogleConnectLine'
   | 'finishOnboarding'
   | 'completeOnboarding'
+  | 'restartOnboarding'
   | 'dismissInstallNudge'
   | 'dismissHint'
   | 'dismissSignInNudge'
@@ -209,6 +210,7 @@ export function createSettingsSlice({ set, get, undo }: SliceContext): SettingsA
       set({ onboardingDone: true, onboardingFinishedOn: appTodayKey() })
     },
     completeOnboarding: () => set({ onboardingDone: true, onboardingCompleted: true, onboardingFinishedOn: appTodayKey() }),
+    restartOnboarding: () => set({ onboardingDone: false, onboardingCompleted: false, onboardingFinishedOn: null }),
     dismissInstallNudge: () => set({ installNudgeDismissed: true }),
     dismissHint: (id) => set((s) => (s.hintsDismissed.includes(id) ? {} : { hintsDismissed: [...s.hintsDismissed, id] })),
     dismissSignInNudge: () => set({ signInNudgeDismissed: true }),

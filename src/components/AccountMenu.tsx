@@ -26,6 +26,8 @@ import { isGoogleAvailable } from '../lib/googleCalendar'
 import { GoogleSignInButton } from './ui/GoogleSignInButton'
 import { ERROR_TEXT, HINT_TEXT, META_TEXT, PHRASE_WRAP } from './ui/textClass'
 import { useExitGhost } from '../hooks/useExitGhost'
+import { CodeInput, ResendCodeButton } from './EmailCodeParts'
+import { ReauthCodeForm } from './ReauthCodeForm'
 
 export function AccountMenu() {
   const { t } = useTranslation()
@@ -38,7 +40,7 @@ export function AccountMenu() {
   const [code, setCode] = useState('')
   /** この時刻までは送り直せない（Supabase が待たせる） */
   const [resendAt, setResendAt] = useState(() => {
-    const sent = pendingEmailCode('signIn') ?? pendingEmailCode('reauth')
+    const sent = pendingEmailCode('signIn')
     return sent ? sent.sentAt + RESEND_WAIT_MS : 0
   })
   // ホーム画面のアプリではメールのリンクがアプリに渡らない（Safari で開く）ので、コードだけを案内する
@@ -46,11 +48,8 @@ export function AccountMenu() {
   const [pending, setPending] = useState(false)
   const [redirecting, setRedirecting] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  /** 削除の前の本人確認（サーバーが最近のログインを求めたとき）。コードを送る前 / 送った後 */
-  const [reauth, setReauth] = useState<'needed' | 'codeSent' | null>(() =>
-    user?.email && pendingEmailCode('reauth')?.email === user.email ? 'codeSent' : null,
-  )
-  const [reauthCode, setReauthCode] = useState('')
+  /** 削除の前の本人確認（サーバーが最近のログインを求めたとき）の欄を出しているか。コードを送ったまま閉じられたら開き直して出す */
+  const [reauth, setReauth] = useState(() => !!user?.email && pendingEmailCode('reauth')?.email === user.email)
   const [error, setError] = useState<string | null>(() => {
     const linkError = pendingAuthLinkError()
     return linkError ? t(authLinkErrorKey(linkError)) : null
@@ -72,7 +71,7 @@ export function AccountMenu() {
   }, [user, userEmail, loading])
   // 本人確認の途中で閉じられて戻ってきた（読み込み中は user が無いので、わかってから戻す）
   useEffect(() => {
-    if (userEmail && pendingEmailCode('reauth')?.email === userEmail) setReauth('codeSent')
+    if (userEmail && pendingEmailCode('reauth')?.email === userEmail) setReauth(true)
   }, [userEmail])
   // ログインの欄を開いたら、押す前に Supabase を読んでおく（ログインしない人は起動時に読まない、#268）
   const signedOut = !user && !loading
@@ -105,15 +104,12 @@ export function AccountMenu() {
     disabled: !open,
   })
   const openRef = useRef(open)
-  const reauthRef = useRef(reauth)
   useEffect(() => {
     openRef.current = open
-    reauthRef.current = reauth
   })
   useEffect(
     () => () => {
       if (openRef.current) dismissPendingEmailCode('signIn')
-      if (reauthRef.current === 'codeSent') dismissPendingEmailCode('reauth')
     },
     [],
   )
@@ -155,56 +151,11 @@ export function AccountMenu() {
     const res = await deleteAccount()
     setPending(false)
     if (res.reauthRequired) {
-      if (user?.email) setReauth('needed')
+      if (user?.email) setReauth(true)
       else setError(t('account.reauthSignInAgain'))
       return
     }
     if (res.error) setError(res.error)
-  }
-
-  const sendReauthCode = async () => {
-    if (!user?.email) return
-    setError(null)
-    setMessage(null)
-    setPending(true)
-    const res = await signInWithOtp(user.email)
-    setPending(false)
-    if (res.error) {
-      setError(res.error)
-      if (res.retryAfter != null) setResendAt(Date.now() + res.retryAfter * 1000)
-      return
-    }
-    savePendingEmailCode('reauth', user.email)
-    setResendAt(Date.now() + RESEND_WAIT_MS)
-    setReauth('codeSent')
-    setReauthCode('')
-    setMessage(t('account.reauthCodeSent'))
-  }
-
-  /** コードでログインし直してから、もう一度削除を送る（確認のダイアログは済んでいる） */
-  const confirmReauth = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!user?.email || !reauthCode.trim()) return
-    setError(null)
-    setPending(true)
-    const res = await verifyEmailOtp(user.email, reauthCode)
-    setPending(false)
-    if (res.error) {
-      setError(res.error)
-      return
-    }
-    clearPendingEmailCode('reauth')
-    setReauth(null)
-    setReauthCode('')
-    await runDelete()
-  }
-
-  const cancelReauth = () => {
-    clearPendingEmailCode('reauth')
-    setReauth(null)
-    setReauthCode('')
-    setError(null)
-    setMessage(null)
   }
 
   const handleSubmit = (e: FormEvent) => {
@@ -317,33 +268,21 @@ export function AccountMenu() {
         <div className="basis-full border-t border-zinc-100 pt-3 dark:border-zinc-800">
           <p className={`mb-2 ${HINT_TEXT}`}>{t('account.deleteHelp')}</p>
           {reauth && user.email ? (
-            <form onSubmit={(e) => void confirmReauth(e)} className="flex max-w-sm flex-col gap-2">
-              <p className={`break-all ${HINT_TEXT}`}>{t('account.reauthNeeded', { email: user.email })}</p>
-              {reauth === 'codeSent' && <CodeInput value={reauthCode} onChange={setReauthCode} />}
-              {message && <p className="text-xs text-emerald-600 dark:text-emerald-400">{message}</p>}
-              <div className="flex flex-wrap gap-2">
-                {reauth === 'codeSent' ? (
-                  <button type="submit" disabled={pending || !reauthCode.trim()} className={buttonClass({ variant: 'danger', size: 'sm' })}>
-                    {pending ? t('account.deleting') : t('account.reauthConfirm')}
-                  </button>
-                ) : null}
-                {reauth === 'codeSent' ? (
-                  <ResendCodeButton key={resendAt} resendAt={resendAt} disabled={pending} onClick={() => void sendReauthCode()} />
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => void sendReauthCode()}
-                    disabled={pending}
-                    className={buttonClass({ variant: 'secondary', size: 'sm' })}
-                  >
-                    {pending ? t('account.sending') : t('account.reauthSend')}
-                  </button>
-                )}
-                <button type="button" onClick={cancelReauth} disabled={pending} className={buttonClass({ variant: 'ghost', size: 'sm' })}>
-                  {t('common.cancel')}
-                </button>
-              </div>
-            </form>
+            <ReauthCodeForm
+              intro={t('account.reauthNeeded', { email: user.email })}
+              confirmLabel={t('account.reauthConfirm')}
+              confirmingLabel={t('account.deleting')}
+              danger
+              persist
+              onVerified={async () => {
+                setReauth(false)
+                await runDelete()
+              }}
+              onCancel={() => {
+                setReauth(false)
+                setError(null)
+              }}
+            />
           ) : (
             <button
               type="button"
@@ -361,12 +300,14 @@ export function AccountMenu() {
   }
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef} className="relative flex items-center justify-between gap-3">
+      {/* 押す前に、何のためのログインか分かるように（#729） */}
+      <p className={`min-w-0 ${HINT_TEXT} ${PHRASE_WRAP}`}>{t('account.intro')}</p>
       <button
         type="button"
         onClick={() => (open ? closeSignIn() : setOpen(true))}
         aria-expanded={open}
-        className={buttonClass({ variant: 'secondary', size: 'sm' })}
+        className={buttonClass({ variant: 'secondary', size: 'sm' }, 'shrink-0')}
       >
         {t('account.signIn')}
       </button>
@@ -378,8 +319,7 @@ export function AccountMenu() {
             className={`fixed left-0 top-0 z-50 w-[min(100vw-2rem,20rem)] p-3 ${POPOVER_PANEL}`}
             onClick={(e) => e.stopPropagation()}
           >
-            <p className={`mb-1 text-sm font-medium ${PHRASE_WRAP}`}>{t('account.tagline')}</p>
-            <p className={`mb-3 ${HINT_TEXT}`}>{t('account.intro')}</p>
+            <p className={`mb-3 text-sm font-medium ${PHRASE_WRAP}`}>{t('account.tagline')}</p>
             {/* Google が主。メールは Supabase の送信数が少なく届かないことがあるので、控えめに下へ */}
             {!codeSentTo && googleSignIn && (
               <GoogleSignInButton onClick={() => void handleGoogle()} disabled={pending || redirecting} className="w-full">
@@ -451,48 +391,5 @@ export function AccountMenu() {
         </>
       )}
     </div>
-  )
-}
-
-/** メールに届いたコードの欄。出たらすぐ打てるようカーソルを入れる（スマホでもう一度押さなくていい） */
-function CodeInput({ value, onChange }: { value: string; onChange: (code: string) => void }) {
-  const { t } = useTranslation()
-  return (
-    <input
-      type="text"
-      inputMode="numeric"
-      autoComplete="one-time-code"
-      pattern="[0-9]*"
-      maxLength={10}
-      placeholder={t('account.codePlaceholder')}
-      aria-label={t('account.codePlaceholder')}
-      value={value}
-      onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
-      autoFocus
-      className={fieldClass({}, 'w-full tracking-widest')}
-    />
-  )
-}
-
-/**
- * コードを送り直す。Supabase が待たせる間は残り秒数を出して押せない（押して断られる、にしない）。
- * 送るたびに `key={resendAt}` で作り直して数え直す
- */
-function ResendCodeButton({ resendAt, disabled, onClick }: { resendAt: number; disabled: boolean; onClick: () => void }) {
-  const { t } = useTranslation()
-  const [now, setNow] = useState(() => Date.now())
-  const waiting = resendAt > now
-  useEffect(() => {
-    if (resendAt <= Date.now()) return
-    const id = window.setInterval(() => {
-      setNow(Date.now())
-      if (Date.now() >= resendAt) window.clearInterval(id)
-    }, 1000)
-    return () => window.clearInterval(id)
-  }, [resendAt])
-  return (
-    <button type="button" onClick={onClick} disabled={disabled || waiting} className={buttonClass({ variant: 'ghost', size: 'sm' })}>
-      {waiting ? t('account.resendCodeIn', { count: Math.ceil((resendAt - now) / 1000) }) : t('account.resendCode')}
-    </button>
   )
 }

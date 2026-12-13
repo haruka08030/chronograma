@@ -102,6 +102,32 @@ describe('layoutPlanAndLog: 予定と記録の左右分け', () => {
     expect(styles.get('log:merged')).toMatchObject({ left: 'calc(0% + 2px)', width: 'calc(100% - 4px)' })
     expect(styles.get('log:other')?.left).toBe('calc(50% + 2px)')
   })
+
+  it.each(['columns', 'cascade'] as const)(
+    '記録だけの塊で、まとめたタイルは全幅のまま、重なるほかの記録は右半分の上に重ねる（%s、#766）',
+    (mode) => {
+      const logs = [
+        { id: 'merged', top: 0, height: 270 },
+        { id: 'short', top: 30, height: 30 },
+      ]
+      const styles = layoutPlanAndLog([], logs, mode, true, { ids: new Set(['merged']) })
+      expect(styles.get('log:merged')).toMatchObject({ left: 'calc(0% + 2px)', width: 'calc(100% - 4px)' })
+      expect(styles.get('log:short')).toMatchObject({ left: 'calc(50% + 2px)', width: 'calc(50% - 4px)' })
+      expect(Number(styles.get('log:short')?.zIndex ?? 0)).toBeGreaterThan(Number(styles.get('log:merged')?.zIndex ?? 0))
+    },
+  )
+
+  it('記録だけの塊で、まとめたタイルどうしは全幅の中で並べる（#766）', () => {
+    const logs = [
+      { id: 'a', top: 0, height: 120 },
+      { id: 'b', top: 60, height: 120 },
+      { id: 'short', top: 30, height: 30 },
+    ]
+    const styles = layoutPlanAndLog([], logs, 'columns', true, { ids: new Set(['a', 'b']) })
+    expect(styles.get('log:a')).toMatchObject({ left: 'calc(0% + 2px)', width: 'calc(50% - 4px)' })
+    expect(styles.get('log:b')).toMatchObject({ left: 'calc(50% + 2px)', width: 'calc(50% - 4px)' })
+    expect(styles.get('log:short')?.left).toBe('calc(50% + 2px)')
+  })
 })
 
 describe('layoutPlanAndLog: ずらし重ねで短いものを上に出す', () => {

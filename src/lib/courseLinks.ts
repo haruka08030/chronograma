@@ -5,6 +5,7 @@ import { parseCanvasTaskId } from './canvasIds'
  * 授業の予定と、LMS（Canvas・Moodle）の科目のつながり（#309）。授業の予定を押したカードに、その科目の未完了の課題を締切順に出す。
  *
  * 科目は取り込んだ課題のタグ（`reconcileCanvasItems` が最初のタグに科目名を入れる）。予定と科目は次の順で決める（控えめに、取り違えない）:
+ * 0. 授業の予定に付けた科目のタグ（#760。時間割で足した授業・カードで科目を選んだ授業）
  * 1. ユーザーが選んだつながり（予定の名前ごとに 1 つ。`course: ''` は「つながない」と選んだ）
  * 2. 予定の名前か、予定のラベル名が、科目のタグと同じ（全角半角・大文字小文字・空白の違いだけは同じに数える）
  * 部分一致・似た名前では決めない（「英語」と「英語 II」のように取り違えると、別の授業の課題が出る）。
@@ -80,16 +81,46 @@ export type EventCourse = {
  * 選んだつながりの科目が今の取り込みに無くても、そのまま返す（課題が無いだけ。次の学期に同じ名前が戻ることもある）
  */
 export function eventCourse(
-  event: { title: string; labelName?: string | null },
+  event: { title: string; labelName?: string | null; tags?: readonly string[] },
   links: readonly CourseLink[],
   courses: readonly string[],
 ): EventCourse {
+  const byKey = new Map(courses.map((c) => [courseKey(c), c]))
+  // 授業の予定に付けた科目のタグ（#760）。取り込んだ課題の科目と同じタグでつながる
+  const tagged = event.tags?.map((tag) => byKey.get(courseKey(tag))).find(Boolean)
+  if (tagged) return { course: tagged, chosen: true }
   const key = courseKey(event.title)
   const link = key ? links.find((l) => courseKey(l.title) === key) : undefined
   if (link) return { course: link.course || null, chosen: true }
-  const byKey = new Map(courses.map((c) => [courseKey(c), c]))
   const found = (key && byKey.get(key)) || (event.labelName ? byKey.get(courseKey(event.labelName)) : undefined)
   return { course: found ?? null, chosen: false }
+}
+
+/** その名前の授業の予定に付いたタグ（消していない予定のうち最初にタグのあるもの。#760） */
+export function classTags(tasks: readonly Task[], title: string): readonly string[] {
+  const key = courseKey(title)
+  if (!key) return []
+  for (const t of tasks) {
+    // 前の版のデータ・取り込んだ行には tags が無いことがある
+    if (t.kind === 'event' && !t.deletedAt && t.tags?.length && courseKey(t.title) === key) return t.tags
+  }
+  return []
+}
+
+/**
+ * 授業（その名前の予定すべて）の科目のタグを付け替えた tags。前の科目のタグ（取り込んだ課題の科目と同じもの・前に付けた科目・授業の名前のタグ）は外し、
+ * `course` を先頭に付ける。空ならタグを外すだけ
+ */
+export function withCourseTag(
+  tags: readonly string[],
+  course: string,
+  courses: readonly string[],
+  previous: readonly (string | null | undefined)[],
+): string[] {
+  const known = new Set(courses.map(courseKey))
+  for (const p of previous) if (p) known.add(courseKey(p))
+  const rest = tags.filter((t) => !known.has(courseKey(t)) && courseKey(t) !== courseKey(course))
+  return course.trim() ? [course.trim(), ...rest] : rest
 }
 
 /** 締切の並びの鍵（締切なしは最後。時刻なしはその日の終わり） */

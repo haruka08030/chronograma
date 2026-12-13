@@ -131,3 +131,30 @@ describe('いつかの段の同期（#221）', () => {
     expect('somedayTier' in local('w1')).toBe(false)
   })
 })
+
+describe('いつかの行きやすい月の同期（#733）', () => {
+  it('月を選ぶと送られ、前の版のアプリが題名だけ直しても月は残る', async () => {
+    db.tables.lists!.push({ ...somedayList })
+    db.tables.tasks!.push(taskRow('f1', { title: 'Las Vegas F1', list_id: 'wish' }))
+    signIn('u1')
+    await untilSynced()
+    act(() => useTaskStore.getState().setSomedayMonths('f1', [11]))
+    await afterDebounce()
+    expect(serverRow('f1')).toMatchObject({ someday_months: [11] })
+
+    Object.assign(serverRow('f1'), { title: 'Las Vegas F1 を見に行く', updated_at: '2026-10-03T09:30:00.000000+00:00' })
+    await pullNow()
+    expect(local('f1')).toMatchObject({ title: 'Las Vegas F1 を見に行く', somedayMonths: [11] })
+  })
+
+  it('月を持たない行は項目を持たず、同期しても送り直さない', async () => {
+    db.tables.lists!.push({ ...somedayList })
+    db.tables.tasks!.push(taskRow('w1', { title: 'ピクニック', list_id: 'wish', someday_months: null }))
+    signIn('u1')
+    await untilSynced()
+    expect('somedayMonths' in local('w1')).toBe(false)
+    const stamp = serverRow('w1').updated_at
+    await pullNow()
+    expect(serverRow('w1').updated_at).toBe(stamp)
+  })
+})

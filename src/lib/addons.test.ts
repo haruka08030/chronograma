@@ -82,3 +82,13 @@ describe('追加機能（#453）', () => {
     expect(mergeAddons(base, l, r, 'r').googleEventColors).toEqual({ 's:x': a, 'e:z': c })
   })
 })
+
+describe('Google のカレンダーのチェック（#730）', () => {
+  it('読めない値は落とし、両方の端末で変えたものはカレンダーごとに合わせる', () => {
+    expect(normalizeAddons({ googleCalendars: { a: true, b: 'x' } }).googleCalendars).toEqual({ a: true })
+    const base = normalizeAddons({ googleCalendars: {} })
+    const l = normalizeAddons({ googleCalendars: { club: true } })
+    const r = normalizeAddons({ googleCalendars: { primary: false } })
+    expect(mergeAddons(base, l, r, 'l').googleCalendars).toEqual({ club: true, primary: false })
+  })
+})

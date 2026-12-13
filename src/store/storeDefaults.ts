@@ -7,7 +7,7 @@ import { BUILTIN_NAMES, toAppLanguage } from '../locales/builtinNames'
 import { CATEGORY_COLOR_KEYS } from '../lib/logCategoryColors'
 import { INBOX_COLOR, INBOX_ID } from './storeConstants'
 import { inferCategoryTags, type CategoryInferenceState } from './taskHelpers'
-import { DEFAULT_LIST_IDS } from '../lib/syncMerge'
+import { DEFAULT_LIST_IDS } from '../lib/syncIds'
 
 export const defaultInbox: TaskList = {
   id: INBOX_ID,

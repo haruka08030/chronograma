@@ -3,7 +3,7 @@ import { isLogTask, isSleepTask, type Task } from '../types/task'
 import { isActiveTask } from './taskLifecycle'
 import { fromDateKey, toDateKey } from './dateKey'
 import { timeToMinutes } from './clockTime'
-import { foldTitle, frequentLogs, logTitleSuggestions, typicalMinutes, type LogTitleSuggestion } from './logCategory'
+import { foldTitle, frequentLogs, logLinksOf, logTitleSuggestions, typicalMinutes, type LogTitleSuggestion } from './logCategory'
 
 /** 何時から何時の記録か（タイマーなら始めた時刻〜今、後から記録なら始まり〜終わり） */
 export interface LogWindow {
@@ -47,17 +47,18 @@ function usualAt(tasks: readonly Task[], w: LogWindow): LogSuggestion[] {
   const day = fromDateKey(w.dateKey)
   const since = toDateKey(subDays(day, USUAL_WEEKS * 7))
   const at = minutesOf(w.start)
-  const byTitle = new Map<string, { title: string; category: string | null; days: Set<string>; last: string; logs: Task[] }>()
+  const byId = new Map(tasks.map((t) => [t.id, t]))
+  const byTitle = new Map<string, { title: string; category: string | null; days: Set<string>; last: string; latest: Task; logs: Task[] }>()
   for (const t of tasks) {
     if (!isLogTask(t) || !isActiveTask(t) || isSleepTask(t) || !t.dueDate || !t.startTime || !t.title.trim()) continue
     if (t.dueDate < since || t.dueDate >= w.dateKey) continue
     if (fromDateKey(t.dueDate).getDay() !== day.getDay()) continue
     if (Math.abs(minutesOf(t.startTime) - at) > USUAL_SLACK_MIN) continue
     const key = foldTitle(t.title)
-    const e = byTitle.get(key) ?? { title: t.title, category: t.category, days: new Set<string>(), last: '', logs: [] }
+    const e = byTitle.get(key) ?? { title: t.title, category: t.category, days: new Set<string>(), last: '', latest: t, logs: [] }
     e.days.add(t.dueDate)
     e.logs.push(t)
-    if (t.dueDate > e.last) Object.assign(e, { title: t.title, category: t.category, last: t.dueDate })
+    if (t.dueDate > e.last) Object.assign(e, { title: t.title, category: t.category, last: t.dueDate, latest: t })
     byTitle.set(key, e)
   }
   return [...byTitle.values()]
@@ -66,6 +67,7 @@ function usualAt(tasks: readonly Task[], w: LogWindow): LogSuggestion[] {
     .map((e) => ({
       title: e.title,
       category: e.category,
+      ...logLinksOf(e.latest, byId),
       typicalMinutes: typicalMinutes(e.logs.sort((a, b) => b.dueDate!.localeCompare(a.dueDate!))),
       source: 'usual',
     }))

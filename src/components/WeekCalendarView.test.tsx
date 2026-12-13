@@ -9,6 +9,7 @@ import { INBOX_LIST_ID } from '../store/storeConstants'
 import type { CalendarEvent } from '../types/calendarEvent'
 import { WeekCalendarView } from './WeekCalendarView'
 import { focusQuickAdd, hasQuickAddTarget } from '../lib/quickAddFocus'
+import { useOverlays } from '../lib/overlays'
 
 beforeAll(() => {
   // jsdom には無いもの（タイムラインの大きさ・スクロール）
@@ -154,6 +155,51 @@ describe('WeekCalendarView: 重なった予定の横幅', () => {
       expect(planBlock(done, log.id).getAttribute('aria-label')).toMatch(/^Log, ゼミ, 14:00–16:00, planned 15:00–16:30$/)
       cleanup()
     }
+  })
+
+  it('まとめたタイルから予定へ進める: カードの「予定を開く」・右クリックは予定のメニュー・記録が覆っていない予定の時間は点線の枠（#727）', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(instantFromWall('2026-10-07', '17:00', appTimeZone()))
+    desktop()
+    useOverlays.setState({ menu: null })
+    useTaskStore.setState({
+      tasks: [
+        {
+          ...makeTask(
+            { title: 'ゼミ', listId: INBOX_LIST_ID, scheduledDate: '2026-10-07', startTime: '15:00', endTime: '16:30', kind: 'event' },
+            0,
+          ),
+          id: 'seminar',
+        },
+      ],
+    })
+    useTaskStore.getState().addTimeLog('ねる', '2026-10-07', '00:00', '14:00', [])
+    useTaskStore.getState().addTimeLog('ゼミ', '2026-10-07', '14:00', '16:00', [])
+    const log = useTaskStore.getState().tasks.find((x) => x.title === 'ゼミ' && x.id !== 'seminar')!
+    const { container } = render(<WeekCalendarView anchor={fromDateKey('2026-10-07')} selectedDateKey="2026-10-07" singleDay />)
+    const tile = planBlock(container, log.id)
+    // 記録が覆っていない 16:00–16:30 は予定の列に点線の枠。タイルは 2 列にまたがったまま
+    const rests = container.querySelectorAll<HTMLElement>('[data-merged-plan-rest]')
+    expect(rests).toHaveLength(1)
+    expect(rests[0]!).toHaveAccessibleName('Plan, ゼミ, 15:00–16:30 (time the record didn’t cover)')
+    expect(rests[0]!.style.top).toBe(`${16 * HOUR_HEIGHT + 1}px`)
+    expect(tile.style.width).toBe('calc(100% - 4px)')
+    // 点線の枠を押すと予定のカード
+    fireEvent.click(rests[0]!)
+    const planCard = await screen.findByRole('dialog', { name: 'ゼミ' })
+    expect(within(planCard).queryByText('Log')).toBeNull()
+    fireEvent.keyDown(planCard, { key: 'Escape' })
+    // タイルのカードは記録のカード。「予定を開く」で同じ位置に予定のカード
+    fireEvent.keyDown(tile, { key: 'Enter' })
+    const logCard = await screen.findByRole('dialog', { name: 'ゼミ' })
+    expect(within(logCard).getByText('Log')).toBeInTheDocument()
+    fireEvent.click(within(logCard).getByRole('button', { name: 'Open plan 15:00–16:30' }))
+    await waitFor(() => expect(within(screen.getByRole('dialog', { name: 'ゼミ' })).queryByText('Log')).toBeNull())
+    // 記録してある予定には「記録にする」を出さない
+    expect(within(screen.getByRole('dialog', { name: 'ゼミ' })).queryByRole('button', { name: 'Log it' })).toBeNull()
+    // 右クリックは予定のメニュー
+    fireEvent.contextMenu(tile, { clientX: 100, clientY: 100 })
+    expect(useOverlays.getState().menu).toEqual(expect.objectContaining({ kind: 'event', taskId: 'seminar' }))
   })
 
   it('タイムラインの To-Do の ✓ は完了にして予定どおりの記録も作り、もう一度押すと両方外す。始まる前は完了だけ（#723）', () => {

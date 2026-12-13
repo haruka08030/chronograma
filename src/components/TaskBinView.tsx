@@ -170,16 +170,17 @@ export function TaskBinView({ mode }: { mode: BinMode }) {
   const noop = useCallback(() => {}, [])
   const toggleRef = useRef<(id: string) => void>(() => {})
   const toggleRow = useCallback((id: string) => toggleRef.current(id), [])
-  const { selected, clearSelection, toggleInSelection, makeRowClick, makeSelection, listboxProps } = useTaskListSelection({
-    rowIds,
-    openDetail: toggleRow,
-    toggleRow,
-    removeRows,
-    completeRows: noop,
-    openMenu,
-    onShowMore: showMore,
-    resetOn: [mode],
-  })
+  const { selected, selectAll, allSelected, clearSelection, toggleInSelection, makeRowClick, makeSelection, listboxProps } =
+    useTaskListSelection({
+      rowIds,
+      openDetail: toggleRow,
+      toggleRow,
+      removeRows,
+      completeRows: noop,
+      openMenu,
+      onShowMore: showMore,
+      resetOn: [mode],
+    })
   useEffect(() => {
     toggleRef.current = toggleInSelection
   }, [toggleInSelection])
@@ -359,6 +360,8 @@ export function TaskBinView({ mode }: { mode: BinMode }) {
       {/* 選んでいる間: 件数・戻す・削除（To-Do 一覧と同じバー）。「操作」はこの画面のメニュー */}
       <SelectionBar
         selectedIds={selected}
+        onSelectAll={selectAll}
+        allSelected={allSelected}
         actions={[
           { label: restoreLabel, icon: <PathIcon d={RESTORE_ICON} className="h-4 w-4" />, onClick: () => restore([...selected]) },
           { label: deleteLabel, icon: <PathIcon d={DELETE_ICON} className="h-4 w-4" />, onClick: () => void remove([...selected]) },

@@ -11,10 +11,19 @@ import { META_TEXT } from './ui/textClass'
 import { MENU_ROW_HOVER } from './ui/surface'
 
 /**
- * ラベルなしの記録を 1 行ずつ並べ、行のチップでその場でラベルを付ける（記録の帯の凡例・設定のラベル）。
+ * 記録を 1 行ずつ並べ、行のチップでその場でラベルを付ける・直す（ラベルなしの記録: 記録の帯の凡例・設定のラベル。ふりかえりのラベル別の行の記録、#749）。
  * 行は開いたときの記録で固定する（付けたチップが見えたまま残り、押し間違いを直せる）。題名を押すと詳細
  */
-export function UntaggedLogList({ ids, showDate = false }: { ids: readonly string[]; showDate?: boolean }) {
+export function UntaggedLogList({
+  ids,
+  showDate = false,
+  stacked = false,
+}: {
+  ids: readonly string[]
+  showDate?: boolean
+  /** 狭い所（ふりかえりの右の列）では、日付・時刻を題名の下の行に */
+  stacked?: boolean
+}) {
   const { t } = useTranslation()
   const df = useDateFormat()
   const tasks = useTaskStore((s) => s.tasks)
@@ -34,9 +43,11 @@ export function UntaggedLogList({ ids, showDate = false }: { ids: readonly strin
             <button
               type="button"
               onClick={() => openTaskDetail(log.id)}
-              className={`-mx-2 flex w-[calc(100%+1rem)] items-baseline gap-3 rounded-lg px-2 py-0.5 text-left ${MENU_ROW_HOVER}`}
+              className={`-mx-2 flex w-[calc(100%+1rem)] rounded-lg px-2 py-0.5 text-left ${stacked ? 'flex-col' : 'items-baseline gap-3'} ${MENU_ROW_HOVER}`}
             >
-              <span className="min-w-0 flex-1 truncate text-sm text-zinc-800 dark:text-zinc-200">{log.title || ' '}</span>
+              <span className={`min-w-0 truncate text-sm text-zinc-800 dark:text-zinc-200 ${stacked ? 'w-full' : 'flex-1'}`}>
+                {log.title || ' '}
+              </span>
               <span className={`shrink-0 tabular-nums ${META_TEXT}`}>
                 {[
                   showDate && log.dueDate ? df.shortDateWeekday(log.dueDate) : null,
@@ -51,6 +62,7 @@ export function UntaggedLogList({ ids, showDate = false }: { ids: readonly strin
               color={log.color}
               onChange={(v) => updateTask(log.id, { category: v.tags[0] ?? null, color: v.color })}
               compact
+              withChips
             />
           </li>
         ))}

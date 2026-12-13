@@ -39,7 +39,9 @@ import { CalendarCards } from './calendar/CalendarCards'
 import { appTodayKey, zonedNow } from '../lib/timeZone'
 import { TimeGutter } from './timeline/TimeGutter'
 import { useTimeGutterWidth } from '../hooks/useTimeGutterWidth'
-import { ChevronLeftIcon, ChevronRightIcon } from './icons'
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from './icons'
+import { shortcutTip } from '../lib/tooltip'
+import { useTranslation } from 'react-i18next'
 import { toDateKey } from '../lib/dateKey'
 import { shortDate } from '../lib/moveToast'
 import { endWithinDay, minutesToTime } from '../lib/clockTime'
@@ -53,7 +55,7 @@ import { useWeekBuckets } from '../hooks/useWeekBuckets'
 import { useStableRows } from '../hooks/useStableRows'
 import { useHolidayName } from '../hooks/useHolidayName'
 import { useWeekScrollPosition } from '../hooks/useWeekScrollPosition'
-import { useCalendarCards } from '../hooks/useCalendarCards'
+import { useCalendarCards, type MergedPlanLink } from '../hooks/useCalendarCards'
 import { useWeekEdgeFlip } from '../hooks/useWeekEdgeFlip'
 import { useSwipeNav } from '../hooks/useSwipeNav'
 import { useTouchContextMenu } from '../hooks/useTouchContextMenu'
@@ -89,6 +91,7 @@ export function WeekCalendarView({
   /** スマホ幅で上の曜日の帯を横に払ったとき（1 日表示は前後の週へ） */
   onNavigateStrip?: (dir: -1 | 1) => void
 }) {
+  const { t } = useTranslation()
   const tasks = useTaskStore((s) => s.tasks)
   const lists = useTaskStore((s) => s.lists)
   const defaultBlockMinutes = useTaskStore((s) => s.defaultBlockMinutes)
@@ -219,15 +222,27 @@ export function WeekCalendarView({
     setCreateAnchorFromEl,
   } = cards
 
-  /** ブロックを押したとき: 習慣の枠・Google の予定・予定と記録のカード */
+  // 日ごとの列の、記録と 1 つのタイルにまとめた予定（記録の id → 予定。列が描くたびに知らせる、#727）
+  const mergedPlansRef = useRef(new Map<string, ReadonlyMap<string, MergedPlanLink>>())
+  const registerMergedPlans = useCallback((dateKey: string, plans: ReadonlyMap<string, MergedPlanLink>) => {
+    mergedPlansRef.current.set(dateKey, plans)
+  }, [])
+  const mergedPlanOf = useCallback((recordId: string): MergedPlanLink | undefined => {
+    for (const day of mergedPlansRef.current.values()) {
+      const link = day.get(recordId)
+      if (link) return link
+    }
+    return undefined
+  }, [])
+  /** ブロックを押したとき: 習慣の枠・Google の予定・予定と記録のカード（まとめたタイルは記録のカードから予定へ進める） */
   const openBlockCard = useCallback(
     (id: string) => {
       if (parseHabitSlotId(id)) openHabitCard(id)
       else if (openSleepCard(id)) return
       else if (id.startsWith('event-')) openGoogleCard(id.slice('event-'.length))
-      else openCard(id)
+      else openCard(id, undefined, mergedPlanOf(id))
     },
-    [openCard, openGoogleCard, openHabitCard, openSleepCard],
+    [openCard, openGoogleCard, openHabitCard, openSleepCard, mergedPlanOf],
   )
 
   // ref だけを読むので作り直さない（フックの中の useCallback が描くたびに作り直されないように）
@@ -246,7 +261,9 @@ export function WeekCalendarView({
    * 書き込める Google の予定はコピーだけ（ほかはカードと編集画面）。記録・書き込めない Google の予定には出さない。出したときだけ true
    */
   const openBlockMenu = useCallback(
-    (id: string, x: number, y: number): boolean => {
+    (blockId: string, x: number, y: number): boolean => {
+      // 記録と 1 つにまとめたタイルは、予定のメニュー（記録にはメニューが無い。予定のタイルは描いていない）
+      const id = mergedPlanOf(blockId)?.planId ?? blockId
       if (openHabitMenu(id, x, y)) return true
       // 睡眠の予定の枠はメニューの代わりにカード（同じ操作がカードにある）
       if (openSleepCard(id)) return true
@@ -266,7 +283,7 @@ export function WeekCalendarView({
       openTaskMenu({ kind: 'event', x, y, taskId: id, brief: true })
       return true
     },
-    [openHabitMenu, openSleepCard, setEventCard, setGoogleCard],
+    [openHabitMenu, openSleepCard, setEventCard, setGoogleCard, mergedPlanOf],
   )
   // タッチの長押し: メニューを出せないもの（記録・書き込めない Google の予定）は押したときと同じカード
   const onBlockLongPress = useCallback(
@@ -461,7 +478,7 @@ export function WeekCalendarView({
         endTime = end
         const { timeLogTagPresets, logCategoryColors } = useTaskStore.getState()
         const label = logLabelFromTask(task, timeLogTagPresets, logCategoryColors)
-        addTimeLog(task.title, dateKey, startTime, endTime, label.tags, undefined, null, label.color)
+        addTimeLog(task.title, dateKey, startTime, endTime, label.tags, undefined, null, label.color, task.id)
         useTaskStore.getState().askComplete(taskId)
         return
       }
@@ -477,22 +494,20 @@ export function WeekCalendarView({
   )
   const timelineDrop = useTimelineDrop({ getRelativeY, getTaskDuration, onDrop })
 
-  // C / ⌘N: 選んでいる日（表示に無ければ最初の日）の次の正時で作成カードを開く（Google カレンダーと同じ。今日の計画へは移らない）
-  useQuickAddAction(
-    singleDay
-      ? null
-      : () => {
-          if (timelineDrag.popup) return
-          const dateKey = gridDays.some((d) => toDateKey(d) === focusKey) ? focusKey : gridKey0
-          const startMin = Math.min(zonedNow().getHours() + 1, 23) * 60
-          const startTime = minutesToTime(startMin)
-          timelineDrag.openPopup({ dateKey, startTime, endTime: endWithinDay(startTime, defaultBlockMinutes), intent: 'schedule' })
-          // 見えていない時間なら、作る枠が見える所まで送る
-          const el = scrollRef.current
-          const y = (startMin / 60) * hourHeight
-          if (el && (y < el.scrollTop || y + hourHeight > el.scrollTop + el.clientHeight)) el.scrollTop = Math.max(0, y - hourHeight)
-        },
-  )
+  /** 選んでいる日（表示に無ければ最初の日）の次の正時で作成カードを開く（Google カレンダーと同じ） */
+  const openCreateAtNextHour = () => {
+    if (timelineDrag.popup) return
+    const dateKey = gridDays.some((d) => toDateKey(d) === focusKey) ? focusKey : gridKey0
+    const startMin = Math.min(zonedNow().getHours() + 1, 23) * 60
+    const startTime = minutesToTime(startMin)
+    timelineDrag.openPopup({ dateKey, startTime, endTime: endWithinDay(startTime, defaultBlockMinutes), intent: 'schedule' })
+    // 見えていない時間なら、作る枠が見える所まで送る
+    const el = scrollRef.current
+    const y = (startMin / 60) * hourHeight
+    if (el && (y < el.scrollTop || y + hourHeight > el.scrollTop + el.clientHeight)) el.scrollTop = Math.max(0, y - hourHeight)
+  }
+  // C / ⌘N も同じ（今日の計画は自分の追加欄があるので、そちらに任せる）
+  useQuickAddAction(singleDay ? null : openCreateAtNextHour)
 
   /** 祝日の名前は終日の行に出す（今日の計画は自分の見出しがあるので出さない） */
   const holidayNameOf = useHolidayName()
@@ -541,6 +556,7 @@ export function WeekCalendarView({
     handleBlockPointerDown: timelineDrag.handleBlockPointerDown,
     openPopup: timelineDrag.openPopup,
     registerBlockStops,
+    registerMergedPlans,
     handleDragEnter: timelineDrop.handleDragEnter,
     handleDragOver: timelineDrop.handleDragOver,
     handleDragLeave: timelineDrop.handleDragLeave,
@@ -621,6 +637,18 @@ export function WeekCalendarView({
           )}
 
           <div className="relative flex min-h-0 flex-1 flex-col">
+            {/* 予定を作る見える道（空き時間を押す・引くのと同じ作成カードを、次の正時で開く） */}
+            {!popup && (
+              <button
+                type="button"
+                onClick={openCreateAtNextHour}
+                className="absolute bottom-3 right-3 z-20 flex h-12 w-12 items-center justify-center rounded-full bg-accent-600 text-on-accent shadow-lg transition-[background-color,scale] hover:bg-accent-700 active:scale-95 md:h-10 md:w-10"
+                {...shortcutTip(t('calendarHub.create'), singleDay ? undefined : 'create')}
+                aria-label={t('calendarHub.create')}
+              >
+                <PlusIcon className="h-5 w-5" />
+              </button>
+            )}
             {activeEdge && (
               <div
                 className={`pointer-events-none absolute inset-y-0 z-30 flex w-10 items-center justify-center bg-accent-500/10

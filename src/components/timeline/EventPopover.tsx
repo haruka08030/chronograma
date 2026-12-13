@@ -13,7 +13,7 @@ import { useDismiss } from '../../hooks/useDismiss'
 import { useHotkey } from '../../hooks/useHotkey'
 import { anchoredCardClass } from '../ui/surface'
 import { startTimerForTask } from '../../lib/timerDrop'
-import { CloseIcon, PencilIcon, TrashIcon } from '../icons'
+import { ChevronRightIcon, CloseIcon, PencilIcon, TrashIcon } from '../icons'
 import { useOverlays } from '../../lib/overlays'
 import { CardActions } from './CardActions'
 import { iconButtonClass } from '../ui/iconButtonClass'
@@ -35,6 +35,8 @@ import { deleteTaskAsking } from '../../lib/seriesScope'
 import { SeriesScopeField, SeriesSummary } from '../detail/SeriesScopeField'
 import { useExitGhost } from '../../hooks/useExitGhost'
 import { timeRange } from '../../lib/timeRange'
+import { planRecordOn } from '../../lib/planCheck'
+import type { MergedPlanLink } from '../../hooks/useCalendarCards'
 
 const WIDTH = 320
 
@@ -48,11 +50,16 @@ export function EventPopover({
   anchor,
   onClose,
   onOpenDetail,
+  plan,
+  onOpenPlan,
 }: {
   taskId: string
   anchor: AnchorRect
   onClose: () => void
   onOpenDetail: (taskId: string) => void
+  /** 記録と 1 つのタイルにまとめた予定（#724）。カードから予定のカードへ進める（#727） */
+  plan?: MergedPlanLink
+  onOpenPlan?: (planId: string) => void
 }) {
   const task = useTaskStore((s) => s.tasks.find((x) => x.id === taskId) ?? null)
   const ref = useRef<HTMLDivElement>(null)
@@ -86,7 +93,17 @@ export function EventPopover({
   }, [detailTaskId, detailAtOpen, onClose])
 
   if (!task) return null
-  return <EventPopoverBody task={task} anchor={anchor} onClose={onClose} onOpenDetail={onOpenDetail} cardRef={ref} />
+  return (
+    <EventPopoverBody
+      task={task}
+      anchor={anchor}
+      onClose={onClose}
+      onOpenDetail={onOpenDetail}
+      cardRef={ref}
+      plan={plan}
+      onOpenPlan={onOpenPlan}
+    />
+  )
 }
 
 function EventPopoverBody({
@@ -95,12 +112,16 @@ function EventPopoverBody({
   onClose,
   onOpenDetail,
   cardRef: ref,
+  plan,
+  onOpenPlan,
 }: {
   task: Task
   anchor: AnchorRect
   onClose: () => void
   onOpenDetail: (taskId: string) => void
   cardRef: React.RefObject<HTMLDivElement | null>
+  plan?: MergedPlanLink
+  onOpenPlan?: (planId: string) => void
 }) {
   const exitRef = useExitGhost(ref)
   const { t } = useTranslation()
@@ -120,6 +141,19 @@ function EventPopoverBody({
   // カレンダーの予定と同じ色（タスク自身の色 → リストの色）
   const hex = isLog ? recordHex(task, logCategoryColors) : task.color || NEUTRAL_HEX
   const { dateKey, canLogAsPlanned } = planTiming(task)
+  // 記録した予定（同じ題名で時間がかぶる記録、タイムラインの ✓ 済みと同じ）には「記録にする」を出さない（二重の記録にしない）
+  const recorded = useTaskStore(
+    (s) =>
+      isEvent &&
+      !!dateKey &&
+      !!task.startTime &&
+      !!task.endTime &&
+      !!planRecordOn(
+        s.tasks.filter((x) => isLogTask(x) && !x.deletedAt && x.dueDate === dateKey),
+        task.title,
+        { startTime: task.startTime, endTime: task.endTime },
+      ),
+  )
   const dateText = dateKey ? df.monthDayWeekdayLong(dateKey) : ''
   // メモがリンクだけ（Canvas・Notion の取り込み）なら URL の文字は出さず、上の列の「開く」ボタンにする
   const sourceLink = sourceLinkOf(task.description)
@@ -206,7 +240,7 @@ function EventPopoverBody({
           {!isLog && (
             <CardActions
               record={
-                canLogAsPlanned
+                canLogAsPlanned && !recorded
                   ? { label: isEvent ? t('eventCard.toRecord') : t('eventCard.recordAndComplete'), onClick: recordAndComplete }
                   : undefined
               }
@@ -245,6 +279,20 @@ function EventPopoverBody({
         )}
         <span />
         <p className={META_TEXT}>{isLog ? t('eventCard.log') : list ? displayListName(list.id, list.name) : ''}</p>
+        {/* 記録とまとめた予定（タイムラインに予定のタイルが無い）へ進む */}
+        {plan && onOpenPlan && (
+          <>
+            <span />
+            <button
+              type="button"
+              onClick={() => onOpenPlan(plan.planId)}
+              className={`-ml-1 inline-flex items-center gap-0.5 justify-self-start rounded px-1 py-0.5 tabular-nums ${META_TEXT} hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-700/60 dark:hover:text-zinc-200`}
+            >
+              {t('eventCard.openPlan', { range: timeRange(plan.startTime, plan.endTime) })}
+              <ChevronRightIcon className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          </>
+        )}
         {memo && (
           <>
             <span />
@@ -258,7 +306,7 @@ function EventPopoverBody({
       {(isLog || task.series) && (
         <div className="space-y-2 border-t border-zinc-100 px-4 py-3 dark:border-zinc-700">
           <SeriesScopeField task={task} />
-          {isLog && <ColorLabelPicker task={task} compact label={t('labels.pickerAria')} />}
+          {isLog && <ColorLabelPicker task={task} compact withChips label={t('labels.pickerAria')} />}
         </div>
       )}
 
@@ -270,6 +318,7 @@ function EventPopoverBody({
         <CourseAssignments
           title={task.title}
           labelName={labelForHex(task.color, timeLogTagPresets, logCategoryColors)}
+          tags={task.tags}
           onOpenTask={onOpenDetail}
         />
       )}

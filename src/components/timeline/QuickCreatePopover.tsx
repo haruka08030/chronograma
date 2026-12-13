@@ -7,6 +7,9 @@ import { displayListName } from '../../lib/displayListName'
 import { unplannedListIds } from '../../lib/listKind'
 import { categoryHex, colorVars, logLabelFromTask, type LogLabel } from '../../lib/logCategoryColors'
 import { planColorForTitle, planTitleSuggestions } from '../../lib/eventSuggestions'
+import { templateEndInDay, templatesMatching, templateTimeLabel, type EventTemplate } from '../../lib/eventTemplates'
+import { foldTitle } from '../../lib/logCategory'
+import { chipClass } from '../ui/chipClass'
 import type { LogSuggestion } from '../../lib/logSuggestions'
 import { isAnchoredSheet, useAnchoredCard, type AnchorRect } from './anchoredCard'
 import { TimeLogTagField } from '../TimeLogTagField'
@@ -15,7 +18,8 @@ import { useLogDraft } from '../../hooks/useLogDraft'
 import { addGoogleEvent } from '../../lib/googleEventEdit'
 import { inferEventDestination } from '../../lib/eventDestination'
 import { googleSkipKey } from '../../lib/googleSkip'
-import { DEFAULT_GOOGLE_EVENT_HEX } from '../../lib/googleColors'
+import { calendarColorHex, DEFAULT_GOOGLE_EVENT_HEX } from '../../lib/googleColors'
+import { PRIMARY_CALENDAR, writableCalendars } from '../../lib/googleCalendars'
 import { appTimeZone, gmtLabel, zoneCityName, zoneLongName, zoneOptionLabel } from '../../lib/timeZone'
 import { timesPatchFromZone } from '../../lib/taskTimeZone'
 import { TimeZonePicker } from '../TimeZonePicker'
@@ -30,8 +34,9 @@ import { useDateFormat } from '../../hooks/useDateFormat'
 import { minutesToTime, toMinutes } from '../../lib/clockTime'
 import { TimeRangeFields } from '../TimeRangeFields'
 import { compareByOrder } from '../../lib/orderCompare'
-import { pickTodoForSlot } from '../../lib/slotFitTodo'
-import { formatDuration } from '../../lib/timeGrid'
+import { todosForSlot } from '../../lib/slotFitTodo'
+import { useEstimateScale } from '../../hooks/useEstimateScale'
+import { scaledEstimateText } from '../../lib/scaledEstimateText'
 import { menuDateHint } from '../../lib/menuDateHint'
 import { toastTitle } from '../../lib/undoWindow'
 import { MENU_ROW_HOVER, MENU_ROW_PRESS } from '../ui/surface'
@@ -39,25 +44,31 @@ import { RecentLogChips } from '../RecentLogChips'
 import { useExitGhost } from '../../hooks/useExitGhost'
 import { habitsMatchingTitle } from '../../lib/habitSuggest'
 import { buildHabitRecordIndex } from '../../lib/habitTiming'
-import { isLogTask } from '../../types/task'
+import { isLogTask, type Task } from '../../types/task'
 import { placeHabitAt } from '../../lib/timelineBlockEdit'
 import { timeRange } from '../../lib/timeRange'
 
+/** 枠に入る To-Do を出す数 */
+const FIT_LIMIT = 3
 const WIDTH = 340
 let lastListId: string = INBOX_LIST_ID
-/** リストの欄で「Google カレンダー」を選んだとき（予定だけ。Google の予定として作る） */
-const GOOGLE_TARGET = '__google__'
+/** リストの欄で Google のカレンダーを選んだとき（予定だけ。Google の予定として作る）。後ろにカレンダー ID */
+const GOOGLE_TARGET = '__google__:'
 /** 「◯◯を置く」の文の中で題名の入る所の目印 */
 const FIT_TITLE = '\u0001'
 
-/** 作るもの（Google カレンダーのクイック作成の「予定 / タスク」と同じ切り替え）と、予定を Google に作るか。端末に覚える */
-type QuickCreateChoice = { kind: 'todo' | 'event'; eventToGoogle: boolean }
+/** 作るもの（Google カレンダーのクイック作成の「予定 / タスク」と同じ切り替え）と、予定を Google に作るか・どのカレンダーか。端末に覚える */
+type QuickCreateChoice = { kind: 'todo' | 'event'; eventToGoogle: boolean; googleCalendarId?: string }
 const CHOICE_KEY = 'chronograma-quick-create-v1'
 
 function readChoice(): QuickCreateChoice {
   try {
     const raw = JSON.parse(globalThis.localStorage?.getItem(CHOICE_KEY) ?? 'null') as Partial<QuickCreateChoice> | null
-    return { kind: raw?.kind === 'event' ? 'event' : 'todo', eventToGoogle: raw?.eventToGoogle === true }
+    return {
+      kind: raw?.kind === 'event' ? 'event' : 'todo',
+      eventToGoogle: raw?.eventToGoogle === true,
+      ...(typeof raw?.googleCalendarId === 'string' ? { googleCalendarId: raw.googleCalendarId } : {}),
+    }
   } catch {
     return { kind: 'todo', eventToGoogle: false }
   }
@@ -111,7 +122,7 @@ export function QuickCreatePopover({
   const updateTask = useTaskStore((s) => s.updateTask)
   const addTimeLog = useTaskStore((s) => s.addTimeLog)
   // 記録の列では、名前を打つと推定したラベルを先に選び、過去の記録を候補に出す
-  const { title, category, taskId, color, setTitle, setLabel, pick } = useLogDraft({ infer: asLog })
+  const { title, category, taskId, habitId, color, setTitle, setLabel, pick } = useLogDraft({ infer: asLog })
   const googleWritable = useTaskStore((s) => s.googleConnected && s.googleCanWrite)
   const [choice, setChoice] = useState<QuickCreateChoice>(readChoice)
   const asEvent = !asLog && choice.kind === 'event'
@@ -127,20 +138,33 @@ export function QuickCreatePopover({
   )
   const inferredGoogle = inferred?.kind === 'google' && googleWritable
   const toGoogle = asEvent && googleWritable && (inferred ? inferredGoogle : choice.eventToGoogle)
+  // 作れるカレンダー（書き込めるもの。一覧をまだ取っていなければ primary だけ）。名前から分かればその予定のカレンダー、無ければ前に選んだもの
+  const googleCalendars = useTaskStore((s) => s.googleCalendars)
+  const googleTargets = useMemo(() => writableCalendars(googleCalendars), [googleCalendars])
+  const canTarget = (id: string | undefined): id is string => !!id && (id === PRIMARY_CALENDAR || googleTargets.some((c) => c.id === id))
+  const wantedCalendar = inferred?.kind === 'google' ? inferred.calendarId : choice.googleCalendarId
+  const googleCalendarId = canTarget(wantedCalendar) ? wantedCalendar : PRIMARY_CALENDAR
+  const googleTarget = googleTargets.find((c) => c.id === googleCalendarId)
   // 予定・To-Do の名前の候補と、同じ名前の一番新しいものの色（ラベル）。自分でラベルを選んだらそちらのまま（#704）
   const presets = useTaskStore((s) => s.timeLogTagPresets)
   const labelColors = useTaskStore((s) => s.logCategoryColors)
   const planKind = asEvent ? 'event' : 'todo'
-  const planSuggestions = useMemo<LogSuggestion[] | undefined>(
-    () =>
-      asLog
-        ? undefined
-        : planTitleSuggestions(planKind, title, tasks, calendarEvents).map((p) => {
-            const label = logLabelFromTask(p, presets, labelColors)
-            return { title: p.title, category: label.tags[0] ?? null, color: label.color, typicalMinutes: null, source: 'log' }
-          }),
-    [asLog, planKind, title, tasks, calendarEvents, presets, labelColors],
-  )
+  // よく入れる予定（#311）。予定のときだけ、書く前はチップで、打ったら名前の候補の先頭に出す。選ぶと時刻・ラベルも入る
+  const eventTemplates = useTaskStore((s) => s.eventTemplates)
+  const templateHits = useMemo(() => (asEvent ? templatesMatching(eventTemplates, title) : []), [asEvent, eventTemplates, title])
+  const planSuggestions = useMemo<LogSuggestion[] | undefined>(() => {
+    if (asLog) return undefined
+    const toSuggestion = (p: { title: string; color: string | null }): LogSuggestion => {
+      const label = logLabelFromTask(p, presets, labelColors)
+      return { title: p.title, category: label.tags[0] ?? null, color: label.color, typicalMinutes: null, source: 'log' }
+    }
+    const fromTemplates = title.trim() ? templateHits.map(toSuggestion) : []
+    const seen = new Set(fromTemplates.map((x) => foldTitle(x.title)))
+    const rest = planTitleSuggestions(planKind, title, tasks, calendarEvents)
+      .filter((p) => !seen.has(foldTitle(p.title)))
+      .map(toSuggestion)
+    return [...fromTemplates, ...rest].slice(0, Math.max(3, fromTemplates.length))
+  }, [asLog, planKind, title, tasks, calendarEvents, presets, labelColors, templateHits])
   const autoColor = useMemo(
     () => (asLog ? null : planColorForTitle(planKind, title, tasks, calendarEvents)),
     [asLog, planKind, title, tasks, calendarEvents],
@@ -148,6 +172,13 @@ export function QuickCreatePopover({
   const [chosenLabel, setChosenLabel] = useState<LogLabel | null>(null)
   const planLabel = chosenLabel ?? logLabelFromTask({ color: autoColor }, presets, labelColors)
   const planHex = planLabel.tags[0] ? categoryHex(planLabel.tags[0], labelColors) : planLabel.color
+  /** よく入れる予定を選んだとき: 名前・時刻（この日のまま）・ラベル */
+  const applyTemplate = (tpl: EventTemplate) => {
+    setTitle(tpl.title)
+    onTimesChange(tpl.startTime, templateEndInDay(tpl.endTime))
+    setChosenLabel(logLabelFromTask({ color: tpl.color }, presets, labelColors))
+    inputRef.current?.focus()
+  }
   const [editingTime, setEditingTime] = useState(false)
   /** 別のタイムゾーンで作る（Google と同じく、時刻の数字はそのままでそのタイムゾーンの時刻になる）。記録はいつも手元の時刻 */
   const [zone, setZone] = useState<string | null>(null)
@@ -156,11 +187,13 @@ export function QuickCreatePopover({
   const slotStart = toMinutes(startTime) ?? 0
   const slotMinutes = (toMinutes(endTime) ?? 0) - slotStart
   // 枠に入る To-Do を 1 件だけ（記録の列では出さない。書き始めたら消す）
-  const fit = useMemo(
-    () => (asLog ? null : pickTodoForSlot(tasks, dateKey, slotMinutes, excludedListIds)),
-    [asLog, tasks, dateKey, slotMinutes, excludedListIds],
+  // 入るかどうか・置く長さは見積もりのくせを掛けた長さ（#742）
+  const scale = useEstimateScale()
+  const fits = useMemo(
+    () => (asLog ? [] : todosForSlot(tasks, dateKey, slotMinutes, excludedListIds, { limit: FIT_LIMIT, scale })),
+    [asLog, tasks, dateKey, slotMinutes, excludedListIds, scale],
   )
-  const showFit = fit != null && title.trim() === ''
+  const showFit = fits.length > 0 && title.trim() === ''
   // 題名に名前の合う習慣（選ぶと予定は作らず、その日の習慣の枠をこの時間に置く。決めた曜日以外の日は「この日もやる」日）
   const habits = useTaskStore((s) => s.habits)
   const habitRecords = useMemo(() => buildHabitRecordIndex(tasks.filter(isLogTask)), [tasks])
@@ -195,6 +228,7 @@ export function QuickCreatePopover({
         undefined,
         color,
         taskId,
+        habitId,
       )
       onCreated(id, openDetail)
       return
@@ -202,7 +236,7 @@ export function QuickCreatePopover({
     const name = title.trim() || t('quickCreate.untitled')
     saveChoice(choice)
     if (toGoogle) {
-      void addGoogleEvent(name, { date: dateKey, startTime, endTime, timeZone: zone })
+      void addGoogleEvent(name, { date: dateKey, startTime, endTime, timeZone: zone }, undefined, googleCalendarId)
       onClose()
       return
     }
@@ -234,9 +268,10 @@ export function QuickCreatePopover({
     onCreated(id, openDetail)
   }
 
-  const placeFit = () => {
-    if (!fit?.estimateMinutes) return
-    const end = minutesToTime(Math.min(slotStart + fit.estimateMinutes, 24 * 60))
+  const placeFit = (fit: Task) => {
+    const minutes = scale(fit).minutes
+    if (!minutes) return
+    const end = minutesToTime(Math.min(slotStart + minutes, 24 * 60))
     updateTask(
       fit.id,
       { scheduledDate: dateKey, startTime, endTime: end },
@@ -252,18 +287,16 @@ export function QuickCreatePopover({
   const habitText = t('quickCreate.habit', { title: FIT_TITLE }).split(FIT_TITLE)
 
   // 題名だけ切り詰めるので、文の前後（言語で語順が違う）を分けて出す
-  const fitText =
-    fit?.estimateMinutes != null
-      ? t('quickCreate.fit', {
-          title: FIT_TITLE,
-          meta: fit.dueDate
-            ? t('quickCreate.fitMetaDue', {
-                length: formatDuration(fit.estimateMinutes),
-                due: menuDateHint([{ date: fit.dueDate, time: fit.dueTime }], i18n.resolvedLanguage),
-              })
-            : formatDuration(fit.estimateMinutes),
-        }).split(FIT_TITLE)
-      : []
+  const fitText = (fit: Task) =>
+    t('quickCreate.fit', {
+      title: FIT_TITLE,
+      meta: fit.dueDate
+        ? t('quickCreate.fitMetaDue', {
+            length: scaledEstimateText(t, fit.estimateMinutes ?? 0, scale(fit)),
+            due: menuDateHint([{ date: fit.dueDate, time: fit.dueTime }], i18n.resolvedLanguage),
+          })
+        : scaledEstimateText(t, fit.estimateMinutes ?? 0, scale(fit)),
+    }).split(FIT_TITLE)
 
   const onTitleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (isSubmitEnter(e)) {
@@ -276,7 +309,9 @@ export function QuickCreatePopover({
 
   const df = useDateFormat()
   const { style, sheet } = useAnchoredCard(ref, anchor, WIDTH)
-  const listColor = toGoogle ? DEFAULT_GOOGLE_EVENT_HEX : (plannable.find((l) => l.id === listId)?.color ?? '#7986CB')
+  const listColor = toGoogle
+    ? (calendarColorHex(googleTarget?.color, googleTarget?.colorId) ?? DEFAULT_GOOGLE_EVENT_HEX)
+    : (plannable.find((l) => l.id === listId)?.color ?? '#7986CB')
 
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- ダイアログの中のキー（Esc で閉じる）をまとめて受ける
@@ -339,7 +374,11 @@ export function QuickCreatePopover({
           inputRef={inputRef}
           value={title}
           onChange={setTitle}
-          onPick={(s) => setTitle(s.title)}
+          onPick={(s) => {
+            const tpl = asEvent ? eventTemplates.find((x) => x.title === s.title) : undefined
+            if (tpl) applyTemplate(tpl)
+            else setTitle(s.title)
+          }}
           suggestions={planSuggestions}
           emptySuggestions={false}
           onKeyDown={onTitleKeyDown}
@@ -354,10 +393,42 @@ export function QuickCreatePopover({
           when={{ dateKey, start: startTime, end: endTime }}
           ariaLabel={(name) => t('planner.gapRecordAs', { title: name, start: startTime, end: endTime })}
           onPick={(r) => {
-            addTimeLog(r.title, dateKey, startTime, endTime, r.category ? [r.category] : [])
+            addTimeLog(
+              r.title,
+              dateKey,
+              startTime,
+              endTime,
+              r.category ? [r.category] : [],
+              undefined,
+              undefined,
+              r.color,
+              r.taskId,
+              r.habitId,
+            )
             onClose()
           }}
         />
+      )}
+      {asEvent && title.trim() === '' && templateHits.length > 0 && (
+        // 書く前は、よく入れる予定から 1 タップで名前・時刻・ラベルを入れる（保存は自分で）
+        <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label={t('eventTemplates.title')}>
+          {templateHits.map((tpl) => (
+            <button
+              key={tpl.id}
+              type="button"
+              onClick={() => applyTemplate(tpl)}
+              className={chipClass({ variant: 'outline', size: 'md' }, 'min-h-9 max-w-[14rem] gap-1.5 md:min-h-7')}
+            >
+              <span
+                aria-hidden
+                className={`${tpl.color ? 'gc-dot' : 'gc-dot-none'} h-2 w-2 shrink-0 rounded-full`}
+                style={tpl.color ? colorVars(tpl.color) : undefined}
+              />
+              <span className="truncate">{tpl.title}</span>
+              <span className="shrink-0 tabular-nums text-zinc-400">{templateTimeLabel(tpl, t('common.timeRangeSeparator'))}</span>
+            </button>
+          ))}
+        </div>
       )}
       {habitMatches.map((h) => (
         <button
@@ -374,18 +445,25 @@ export function QuickCreatePopover({
           </span>
         </button>
       ))}
-      {showFit && fit.estimateMinutes != null && (
-        // 既にある To-Do を枠の開始に見積もりの長さで置く（1 件だけ。選ぶ前に選択肢を並べない）
-        <button
-          type="button"
-          onClick={placeFit}
-          className={`-mx-1.5 mt-1.5 flex w-[calc(100%+0.75rem)] min-w-0 items-center rounded-md px-1.5 py-1 text-left text-sm text-zinc-600 transition-colors dark:text-zinc-300 ${MENU_ROW_HOVER} ${MENU_ROW_PRESS}`}
-        >
-          <span className="shrink-0 whitespace-pre">{fitText[0]}</span>
-          <span className="min-w-0 truncate font-medium text-zinc-800 dark:text-zinc-100">{fit.title || t('quickCreate.untitled')}</span>
-          <span className="shrink-0 whitespace-pre">{fitText[1]}</span>
-        </button>
-      )}
+      {showFit &&
+        // 既にある To-Do を枠の開始に見積もりの長さで置く（締切の近い順に 3 件まで、#741）
+        fits.map((fit) => {
+          const text = fitText(fit)
+          return (
+            <button
+              key={fit.id}
+              type="button"
+              onClick={() => placeFit(fit)}
+              className={`-mx-1.5 mt-1.5 flex w-[calc(100%+0.75rem)] min-w-0 items-center rounded-md px-1.5 py-1 text-left text-sm text-zinc-600 transition-colors dark:text-zinc-300 ${MENU_ROW_HOVER} ${MENU_ROW_PRESS}`}
+            >
+              <span className="shrink-0 whitespace-pre">{text[0]}</span>
+              <span className="min-w-0 truncate font-medium text-zinc-800 dark:text-zinc-100">
+                {fit.title || t('quickCreate.untitled')}
+              </span>
+              <span className="shrink-0 whitespace-pre">{text[1]}</span>
+            </button>
+          )
+        })}
       <div className={`mt-3 flex gap-2 text-sm text-zinc-600 dark:text-zinc-300 ${editingTime ? 'items-start' : 'items-center'}`}>
         <ClockIcon className={`h-4 w-4 shrink-0 text-zinc-400 ${editingTime ? 'mt-0.5' : ''}`} strokeWidth={1.75} />
         {editingTime ? (
@@ -441,22 +519,27 @@ export function QuickCreatePopover({
       </div>
       {asLog ? (
         <div className="mt-3">
-          <TimeLogTagField value={category} color={color} onChange={setLabel} compact />
+          <TimeLogTagField value={category} color={color} onChange={setLabel} compact withChips />
         </div>
       ) : (
         <label className="mt-2 flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
           <span className="gc-dot h-3 w-3 shrink-0 rounded-full" style={colorVars(listColor)} aria-hidden />
           <span className="sr-only">{t('quickCreate.list')}</span>
           <select
-            value={toGoogle ? GOOGLE_TARGET : listId}
+            value={toGoogle ? `${GOOGLE_TARGET}${googleCalendarId}` : listId}
             onChange={(e) => {
               const v = e.target.value
+              const google = v.startsWith(GOOGLE_TARGET)
               // Google の予定のカレンダー選びと同じく、予定の作成先はリストの欄で選ぶ（To-Do のリスト選びでは変えない）
               if (asEvent) {
-                setChoice((c) => ({ ...c, eventToGoogle: v === GOOGLE_TARGET }))
+                setChoice((c) => ({
+                  ...c,
+                  eventToGoogle: google,
+                  ...(google ? { googleCalendarId: v.slice(GOOGLE_TARGET.length) } : {}),
+                }))
                 setPickedFor(nameKey)
               }
-              if (v !== GOOGLE_TARGET) setListId(v)
+              if (!google) setListId(v)
             }}
             className="min-w-0 flex-1 rounded-md bg-transparent py-1 outline-none hover:bg-zinc-50 dark:hover:bg-zinc-700"
           >
@@ -465,7 +548,18 @@ export function QuickCreatePopover({
                 {displayListName(l.id, l.name)}
               </option>
             ))}
-            {asEvent && googleWritable && <option value={GOOGLE_TARGET}>{t('googleEdit.destGoogle')}</option>}
+            {asEvent &&
+              googleWritable &&
+              (googleTargets.length > 1 ? (
+                // カレンダーが 2 つ以上あれば、Google と同じくカレンダーごとに選ぶ（選んだ後もリストと見分けられるよう「Google カレンダー · 名前」）
+                googleTargets.map((c) => (
+                  <option key={c.id} value={`${GOOGLE_TARGET}${c.id}`}>
+                    {c.name ? t('googleEdit.destCalendar', { name: c.name }) : t('googleEdit.destGoogle')}
+                  </option>
+                ))
+              ) : (
+                <option value={`${GOOGLE_TARGET}${PRIMARY_CALENDAR}`}>{t('googleEdit.destGoogle')}</option>
+              ))}
           </select>
         </label>
       )}

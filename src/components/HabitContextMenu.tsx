@@ -1,3 +1,4 @@
+import { useHabitMove } from './habits/useHabitMove'
 import { useTranslation } from 'react-i18next'
 import { useTaskStore } from '../store/taskStore'
 import { isHabitDeleted } from '../types/habit'
@@ -48,6 +49,8 @@ export function HabitContextMenu({
   const deleteHabit = useTaskStore((s) => s.deleteHabit)
   const restoreDeletedHabits = useTaskStore((s) => s.restoreDeletedHabits)
   const restEntry = useHabitRestEntry(habit, dateKey ?? toDateKey(appToday()))
+  // 習慣の画面では上へ・下へ（#753。タイムラインの枠では出さない）
+  const move = useHabitMove(habitId)
   if (!habit || !restEntry) return null
   const remove: ActionEntry = {
     kind: 'leaf',
@@ -78,6 +81,7 @@ export function HabitContextMenu({
         icon: <RestoreIcon className={ICON} />,
         run: () => restoreHabit(habit.id),
       },
+      ...(onTimeline ? [] : move.entries),
       remove,
     ]
   } else {
@@ -107,6 +111,7 @@ export function HabitContextMenu({
         run: () => toggleHabitDate(habit.id, todayKey),
       },
       ...(rest ? [rest] : []),
+      ...(onTimeline ? [] : move.entries),
       ...(onTimeline && dateKey && isPlacedPointHabitOn(habit, dateKey)
         ? [
             {

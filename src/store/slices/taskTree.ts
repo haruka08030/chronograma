@@ -2,6 +2,7 @@
 import { isLogTask, isTodoTask, type Task } from '../../types/task'
 import i18n from '../../i18n/config'
 import { isActiveTask } from '../../lib/taskLifecycle'
+import { withoutSomedayFields } from '../../lib/somedayTier'
 import { canNestUnder, getIndentTargetId } from '../../lib/taskDepth'
 import { expandDescendantIds, isAncestorInChain, siblingIdsOrdered } from '../taskHelpers'
 import type { TaskState } from '../storeTypes'
@@ -55,10 +56,10 @@ export function createTaskTreeSlice({ set, get, undo }: SliceContext): TaskTreeA
           let next: Task = orderChanged ? { ...t, order: nextOrder[idx]!, updatedAt: now } : { ...t, updatedAt: now }
           if (inSectionPatch && sectionUpdate) {
             next = { ...next, sectionId: sectionUpdate.sectionId }
-            if (targetListId) next = { ...next, listId: targetListId }
+            if (targetListId && targetListId !== t.listId) next = { ...withoutSomedayFields(next), listId: targetListId }
           } else if (inDescendantListMove && targetListId) {
             // ルートのリスト移動に子を追随（セクションはクリア）
-            next = { ...next, listId: targetListId, sectionId: null }
+            next = { ...withoutSomedayFields(next), listId: targetListId, sectionId: null }
           }
           return next
         }),
@@ -293,8 +294,10 @@ export function createTaskTreeSlice({ set, get, undo }: SliceContext): TaskTreeA
         return {
           tasks: state.tasks.map((t) => {
             if (!descendants.has(t.id)) return t
-            if (t.id === taskId) return { ...t, listId, order: rootNewOrder, sectionId: null, updatedAt: now, ...carryReset }
-            return { ...t, listId, sectionId: null, updatedAt: now, ...carryReset }
+            // いつかの段・行きやすい月はそのいつかの中だけのもの
+            if (t.id === taskId)
+              return { ...withoutSomedayFields(t), listId, order: rootNewOrder, sectionId: null, updatedAt: now, ...carryReset }
+            return { ...withoutSomedayFields(t), listId, sectionId: null, updatedAt: now, ...carryReset }
           }),
         }
       })
@@ -338,8 +341,9 @@ export function createTaskTreeSlice({ set, get, undo }: SliceContext): TaskTreeA
             const rootId = taskToRoot.get(t.id)
             if (!rootId) return t
             const ord = rootOrder.get(rootId)
-            if (t.id === rootId && ord !== undefined) return { ...t, listId, order: ord, sectionId: null, updatedAt: now, ...carryReset }
-            return { ...t, listId, sectionId: null, updatedAt: now, ...carryReset }
+            if (t.id === rootId && ord !== undefined)
+              return { ...withoutSomedayFields(t), listId, order: ord, sectionId: null, updatedAt: now, ...carryReset }
+            return { ...withoutSomedayFields(t), listId, sectionId: null, updatedAt: now, ...carryReset }
           }),
         }
       })

@@ -11,6 +11,9 @@ import { appTimeZone } from '../lib/timeZone'
 import { markGoogleConnectionLost, rememberGoogleCanWrite } from '../lib/googleConnectedHint'
 import { notify } from '../lib/notify'
 import type { CalendarEvent } from '../types/calendarEvent'
+import { shownCalendarEvents, visibilityKey, type CalendarVisibility } from '../lib/googleCalendars'
+
+const NO_VISIBILITY: CalendarVisibility = {}
 
 /** Google 側で変えた予定を拾う間隔（画面に戻ったときはすぐ取り直す） */
 const REFRESH_MS = 5 * 60 * 1000
@@ -36,6 +39,8 @@ export function useGoogleCalendarEvents(timeMin: Date, timeMax: Date) {
   const { t } = useTranslation()
   const owner = useAuth().user?.id ?? null
   const googleConnected = useTaskStore((s) => s.googleConnected)
+  // アプリで変えたカレンダーのチェック。変えたら取り直す（中身が同じなら取り直さない）
+  const visKey = useTaskStore((s) => visibilityKey(s.addons.googleCalendars ?? NO_VISIBILITY))
   const minMs = timeMin.getTime()
   const maxMs = timeMax.getTime()
 
@@ -45,11 +50,23 @@ export function useGoogleCalendarEvents(timeMin: Date, timeMax: Date) {
     const { setCalendarEvents, setGoogleConnected, setGoogleConnectionError, setGoogleCanWrite, setGoogleReconnectNeeded } =
       useTaskStore.getState()
     const timeZone = appTimeZone()
-    const show = (events: CalendarEvent[]) => setCalendarEvents(withoutPendingDeletes(withoutPushedEvents(events)))
+    // `visKey` が変わったら読み直す（中身は今のストアから）
+    const vis = useTaskStore.getState().addons.googleCalendars ?? NO_VISIBILITY
+    // チェックを外したカレンダーの予定は、取り直すのを待たずに外す
+    const shown = (events: CalendarEvent[]) => shownCalendarEvents(events, vis, useTaskStore.getState().googleCalendars)
+    const show = (events: CalendarEvent[]) => setCalendarEvents(withoutPendingDeletes(withoutPushedEvents(shown(events))))
+    // チェックを変えていなければ範囲だけのキー（変える前に覚えた予定もそのまま使う）
+    const cacheKey = (from: Date, to: Date) => (visKey ? `${rangeKey(from, to, timeZone)}|${visKey}` : rangeKey(from, to, timeZone))
 
     // 前に取った予定を先に出す（書き込み中なら、楽観的に動かした予定を巻き戻さないよう出さない）
-    const cached = owner ? cachedGoogleEvents(owner, rangeKey(new Date(minMs), new Date(maxMs), timeZone)) : null
+    const cached = owner ? cachedGoogleEvents(owner, cacheKey(new Date(minMs), new Date(maxMs))) : null
     if (cached && googleWriteGeneration() !== -1) show(cached.events)
+    // 覚えていない（チェックを変えた直後など）なら、今出ている予定から出さないカレンダーの分だけ外す
+    else if (!cached) {
+      const current = useTaskStore.getState().calendarEvents
+      const kept = shown(current)
+      if (kept !== current) setCalendarEvents(kept)
+    }
 
     /** 前後の期間を読んで覚えておく（画面には出さない）。少し前に読んだものは読まない */
     const prefetchNeighbors = () => {
@@ -59,11 +76,11 @@ export function useGoogleCalendarEvents(timeMin: Date, timeMax: Date) {
       for (const dir of [-1, 1]) {
         const from = shiftDays(new Date(minMs), dir * days)
         const to = shiftDays(new Date(maxMs), dir * days)
-        const key = rangeKey(from, to, timeZone)
+        const key = cacheKey(from, to)
         const known = cachedGoogleEvents(owner, key)
         if (known && Date.now() - known.at < REFRESH_MS) continue
         const generation = googleWriteGeneration()
-        fetchCalendarEvents(from, to)
+        fetchCalendarEvents(from, to, vis)
           .then(({ events }) => {
             if (unchangedSince(generation)) cacheGoogleEvents(owner, key, events)
           })
@@ -76,14 +93,19 @@ export function useGoogleCalendarEvents(timeMin: Date, timeMax: Date) {
     const doFetch = async () => {
       const generation = googleWriteGeneration()
       try {
-        const { events, canWrite, deletedPushed, skipped } = await fetchCalendarEvents(new Date(minMs), new Date(maxMs))
+        const { events, canWrite, deletedPushed, skipped, calendars, fullAccess } = await fetchCalendarEvents(
+          new Date(minMs),
+          new Date(maxMs),
+          vis,
+        )
         if (cancelled) return
         setGoogleCanWrite(canWrite)
+        if (calendars) useTaskStore.getState().setGoogleCalendars(calendars, fullAccess)
         if (owner) rememberGoogleCanWrite(owner, canWrite)
         setGoogleConnectionError(null)
         // 取得中にアプリから書き換えたなら、その結果を古い取得で巻き戻さない
         if (!unchangedSince(generation)) return
-        if (owner) cacheGoogleEvents(owner, rangeKey(new Date(minMs), new Date(maxMs), timeZone), events)
+        if (owner) cacheGoogleEvents(owner, cacheKey(new Date(minMs), new Date(maxMs)), events)
         // 消された予定の題名が来なかったときに補う、前に出ていた予定
         const known = new Map(useTaskStore.getState().calendarEvents.map((e) => [e.id, e]))
         // アプリの予定から作った Google の予定は、アプリの予定として出ている
@@ -147,5 +169,5 @@ export function useGoogleCalendarEvents(timeMin: Date, timeMax: Date) {
       document.removeEventListener('visibilitychange', onVisible)
       window.clearInterval(timer)
     }
-  }, [googleConnected, owner, minMs, maxMs, t])
+  }, [googleConnected, owner, minMs, maxMs, visKey, t])
 }

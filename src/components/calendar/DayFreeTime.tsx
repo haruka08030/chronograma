@@ -13,9 +13,13 @@ export function DayFreeTime({ load }: { load: DayLoad }) {
   const { t } = useTranslation()
   const free = formatDurationShort(load.freeMinutes)
   const planned = formatDurationShort(load.plannedMinutes)
-  const hint = load.over
-    ? t('weekCalendar.freeTimeOverHint', { free: formatDuration(load.freeMinutes), planned: formatDuration(load.plannedMinutes) })
-    : t('weekCalendar.freeTimeHint', { free: formatDuration(load.freeMinutes) })
+  const hint =
+    (load.over
+      ? t('weekCalendar.freeTimeOverHint', { free: formatDuration(load.freeMinutes), planned: formatDuration(load.plannedMinutes) })
+      : t('weekCalendar.freeTimeHint', { free: formatDuration(load.freeMinutes) })) +
+    (load.over && load.unscaledMinutes !== load.plannedMinutes
+      ? ` ${t('estimateBias.scaledFrom', { time: formatDuration(load.unscaledMinutes) })}`
+      : '')
   return (
     <div
       {...tip(hint)}

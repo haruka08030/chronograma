@@ -180,7 +180,7 @@ function HabitRow({
       ) : (
         <button
           type="button"
-          onClick={() => requestHabitDetail(h.id)}
+          onClick={() => requestHabitDetail(h.id, dateKey)}
           className={`min-w-0 flex-1 truncate py-2.5 text-left text-[15px] outline-none focus-visible:underline ${nameTone}`}
         >
           {h.title}
@@ -196,7 +196,7 @@ function HabitRow({
           label={t('quickLog.resume', { title: h.title })}
           onClick={() => {
             const label = logLabelFromTask(h, labelPresets, logCategoryColors)
-            startTimer(h.title, label.tags, null, label.color)
+            startTimer(h.title, label.tags, null, label.color, { habitId: h.id })
             // 時刻を決めていない習慣は記録で判定しないので、始めた時点で達成にする（時間の目標があれば記録の合計で決まる）
             if (!isTimedHabit(day) && !day.goalMinutes) toggleHabitDate(h.id, dateKey)
           }}

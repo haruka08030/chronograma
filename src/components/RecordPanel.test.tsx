@@ -1,3 +1,4 @@
+import { currentLabelText } from '../test/labelPicker'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../i18n/config'
@@ -65,7 +66,7 @@ describe('記録の名前の候補', () => {
     fireEvent.change(input, { target: { value: 'st' } })
     fireEvent.click(screen.getByRole('option', { name: /STAT 勉強/ }))
     expect(input).toHaveValue('STAT 勉強')
-    expect(screen.getByRole('button', { name: '色とラベル' })).toHaveTextContent('課題')
+    expect(currentLabelText(document.body, '色とラベル')).toContain('課題')
     fireEvent.click(screen.getByRole('button', { name: '記録する' }))
     expect(useTaskStore.getState().tasks.at(-1)).toMatchObject({
       title: 'STAT 勉強',
@@ -83,11 +84,22 @@ describe('記録の名前の候補', () => {
     expect(options[1]).toHaveTextContent('カフェ')
     fireEvent.change(input, { target: { value: 'STAT HW' } })
     const picker = screen.getByRole('button', { name: '色とラベル' })
-    expect(picker).toHaveTextContent('課題')
+    expect(currentLabelText(document.body, '色とラベル')).toContain('課題')
     fireEvent.click(picker)
     fireEvent.click(screen.getByRole('radio', { name: /^バイト（/ }))
     fireEvent.change(input, { target: { value: 'STAT HW2' } })
-    expect(picker).toHaveTextContent('バイト')
+    expect(currentLabelText(document.body, '色とラベル')).toContain('バイト')
+  })
+
+  it('よく使うラベルはチップを 1 回押せば選べ、もう一度押すと外れる（#750）', () => {
+    const input = openLater()
+    fireEvent.change(input, { target: { value: '散歩' } })
+    const chip = screen.getByRole('button', { name: 'バイト', pressed: false })
+    fireEvent.click(chip)
+    expect(screen.getByRole('button', { name: 'バイト', pressed: true })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '色とラベル' })).toHaveTextContent('ほかのラベル')
+    fireEvent.click(screen.getByRole('button', { name: '記録する' }))
+    expect(useTaskStore.getState().tasks.at(-1)).toMatchObject({ title: '散歩', category: 'バイト' })
   })
 
   it('ラベルは色の一覧で選ぶ。候補は設定のラベルだけ（記録にだけ残る古いラベルは出さない）、名前の無い色は色だけ付く', () => {
@@ -145,5 +157,31 @@ describe('記録の名前の候補', () => {
     fireEvent.click(screen.getByRole('option', { name: /STAT HW#3/ }))
     fireEvent.click(screen.getByRole('button', { name: '記録する' }))
     expect(useTaskStore.getState().tasks.at(-1)).toMatchObject({ title: 'STAT HW#3', kind: 'log', sourceTaskId: todo.id })
+  })
+})
+
+describe('過ぎた日の後から記録（#748）', () => {
+  it('過ぎた日も「後から記録」を出し、その日の記録の無い時間を候補に並べ、最後の抜けを初期値にする', () => {
+    // 10/6 は 10:00–11:30 と 17:00–21:00 の記録がある日
+    render(<RecordPanel dateKey="2026-10-06" viewingToday={false} reviewing={false} />)
+    fireEvent.click(screen.getByRole('button', { name: '後から記録' }))
+    const chips = screen.getAllByRole('button', { name: /^\d\d:\d\d–\d\d:\d\d$/ }).map((b) => b.textContent)
+    expect(chips).toContain('11:30–17:00')
+    // 初期値は最後の抜け（21:00 から日の終わりまで）
+    expect(screen.getByRole('button', { name: '21:00–00:00' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: '11:30–17:00' }))
+    fireEvent.change(screen.getByPlaceholderText(/何をした？/), { target: { value: '図書館' } })
+    fireEvent.click(screen.getByRole('button', { name: '記録する' }))
+    expect(useTaskStore.getState().tasks.at(-1)).toMatchObject({
+      title: '図書館',
+      dueDate: '2026-10-06',
+      startTime: '11:30',
+      endTime: '17:00',
+    })
+  })
+
+  it('先の日には出さない', () => {
+    render(<RecordPanel dateKey="2026-10-09" viewingToday={false} reviewing={false} />)
+    expect(screen.queryByRole('button', { name: '後から記録' })).toBeNull()
   })
 })

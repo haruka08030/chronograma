@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Task } from '../types/task'
 import { makeTask } from '../store/taskHelpers'
-import { pickTodoForSlot } from './slotFitTodo'
+import { pickTodoForSlot, todosForSlot } from './slotFitTodo'
 
 const DAY = '2026-10-13'
 const SOMEDAY = 'someday'
@@ -43,5 +43,29 @@ describe('pickTodoForSlot', () => {
     ).toBe('soon')
     expect(pick([todo('undated', { estimateMinutes: 30 }, 0), todo('today', { estimateMinutes: 30, scheduledDate: DAY }, 1)])).toBe('today')
     expect(pick([todo('second', { estimateMinutes: 30 }, 2), todo('first', { estimateMinutes: 30 }, 1)])).toBe('first')
+  })
+})
+
+describe('todosForSlot (#741)', () => {
+  it('lists fitting to-dos by deadline, then to-dos without an estimate when asked', () => {
+    const tasks = [
+      todo('late', { estimateMinutes: 30, dueDate: '2026-10-20' }),
+      todo('soon', { estimateMinutes: 30, dueDate: '2026-10-14' }),
+      todo('long', { estimateMinutes: 120 }),
+      todo('none', {}),
+    ]
+    const ids = (withoutEstimate: boolean) =>
+      todosForSlot(tasks, DAY, 60, new Set([SOMEDAY]), { limit: 5, withoutEstimate }).map((t) => t.id)
+    expect(ids(false)).toEqual(['soon', 'late'])
+    expect(ids(true)).toEqual(['soon', 'late', 'none'])
+  })
+})
+
+describe('todosForSlot with estimate bias (#742)', () => {
+  it('decides fit by the scaled length', () => {
+    const tasks = [todo('a', { estimateMinutes: 45 })]
+    const x2 = (t: Pick<Task, 'estimateMinutes'>) => ({ minutes: (t.estimateMinutes ?? 0) * 2, ratio: 2 })
+    expect(todosForSlot(tasks, DAY, 60, new Set(), { scale: x2 })).toEqual([])
+    expect(todosForSlot(tasks, DAY, 90, new Set(), { scale: x2 }).map((t) => t.id)).toEqual(['a'])
   })
 })

@@ -166,7 +166,7 @@ describe('QuickCreatePopover: 予定の作成先を名前から選ぶ（#626）'
     const input = view.getByPlaceholderText(i18n.t('quickCreate.titlePlaceholder'))
     fireEvent.change(input, { target: { value: '移動' } })
     const select = view.container.querySelector('select')!
-    fireEvent.change(select, { target: { value: '__google__' } })
+    fireEvent.change(select, { target: { value: '__google__:primary' } })
     expect(selectedText(view)).toBe(google())
   })
 
@@ -275,5 +275,61 @@ describe('QuickCreatePopover: 予定・To-Do の名前の候補と色（#704）'
     fireEvent.change(view.getByPlaceholderText(i18n.t('quickCreate.titlePlaceholder')), { target: { value: '面接' } })
     fireEvent.click(view.getByRole('button', { name: i18n.t('common.save') }))
     expect(useTaskStore.getState().tasks.find((x) => x.title === '面接')?.color ?? null).toBeNull()
+  })
+})
+
+describe('QuickCreatePopover: よく入れる予定（#743）', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    localStorage.setItem('chronograma-quick-create-v1', JSON.stringify({ kind: 'event', eventToGoogle: false }))
+    useTaskStore.setState({
+      googleConnected: false,
+      calendarEvents: [],
+      tasks: [],
+      eventTemplates: [
+        { id: 'e', title: '早番', startTime: '09:00', endTime: '15:00', color: '#F4511E' },
+        { id: 'l', title: '遅番', startTime: '17:00', endTime: '00:00', color: null },
+      ],
+    })
+  })
+
+  const openCard = () => {
+    const onTimesChange = vi.fn()
+    const view = render(
+      <QuickCreatePopover
+        anchor={anchor}
+        dateKey={today()}
+        startTime="10:00"
+        endTime="11:00"
+        onTimesChange={onTimesChange}
+        onClose={() => {}}
+        onCreated={() => {}}
+      />,
+    )
+    return { view, onTimesChange }
+  }
+
+  it('書く前はチップで出し、押すと名前・時刻・ラベルが入る（日の終わりまでは 23:59）', () => {
+    const { view, onTimesChange } = openCard()
+    fireEvent.click(view.getByRole('button', { name: /早番/ }))
+    expect((view.getByPlaceholderText(i18n.t('quickCreate.titlePlaceholder')) as HTMLInputElement).value).toBe('早番')
+    expect(onTimesChange).toHaveBeenLastCalledWith('09:00', '15:00')
+    fireEvent.click(view.getByRole('button', { name: i18n.t('common.save') }))
+    expect(useTaskStore.getState().tasks.find((x) => x.title === '早番')).toMatchObject({ kind: 'event', color: '#F4511E' })
+  })
+
+  it('打つと名前の候補の先頭に出て、選ぶと時刻が入る', () => {
+    const { view, onTimesChange } = openCard()
+    const input = view.getByPlaceholderText(i18n.t('quickCreate.titlePlaceholder'))
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: '遅' } })
+    fireEvent.click(view.getByRole('option', { name: /遅番/ }))
+    expect(onTimesChange).toHaveBeenLastCalledWith('17:00', '23:59')
+  })
+
+  it('To-Do のときは出さない', () => {
+    localStorage.setItem('chronograma-quick-create-v1', JSON.stringify({ kind: 'todo', eventToGoogle: false }))
+    const { view } = openCard()
+    expect(view.queryByRole('button', { name: /早番/ })).toBeNull()
   })
 })

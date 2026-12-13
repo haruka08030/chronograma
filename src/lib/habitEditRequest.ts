@@ -19,9 +19,9 @@ export function requestHabitEdit(habitId: string, dateKey: string | null = null)
   emit({ habitId, dateKey, edit: true, seq: (target?.seq ?? 0) + 1 })
 }
 
-/** 習慣の詳細（連続・達成率・月のカレンダー・編集・休む…）を開く */
-export function requestHabitDetail(habitId: string) {
-  emit({ habitId, dateKey: null, edit: false, seq: (target?.seq ?? 0) + 1 })
+/** 習慣の詳細（連続・達成率・月のカレンダー・編集・休む…）を開く。`dateKey`（今日の計画で見ている日）を渡すと、上にその日の時間の欄を出す */
+export function requestHabitDetail(habitId: string, dateKey: string | null = null) {
+  emit({ habitId, dateKey, edit: false, seq: (target?.seq ?? 0) + 1 })
 }
 
 export function closeHabitEdit() {

@@ -22,17 +22,20 @@ import { tip } from '../lib/tooltip'
 import { ChildDueChip } from './ui/ChildDueChip'
 import { useChildDue } from '../hooks/useChildDue'
 import { recurrenceLabel } from '../lib/recurrenceLabel'
+import { recurrenceBaseOf } from '../lib/recurrence'
+import { useDateFormat } from '../hooks/useDateFormat'
 import { isTinyDrag, startTaskDrag } from '../lib/taskDrag'
 import { SCHEDULED_TONE_CLASS, type DateTone } from './ui/dueTone'
 import { fromDateKey } from '../lib/dateKey'
 import { formatShortDateWeekday } from '../lib/dateFormat'
 import { chipClass } from './ui/chipClass'
 import { TaskSourceLink } from './ui/TaskSourceLink'
+import { useSomedayMonthsText } from '../hooks/useSomedayMonthsText'
 import { useScheduleWish } from '../hooks/useScheduleWish'
 import { openTaskMenu } from '../lib/overlays'
 import { useRowLift } from '../hooks/useTouchLift'
 import { isLiftActive, TOUCH_LIFT_ATTR } from '../lib/touchLift'
-import { useRowSwipe } from '../hooks/useRowSwipe'
+import { useRowSwipe, type RowSwipeAction } from '../hooks/useRowSwipe'
 import { useTodayToggle } from '../hooks/useTodayToggle'
 import { useIsCoarsePointer } from '../hooks/useMediaQuery'
 import { ROW_CURSOR_CLASS, ROW_SELECTED_CLASS, ROW_PRESS_CLASS, ROW_LIFTED_CLASS } from './ui/rowStateClass'
@@ -86,6 +89,7 @@ export const TaskItem = memo(function TaskItem({
   compact = false,
   calendarState,
   onMenu,
+  onTagClick,
 }: {
   task: Task
   onClick?: () => void
@@ -112,7 +116,7 @@ export const TaskItem = memo(function TaskItem({
   hideDueDatePicker?: boolean
   /** 行がこの日の下に並んでいるとき（スケジュール）。その日の締切・予定は日付を書かず時刻だけ（締切に時刻が無ければ「期限」） */
   dayKey?: string
-  /** セクションの塊で分けずに並べるとき、行に出すセクション名（Canvas なら科目） */
+  /** 行に小さく添える、その行が入っている先の名前: セクションの塊で分けずに並べるときのセクション名（Canvas なら科目）、検索結果のサブタスクの親の題名 */
   sectionLabel?: string | null
   /** つまみを出さない並びでも、つまみの幅を空けておく（並び順を変えても行の文字が横に動かないように。PC だけ） */
   keepHandleSpace?: boolean
@@ -127,6 +131,8 @@ export const TaskItem = memo(function TaskItem({
   calendarState?: PlanVisualState
   /** 右クリック・長押しのメニュー（無ければ To-Do のメニュー。カレンダーは予定なら予定のメニュー、`openCalendarItemMenu`） */
   onMenu?: (p: { clientX: number; clientY: number }) => void
+  /** 行のタグを押したとき（無ければ To-Do 一覧をそのタグで絞る、`filterByTag`） */
+  onTagClick?: (tag: string) => void
 }) {
   const { t, i18n } = useTranslation()
   // 締切の言葉と色（「明日まで」「1日遅れ」）は今日で変わるので、行は memo でも日をまたいだら描き直す
@@ -138,7 +144,7 @@ export const TaskItem = memo(function TaskItem({
   const updateTask = useTaskStore((s) => s.updateTask)
   const archiveTask = useTaskStore((s) => s.archiveTask)
   const deleteTasks = useTaskStore((s) => s.deleteTasks)
-  const setFilterTag = useTaskStore((s) => s.setFilterTag)
+  const filterByTag = useTaskStore((s) => s.filterByTag)
   const showMoveBanner = useTaskStore((s) => s.showMoveBanner)
   const deferredComplete = useDeferredComplete(toggleTask)
   /** 押した直後は、完了の欄へ移る前からこの行を完了の見た目にする */
@@ -155,6 +161,9 @@ export const TaskItem = memo(function TaskItem({
     return steps ? `${steps.done}/${steps.total}\u0000${steps.next?.title ?? ''}` : ''
   })
   const [dreamProgress, dreamNext] = dreamStepKey ? dreamStepKey.split('\u0000') : ['', '']
+  // いつかの行きやすい月（#733）: 「11月」「3–5月」。かなえた行には出さない
+  const monthsText = useSomedayMonthsText()
+  const somedayMonths = listKind === 'someday' && !task.parentId && !task.completed ? monthsText(task.somedayMonths) : ''
   // 夢の一歩を予定にした To-Do（#430）: 元の夢の名前を添える（夢でなくなったら出さない）
   const stepOfDream = useTaskStore((s) =>
     task.dreamId
@@ -231,7 +240,10 @@ export const TaskItem = memo(function TaskItem({
   const sourceLink = sourceLinkOf(task.description)
   // Canvas で提出はしたが済んではいない課題（途中保存も）。終わったかは利用者が決める（#395）
   const submitted = useCanvasSubmitted(task.id) && !task.completed
-  const repeatText = task.recurrence ? recurrenceLabel(t, task.recurrence, task.dueDate) : null
+  const df = useDateFormat()
+  const repeatText = task.recurrence
+    ? recurrenceLabel(t, task.recurrence, recurrenceBaseOf(task), task.recurrence.until ? df.monthDay(task.recurrence.until) : null)
+    : null
   const notePreview = sourceLink
     ? ''
     : (task.description
@@ -334,8 +346,24 @@ export const TaskItem = memo(function TaskItem({
     if (selection?.cursor) rowRef.current?.scrollIntoView({ block: 'nearest' })
   }, [selection?.cursor])
 
-  // スマホ: 右へ払うと完了、左へ払うと今日やる ⇄ 明日へ（タスクのリストの親タスクだけ）。今日の計画の行と同じ
+  // スマホ: 右へ払うと完了。左へ払うと「今日やる ⇄ 明日へ」（タスクのリストの親タスクだけ）と「削除」が出て止まり、
+  // 払い切ると今日やる ⇄ 明日へ。今日の計画の行と同じ
   const todayToggle = useTodayToggle()
+  const swipeDayMove: RowSwipeAction | undefined =
+    listKind === 'tasks' && !isSubtask
+      ? {
+          label: todayToggle([task.id]).label,
+          icon: <DayMoveIcon later={todayToggle([task.id]).toTomorrow} className="h-4 w-4" />,
+          tone: 'date',
+          run: () => todayToggle([task.id]).run(),
+        }
+      : undefined
+  const swipeDelete: RowSwipeAction = {
+    label: t('common.delete'),
+    icon: <TrashIcon className="h-4 w-4" />,
+    tone: 'plain',
+    run: () => deleteTasks([task.id]),
+  }
   const swipe = useRowSwipe(
     rowRef,
     {
@@ -346,15 +374,8 @@ export const TaskItem = memo(function TaskItem({
         tone: 'done',
         run: () => deferredComplete.toggle(task.id, false),
       },
-      left:
-        listKind === 'tasks' && !isSubtask
-          ? {
-              label: todayToggle([task.id]).label,
-              icon: <DayMoveIcon later={todayToggle([task.id]).toTomorrow} className="h-4 w-4" />,
-              tone: 'date',
-              run: () => todayToggle([task.id]).run(),
-            }
-          : undefined,
+      left: swipeDayMove,
+      leftButtons: swipeDayMove ? [swipeDayMove, swipeDelete] : [swipeDelete],
     },
     isCoarse && !editing && !selection?.reveal && isTodoTask(task) && !task.completed,
   )
@@ -531,6 +552,14 @@ export const TaskItem = memo(function TaskItem({
                   </span>
                 </span>
               )}
+              {somedayMonths && (
+                <span
+                  aria-label={t('someday.monthsAria', { months: somedayMonths })}
+                  className="max-w-[12rem] truncate text-[11px] text-zinc-500 dark:text-zinc-400"
+                >
+                  {somedayMonths}
+                </span>
+              )}
               {sectionLabel && <span className="max-w-[12rem] truncate text-[11px] text-zinc-500 dark:text-zinc-400">{sectionLabel}</span>}
               {stepOfDream && (
                 <span
@@ -554,7 +583,7 @@ export const TaskItem = memo(function TaskItem({
                       key={tag}
                       onClick={(e) => {
                         e.stopPropagation()
-                        setFilterTag(tag)
+                        ;(onTagClick ?? filterByTag)(tag)
                       }}
                       className={chipClass({ variant: 'fill', hover: true })}
                     >

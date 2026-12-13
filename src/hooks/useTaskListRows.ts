@@ -6,7 +6,7 @@ import { isLogTask, type Task } from '../types/task'
 import type { TaskList } from '../types/list'
 import type { ListSection } from '../types/section'
 import { unplannedListIds } from '../lib/listKind'
-import type { TaskFilter } from '../lib/taskFilter'
+import { filterTasks, type TaskFilter } from '../lib/taskFilter'
 import { getFilteredRootTasks, getOrderedActiveRootTasksForDnD } from '../lib/mainListTasks'
 import { groupsBySection, isTodoSurfaceView } from '../lib/todoSurfaceView'
 import { displayListName } from '../lib/displayListName'
@@ -31,7 +31,6 @@ export function useTaskListRows({
   selectedView,
   sortMode,
   sectionGrouping,
-  filterTag,
   filterColor,
   taskFilter,
 }: {
@@ -42,7 +41,6 @@ export function useTaskListRows({
   selectedView: SmartView | null
   sortMode: SortMode
   sectionGrouping: SectionGrouping
-  filterTag: string | null
   filterColor: string | null
   taskFilter?: Partial<TaskFilter>
 }) {
@@ -54,21 +52,21 @@ export function useTaskListRows({
   }, [lists])
   const excludedListIds = useMemo(() => unplannedListIds(lists), [lists])
 
-  const filtered = useMemo(
+  /** 絞り込む前の行（じょうごのタグの候補） */
+  const unfiltered = useMemo(
     () =>
       getFilteredRootTasks({
         tasks,
         selectedView,
         selectedListId,
         sortMode,
-        filterTag,
         filterColor,
         sections,
         excludedListIds,
-        taskFilter,
       }),
-    [tasks, selectedView, selectedListId, sortMode, filterTag, filterColor, sections, excludedListIds, taskFilter],
+    [tasks, selectedView, selectedListId, sortMode, filterColor, sections, excludedListIds],
   )
+  const filtered = useMemo(() => (taskFilter ? filterTasks(unfiltered, taskFilter) : unfiltered), [unfiltered, taskFilter])
 
   const listSectionsOrdered = useMemo(() => {
     if (!selectedListId) return []
@@ -104,7 +102,6 @@ export function useTaskListRows({
       selectedView,
       selectedListId,
       sortMode,
-      filterTag,
       filterColor,
       sections,
       listOrderById,
@@ -118,7 +115,6 @@ export function useTaskListRows({
     selectedView,
     selectedListId,
     sortMode,
-    filterTag,
     filterColor,
     sections,
     listOrderById,
@@ -221,5 +217,5 @@ export function useTaskListRows({
     return rows.length > 0 ? rows : null
   }, [showSectionBlocks, selectedListId, listSectionsOrdered, active, t, lists, sections])
 
-  return { filtered, groupingScope, groupBySection, hasSections, showSectionBlocks, active, sectionBlocks }
+  return { unfiltered, filtered, groupingScope, groupBySection, hasSections, showSectionBlocks, active, sectionBlocks }
 }

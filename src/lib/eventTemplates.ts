@@ -1,5 +1,6 @@
 import { isEventTask, type Task } from '../types/task'
 import { toMinutes } from './clockTime'
+import { foldTitle } from './logCategory'
 
 /**
  * よく入れる予定（バイトのシフトの「早番 9:00–15:00」など、#311）。月表示で選んでから日を続けて押すと、その日に同じ予定が入る。
@@ -108,3 +109,21 @@ export type EventTemplateSyncPlan = {
 const templateKey = (t: EventTemplate) => JSON.stringify([t.id, t.title, t.startTime, t.endTime, t.color])
 export const sameEventTemplates = (a: readonly EventTemplate[], b: readonly EventTemplate[]) =>
   a.length === b.length && a.every((x, i) => templateKey(x) === templateKey(b[i]!))
+
+/** 作成カードのチップ（書く前）に出す数 */
+export const TEMPLATE_CHIPS = 4
+
+/**
+ * 作成カードの名前に合うよく入れる予定（登録した順）。空欄なら先頭から `TEMPLATE_CHIPS` 件、
+ * 打ったら名前のどこかに含むもの（`foldTitle` で比べる）を 3 件まで
+ */
+export function templatesMatching(templates: readonly EventTemplate[], query: string): EventTemplate[] {
+  const q = foldTitle(query)
+  if (!q) return templates.slice(0, TEMPLATE_CHIPS)
+  return templates.filter((t) => foldTitle(t.title).includes(q)).slice(0, 3)
+}
+
+/** 作成カードに入れる終わりの時刻（`00:00`＝その日の終わりは、予定の枠と同じく 23:59） */
+export function templateEndInDay(endTime: string): string {
+  return endTime === '00:00' ? '23:59' : endTime
+}

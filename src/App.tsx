@@ -9,7 +9,6 @@ import { useTaskStore } from './store/taskStore'
 import { Sidebar } from './components/Sidebar'
 import { TodoNavPanel } from './components/TodoNavPanel'
 import { TodayPlannerView } from './components/TodayPlannerView'
-import { FloatingTimer } from './components/FloatingTimer.tsx'
 import { UndoToast } from './components/UndoToast.tsx'
 import { MoveToast } from './components/MoveToast'
 import { CanvasSubmittedToast } from './components/CanvasSubmittedToast'
@@ -32,7 +31,8 @@ import { useShortcutsHelpRequest } from './lib/shortcuts'
 import { useAppDnd } from './hooks/useAppDnd'
 import { useAppTheme } from './hooks/useAppTheme'
 import { MobileSyncNotice } from './components/MobileSyncNotice'
-import { SignedOutNotice } from './components/SignedOutNotice'
+import { useSignedOutNotice } from './lib/signedOutNotice'
+import { usePushLost } from './lib/pushLost'
 import { useReminders } from './hooks/useReminders'
 import { useFollowToday } from './hooks/useFollowToday'
 import { useQuickStartLaunch } from './hooks/useQuickStartLaunch'
@@ -45,6 +45,10 @@ const StatsView = lazyNamed(() => import('./components/StatsView'), 'StatsView')
 const HabitsView = lazyNamed(() => import('./components/HabitsView'), 'HabitsView')
 const TaskBinView = lazyNamed(() => import('./components/TaskBinView'), 'TaskBinView')
 const CompletedTasksView = lazyNamed(() => import('./components/CompletedTasksView'), 'CompletedTasksView')
+// 記録中・止めた直後の確かめ・勝手にログアウトしたときだけ使うので、起動時には読まない（#768）
+const PushLostNotice = lazyNamed(() => import('./components/PushLostNotice'), 'PushLostNotice')
+const SignedOutNotice = lazyNamed(() => import('./components/SignedOutNotice'), 'SignedOutNotice')
+const FloatingTimer = lazyNamed(() => import('./components/FloatingTimer'), 'FloatingTimer')
 const SettingsView = lazyNamed(() => import('./components/SettingsView'), 'SettingsView')
 const AddonsView = lazyNamed(() => import('./components/addons/AddonsView'), 'AddonsView')
 const SleepView = lazyNamed(() => import('./components/SleepView'), 'SleepView')
@@ -162,7 +166,11 @@ export default function App() {
           </PartBoundary>
           {/* 自分でログアウトしていないのにログアウトしたときの理由と、ログインし直したら控えから戻す（#468） */}
           <PartBoundary name="signedOutNotice" resetKey={partKey}>
-            <SignedOutNotice />
+            <SignedOutNoticeHost />
+          </PartBoundary>
+          {/* 閉じていても届いていた通知が届かなくなった（#470） */}
+          <PartBoundary name="pushLostNotice" resetKey={partKey}>
+            <PushLostNoticeHost />
           </PartBoundary>
           {/* スマホの同期の問題（PC はサイドバーの SyncIndicator） */}
           <PartBoundary name="syncNotice" resetKey={partKey}>
@@ -229,7 +237,7 @@ export default function App() {
           <TooltipHost />
         </PartBoundary>
         <PartBoundary name="timer" resetKey={partKey}>
-          <FloatingTimer />
+          <TimerHost />
         </PartBoundary>
         <PartBoundary name="recordPrompt" resetKey={partKey}>
           <RecordPromptHost />
@@ -263,5 +271,36 @@ export default function App() {
         <TimerDropZone />
       </PartBoundary>
     </DndContext>
+  )
+}
+
+/** 浮くタイマー（記録中）と、止めた直後の「完了にしますか？」「ラベルは？」。どれも無い間は読まない */
+function TimerHost() {
+  const shown = useTaskStore((s) => s.activeTimer != null || s.completePromptTaskId != null || s.labelPromptLogId != null)
+  if (!shown) return null
+  return (
+    <OverlaySuspense>
+      <FloatingTimer />
+    </OverlaySuspense>
+  )
+}
+
+/** 自分でログアウトしていないのにログアウトしたときの知らせ。知らせが無い間は読まない */
+function SignedOutNoticeHost() {
+  if (!useSignedOutNotice()) return null
+  return (
+    <OverlaySuspense>
+      <SignedOutNotice />
+    </OverlaySuspense>
+  )
+}
+
+/** 閉じていても届いていた通知が届かなくなったときの 1 行。届かなくなっていない間は読まない（届き方は常に覚える） */
+function PushLostNoticeHost() {
+  if (!usePushLost().lost) return null
+  return (
+    <OverlaySuspense>
+      <PushLostNotice />
+    </OverlaySuspense>
   )
 }

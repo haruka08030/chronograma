@@ -4,25 +4,33 @@
  */
 import { useTaskStore } from '../store/taskStore'
 import type { TaskState } from '../store/storeTypes'
+import { openTodoFilter, sortKeyOf, withTodoFilter } from './todoSurfaceView'
 import { parseViewUrl, viewQuery, withViewQuery, type ViewLocation } from './viewUrl'
 
 function locationOf(s: TaskState): ViewLocation {
   return {
     view: s.selectedView,
     listId: s.selectedView ? null : s.selectedListId,
-    tag: s.filterTag,
+    tag: openTodoFilter(s).tag,
     color: s.filterColor,
   }
 }
 
 /** URL の画面をストアに入れる（ストアの `selectList` / `selectView` / `selectColor` と同じ項目を替える） */
 function applyLocation(loc: ViewLocation) {
-  const common = { quickAddSectionId: null, settingsScrollTarget: null, filterTag: loc.tag }
-  if (loc.listId) {
-    useTaskStore.setState({ ...common, selectedListId: loc.listId, selectedView: null, filterColor: null })
-  } else if (loc.view) {
-    useTaskStore.setState({ ...common, selectedView: loc.view, selectedListId: null, filterColor: loc.color })
-  }
+  if (!loc.listId && !loc.view) return
+  const open = loc.listId
+    ? { selectedListId: loc.listId, selectedView: null, filterColor: null }
+    : { selectedView: loc.view, selectedListId: null, filterColor: loc.color }
+  useTaskStore.setState((s) => ({
+    ...open,
+    quickAddSectionId: null,
+    settingsScrollTarget: null,
+    // タグは URL にあるとおりに（戻る・進むで付けたり外れたりする）。優先度・見積もりは URL に載せないので覚えているまま
+    todoFilterByKey: withTodoFilter(s.todoFilterByKey, sortKeyOf(open.selectedListId, open.selectedView, open.filterColor), {
+      tag: loc.tag,
+    }),
+  }))
 }
 
 /**

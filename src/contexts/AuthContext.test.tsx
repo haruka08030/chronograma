@@ -111,3 +111,41 @@ describe('自分でログアウトしていないときは理由を覚える（#
     expect(notice()).toBeNull()
   })
 })
+
+describe('ログインできたら知らせる（#729）', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    useTaskStore.setState({ moveBannerText: null })
+  })
+  const session = { user: { id: 'u1', email: 'a@example.com' }, access_token: 'token-u1' }
+  async function emit(event: string) {
+    render(
+      <AuthProvider>
+        <div />
+      </AuthProvider>,
+    )
+    await act(async () => {})
+    useTaskStore.setState({ moveBannerText: null })
+    await act(async () => {
+      sb.listener!(event, session)
+    })
+  }
+
+  it('メールのリンク・コードを送ったあとの SIGNED_IN で「ログインしました」を出し、送った印を消す', async () => {
+    const { savePendingEmailCode, pendingEmailCode } = await import('../lib/pendingEmailCode')
+    savePendingEmailCode('signIn', 'a@example.com')
+    await emit('SIGNED_IN')
+
+    expect(useTaskStore.getState().moveBannerText).toEqual({ key: 'account.signedInNotice', params: { email: 'a@example.com' } })
+    expect(pendingEmailCode('signIn')).toBe(null)
+  })
+
+  it('開き直して戻ったセッション・タブに戻ったときの SIGNED_IN では出さない', async () => {
+    await emit('INITIAL_SESSION')
+    expect(useTaskStore.getState().moveBannerText).toBe(null)
+    await act(async () => {
+      sb.listener!('SIGNED_IN', session)
+    })
+    expect(useTaskStore.getState().moveBannerText).toBe(null)
+  })
+})

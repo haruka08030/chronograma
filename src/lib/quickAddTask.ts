@@ -13,6 +13,7 @@ import { shortUrlLabel } from './linkify'
 import { splitUrls } from './shareTarget'
 import { NO_LABEL } from './todoColorLabels'
 import { todoFilterFor } from './taskFilter'
+import { openTodoFilter } from './todoSurfaceView'
 
 export interface QuickAddOptions {
   /** リストを書かなかったときに入れるリスト。省略すると選んでいるリスト（無ければ未分類） */
@@ -44,6 +45,8 @@ export interface QuickAddOptions {
   estimateMinutes?: number
   /** いつかの夢ボードを開いて追加したとき、夢にする（#439） */
   somedayTier?: 'dream'
+  /** いつかを「今月」で絞り込んで追加したとき、その月を行きやすい月にする（#733。絞り込んだ一覧から消えないように） */
+  somedayMonths?: number[]
   /** 予定（完了の丸の無いもの）として作る（予定作成カードで「予定」を選んだとき）。締切・繰り返しは付けない */
   kind?: 'event'
   /** 追加欄の下のチップで選んだ値（書いた文より勝つ） */
@@ -65,14 +68,15 @@ export type ViewQuickAddDefaults = Pick<QuickAddOptions, 'defaultDate' | 'color'
  * 優先度の「中以上」は中、見積もりの「◯分以内」は◯分。値を決められない条件（見積もりあり・ラベルなし・近日中・締切切れ）は付けない
  */
 export function viewQuickAddDefaults(): ViewQuickAddDefaults {
-  const { selectedView, selectedListId, lists, filterColor, filterTag, todoFilter } = useTaskStore.getState()
-  const filter = todoFilterFor(lists, selectedListId, todoFilter)
+  const state = useTaskStore.getState()
+  const { selectedView, selectedListId, lists, filterColor } = state
+  const filter = todoFilterFor(lists, selectedListId, openTodoFilter(state))
   return {
     defaultDate: selectedView === 'today' ? appTodayKey() : undefined,
     color: selectedView === 'all' && filterColor && filterColor !== NO_LABEL ? filterColor : undefined,
-    tags: filterTag ? [filterTag] : undefined,
-    priority: filter?.priority ?? undefined,
-    estimateMinutes: typeof filter?.estimate === 'number' ? filter.estimate : undefined,
+    tags: filter.tag ? [filter.tag] : undefined,
+    priority: filter.priority ?? undefined,
+    estimateMinutes: typeof filter.estimate === 'number' ? filter.estimate : undefined,
   }
 }
 
@@ -447,6 +451,7 @@ export function addTaskFromQuickText(raw: string, opts: QuickAddOptions = {}): s
     if (opts.kind === 'event' && kind === 'tasks' && !isSubtask) patch.kind = 'event'
     if (Object.keys(patch).length > 0) state.updateTask(id, patch)
     if ((picks.dream ?? opts.somedayTier === 'dream') && kind === 'someday' && !isSubtask) state.setSomedayTier([id], 'dream')
+    if (opts.somedayMonths && kind === 'someday' && !isSubtask) state.setSomedayMonths(id, opts.somedayMonths)
     if (opts.last) {
       const tasks = useTaskStore.getState().tasks
       const self = tasks.find((t) => t.id === id)
