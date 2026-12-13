@@ -46,7 +46,8 @@ describe('浮いているタイマーの「あと何分」', () => {
     expect(screen.getByText('25:00')).toBeInTheDocument()
     expect(screen.getByText('残り · 09:26 まで')).toBeInTheDocument()
     expect(screen.queryByRole('group')).not.toBeInTheDocument()
-    expect(document.title).toMatch(/^▶ 残り 0:25 レポート/)
+    // タブの題名もバーと同じ「分:秒」（#783）
+    expect(document.title).toMatch(/^▶ 残り 25:00 レポート/)
 
     tick(10 * 60_000)
     expect(screen.getByText('15:00')).toBeInTheDocument()

@@ -81,12 +81,6 @@ const TIMER_TEXT_BUTTON =
 /** 止めた直後の「ラベルは？」に並べるラベルの数（1〜2 行に収まる数） */
 const LABEL_PROMPT_CHIPS = 5
 
-/** タブの題名に出す経過（`0:42`）。分単位 */
-function elapsedForTitle(ms: number): string {
-  const totalMin = Math.floor(ms / 60_000)
-  return `${Math.floor(totalMin / 60)}:${String(totalMin % 60).padStart(2, '0')}`
-}
-
 export function FloatingTimer() {
   const { t } = useTranslation()
   const timerRef = useTimerHeightVar()
@@ -142,22 +136,19 @@ export function FloatingTimer() {
     })
   }, [timerStartedAt])
 
-  // 記録中はタブの題名に経過（終わりがあれば残り）を出す（PWA ではライブアクティビティを作れない代わり）。止めたら元の題名に戻す
-  const elapsedMinutes = Math.floor(elapsed / 60_000)
-  // 残りは分を切り上げる（残り 30 秒で「0:00」と出さない）。過ぎたら経過に戻す
-  const remainingMinutes = remaining !== null && remaining > 0 ? Math.ceil(remaining / 60_000) : null
+  // 記録中はタブの題名に経過（終わりがあれば残り）を出す（PWA ではライブアクティビティを作れない代わり）。止めたら元の題名に戻す。
+  // 書き方と刻みは下のバーと同じ（分:秒。#783: 分単位の「0:00」はバーの「00:29」と同じ形に見えて進まないように見えた）。過ぎたら経過に戻す
+  const tabTime = remaining !== null && remaining > 0 ? formatElapsed(remaining + 999) : formatElapsed(elapsed)
+  const counting = remaining !== null && remaining > 0
   const timerTitle = activeTimer?.taskTitle
   useEffect(() => {
     if (!timerTitle) return
     const base = document.title
-    document.title =
-      remainingMinutes !== null
-        ? `▶ ${t('floatingTimer.tabRemaining', { time: elapsedForTitle(remainingMinutes * 60_000) })} ${timerTitle}`
-        : `▶ ${elapsedForTitle(elapsedMinutes * 60_000)} ${timerTitle}`
+    document.title = counting ? `▶ ${t('floatingTimer.tabRemaining', { time: tabTime })} ${timerTitle}` : `▶ ${tabTime} ${timerTitle}`
     return () => {
       document.title = base
     }
-  }, [timerTitle, elapsedMinutes, remainingMinutes, t])
+  }, [timerTitle, tabTime, counting, t])
 
   if (!activeTimer) {
     return (
