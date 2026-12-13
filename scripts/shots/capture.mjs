@@ -832,6 +832,13 @@ const SCREENS = [
   },
   // ナビから色ラベルを開いた状態（「すべて」を色で絞る）。開いている色ラベルは保存しない値なので、種データではなくナビのラベルを押して開く
   { name: 'todo-label', view: 'all', mobileClick: OPEN_LISTS, click: LABEL_JOBHUNT },
+  // ナビのタグを開いた状態（「すべて」をそのタグで絞る。足した行にそのタグが付く）
+  {
+    name: 'todo-nav-tag',
+    view: 'all',
+    mobileClick: OPEN_LISTS,
+    click: 'button:has-text("レポート"):has(span:text-is("#")) >> visible=true',
+  },
   // 見出しの並び順のメニュー（スマホは下から出すシート）。色ラベル・いつかでも同じメニュー
   { name: 'todo-sort-menu', view: 'all', click: SORT_BUTTON },
   // 締切で集めるビューは、選んだことが無ければ締切順

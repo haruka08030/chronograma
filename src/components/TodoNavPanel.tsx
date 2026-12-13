@@ -16,7 +16,7 @@ import type { TaskList } from '../types/list'
 import { CartIcon, CloseIcon, EllipsisIcon, PencilIcon, PlusIcon, StarIcon } from './icons'
 import { ICON_PATHS } from '../lib/iconPaths'
 import { unplannedListIds } from '../lib/listKind'
-import { colorLabelText, NO_LABEL, todoColorLabels, unlabeledTodoCount, type TodoColorLabel } from '../lib/todoColorLabels'
+import { colorLabelText, NO_LABEL, todoColorLabels, todoNavTags, unlabeledTodoCount, type TodoColorLabel } from '../lib/todoColorLabels'
 import { labelDroppedTasks, moveDroppedTasks } from '../lib/navDrop'
 import { readDraggedTaskIds, useTaskNativeDragActive } from '../lib/useTimelineDrop'
 import { groupsBySection, sortModeOf } from '../lib/todoSurfaceView'
@@ -342,6 +342,29 @@ function NoLabelRow({ count, isSelected, onSelect }: { count: number; isSelected
   )
 }
 
+/** タグの行。ラベルの行と同じ形で、丸の代わりに # */
+function TagRow({ tag, count, isSelected, onSelect }: { tag: string; count: number; isSelected: boolean; onSelect: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-current={isSelected ? 'page' : undefined}
+      className={`flex w-full items-center gap-2 rounded-lg py-2 pl-3 pr-10 text-left text-sm transition-colors md:pr-7
+        ${
+          isSelected
+            ? 'bg-accent-50 font-medium text-accent-700 dark:bg-accent-500/10 dark:text-accent-300'
+            : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
+        }`}
+    >
+      <span aria-hidden className="flex h-4 w-4 shrink-0 items-center justify-center text-zinc-400 dark:text-zinc-500">
+        #
+      </span>
+      <span className="min-w-0 flex-1 truncate">{tag}</span>
+      <span className={`shrink-0 tabular-nums ${META_TEXT}`}>{count}</span>
+    </button>
+  )
+}
+
 /** リストの下に字下げして並べる行（セクション） */
 function SubNavRow({ label, selected, onClick }: { label: string; selected: boolean; onClick: () => void }) {
   return (
@@ -436,6 +459,12 @@ export function TodoNavContent({ onNavigate }: { onNavigate?: () => void }) {
     [tasks, excludedListIds, presets, categoryColors, draggingTask, filterColor],
   )
   const unlabeledCount = useMemo(() => unlabeledTodoCount(tasks, excludedListIds), [tasks, excludedListIds])
+  // ナビのタグ＝「すべて」をそのタグで絞ったもの（じょうごでタグを選ぶのと同じ）
+  const allTag = useTaskStore((s) => s.todoFilterByKey['view:all']?.tag ?? null)
+  const filterByTag = useTaskStore((s) => s.filterByTag)
+  const setTodoFilter = useTaskStore((s) => s.setTodoFilter)
+  const selectedTag = selectedView === 'all' && !filterColor ? allTag : null
+  const navTags = useMemo(() => todoNavTags(tasks, excludedListIds, selectedTag), [tasks, excludedListIds, selectedTag])
 
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState('')
@@ -496,9 +525,15 @@ export function TodoNavContent({ onNavigate }: { onNavigate?: () => void }) {
           key={v.id}
           view={v.id}
           icon={v.icon}
-          // 色ラベルを開いている間は「すべて」ではなくラベルの行を選択中にする
-          isSelected={selectedView === v.id && !(v.id === 'all' && filterColor)}
-          onSelect={() => handleNav(() => selectView(v.id))}
+          // 色ラベル・タグを開いている間は「すべて」ではなくラベル・タグの行を選択中にする
+          isSelected={selectedView === v.id && !(v.id === 'all' && (filterColor || selectedTag))}
+          onSelect={() =>
+            handleNav(() => {
+              selectView(v.id)
+              // 「すべて」はタグの絞りを外す（タグの行と別の行にする）
+              if (v.id === 'all') setTodoFilter({ tag: null })
+            })
+          }
         />
       ))}
 
@@ -530,6 +565,30 @@ export function TodoNavContent({ onNavigate }: { onNavigate?: () => void }) {
               onSelect={() => handleNav(() => selectColor(NO_LABEL))}
             />
           )}
+          <div className="mx-2 my-2 border-t border-zinc-200 dark:border-zinc-800" />
+        </>
+      )}
+
+      {/* To-Do にタグを付けたときだけ出す。押すと「すべて」をそのタグで絞り、そこで足した行にはそのタグが付く */}
+      {navTags.length > 0 && (
+        <>
+          <SectionLabel as="div" className="px-3 pb-1 pt-1">
+            {t('sidebar.tags')}
+          </SectionLabel>
+          {navTags.map(({ tag, count }) => (
+            <TagRow
+              key={tag}
+              tag={tag}
+              count={count}
+              isSelected={selectedTag === tag}
+              onSelect={() =>
+                handleNav(() => {
+                  selectView('all')
+                  filterByTag(tag)
+                })
+              }
+            />
+          ))}
           <div className="mx-2 my-2 border-t border-zinc-200 dark:border-zinc-800" />
         </>
       )}

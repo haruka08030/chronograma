@@ -151,6 +151,7 @@ export default {
     daysAgo: '{{count}} 日前',
   },
   sidebar: {
+    tags: 'タグ',
     brand: 'Chronograma',
     todo: 'To‑Do',
     listPlaceholder: 'リスト名',

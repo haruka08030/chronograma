@@ -75,7 +75,10 @@ export function buildSeedState({ theme = 'light', now = new Date(), instant = no
 
   const tasks = [
     // 期限切れ（赤）と今日（オレンジ）が並ぶように置く
-    task({ id: 's1', title: '統計学レポート 提出', dueDate: yesterday, priority: 'high', order: 0, color: '#33B679' }, instant),
+    task(
+      { id: 's1', title: '統計学レポート 提出', dueDate: yesterday, priority: 'high', order: 0, color: '#33B679', tags: ['レポート'] },
+      instant,
+    ),
     // メモ（長い URL を短く出すか、編集で欄が伸びるか）
     task(
       {
@@ -104,7 +107,7 @@ export function buildSeedState({ theme = 'light', now = new Date(), instant = no
       instant,
     ),
     task({ id: 's4', title: 'TOEIC 申し込み', dueDate: inTwoDays, order: 3, color: '#F6BF26' }, instant),
-    task({ id: 's5', title: '研究室のゼミ資料を読む', order: 4 }, instant),
+    task({ id: 's5', title: '研究室のゼミ資料を読む', order: 4, tags: ['ゼミ'] }, instant),
     // 予定（タイムラインに出る薄い枠）
     task(
       {
@@ -386,7 +389,7 @@ export function buildSeedState({ theme = 'light', now = new Date(), instant = no
       instant,
     ),
     // やり残し（前の日に置いて終わっていない。今日の計画の「やり残し N 件」に出る）
-    task({ id: 's19', title: '参考文献を集める', scheduledDate: yesterday, order: 14, carriedDays: 2 }, instant),
+    task({ id: 's19', title: '参考文献を集める', scheduledDate: yesterday, order: 14, carriedDays: 2, tags: ['レポート'] }, instant),
     // 先週より前・前の月の記録（月のふりかえりの日のマスと、前の月との差が見えるように。#304）
     ...[
       [-5, '企業研究', '13:00', '15:30', '就活'],

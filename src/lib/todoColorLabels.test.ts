@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Task } from '../types/task'
 import { recordLabelKey, recordLabelKeyHex } from './logCategoryColors'
-import { colorLabelEditRows, colorLabelText, recordLabelKeyText, todoColorLabels } from './todoColorLabels'
+import { colorLabelEditRows, colorLabelText, recordLabelKeyText, todoColorLabels, todoNavTags } from './todoColorLabels'
 import { TASK_DEFAULTS } from './taskDefaults'
 
 function task(over: Partial<Task>): Task {
@@ -150,5 +150,25 @@ describe('colorLabelEditRows（ナビの色ラベルのカード）', () => {
 
   it('削除はその色のラベルの行を外す', () => {
     expect(colorLabelEditRows('#D50000', null, presets, colors)).toEqual([{ from: '勉強', name: '勉強', color: 'sage' }])
+  })
+})
+
+describe('todoNavTags', () => {
+  it('未完了のルートの To-Do のタグを名前順に件数つきで、除くリスト・完了・サブタスクは数えない', () => {
+    const tasks = [
+      task({ tags: ['レポート', 'ゼミ'] }),
+      task({ tags: ['ゼミ', 'ゼミ'] }),
+      task({ tags: ['ゼミ'], completed: true }),
+      task({ tags: ['バイト'], parentId: 'p' }),
+      task({ tags: ['買う'], listId: 'shop' }),
+    ]
+    expect(todoNavTags(tasks, new Set(['shop']))).toEqual([
+      { tag: 'ゼミ', count: 2 },
+      { tag: 'レポート', count: 1 },
+    ])
+  })
+
+  it('開いているタグは 0 件でも残す', () => {
+    expect(todoNavTags([task({ tags: ['a'], completed: true })], new Set(), 'a')).toEqual([{ tag: 'a', count: 0 }])
   })
 })

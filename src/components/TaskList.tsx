@@ -92,13 +92,17 @@ export function TaskList({
   const categoryColors = useTaskStore((s) => s.logCategoryColors)
   // ナビから色ラベルを開いたとき（「すべて」を色で絞る）はラベル名を見出しにする
   const colorView = selectedView === 'all' && filterColor !== null
+  // ナビのタグ（「すべて」をタグで絞る）は「#タグ」を見出しにする
+  const tagView = selectedView === 'all' && filterColor === null && todoFilter.tag !== null
   const title = colorView
     ? colorLabelText(filterColor, presets, categoryColors, t)
-    : selectedView
-      ? t(`sidebar.views.${selectedView}`)
-      : currentList
-        ? displayListName(currentList.id, currentList.name)
-        : t('taskList.defaultTitle')
+    : tagView
+      ? `#${todoFilter.tag}`
+      : selectedView
+        ? t(`sidebar.views.${selectedView}`)
+        : currentList
+          ? displayListName(currentList.id, currentList.name)
+          : t('taskList.defaultTitle')
 
   const selectedList = selectedListId ? (lists.find((l) => l.id === selectedListId) ?? null) : null
 

@@ -165,6 +165,7 @@ export default {
     daysAgo: '{{count}} d ago',
   },
   sidebar: {
+    tags: 'Tags',
     brand: 'Chronograma',
     todo: 'To‑Do',
     listPlaceholder: 'List name',
