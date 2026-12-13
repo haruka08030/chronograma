@@ -450,6 +450,8 @@ const SCREENS = [
   { name: 'sleep-row-narrow', view: 'planner', at: '22:30', mobileOnly: true, mobileWidth: 320 },
   { name: 'sleep-row-en', view: 'planner', at: '22:30', lang: 'en' },
   // 浮いているタイマーの「あと何分」（#290）: 残り時間・長さを選ぶ並び・時間を過ぎた（`timer` は撮る瞬間からの分で動いているタイマーを置く）
+  // 行の ▶ で記録しているとき、行の同じ場所は ■（#772）、スマホの一番上の行は「記録中」（#776）
+  { name: 'planner-recording-row', view: 'planner', timer: { title: 'ES 書く（第一志望）', taskId: 's2', startedAgo: 8 } },
   { name: 'timer-remaining', view: 'planner', timer: { title: 'レポート', tags: ['課題'], startedAgo: 12.4, endsIn: 12.6 } },
   {
     name: 'timer-length-menu',
@@ -2011,12 +2013,12 @@ async function main() {
           }
           if (screen.timer) {
             const ms = instant.getTime()
-            const { title, tags = [], startedAgo, endsIn } = screen.timer
+            const { title, tags = [], startedAgo, endsIn, taskId = null } = screen.timer
             seed.state.activeTimer = {
               taskTitle: title,
               startedAt: new Date(ms - startedAgo * 60_000).toISOString(),
               tags,
-              taskId: null,
+              taskId,
               color: null,
               ...(endsIn != null ? { endsAt: new Date(ms + endsIn * 60_000).toISOString() } : {}),
             }

@@ -266,6 +266,7 @@ export default {
     overdueHeading: '締切切れ {{count}} 件',
     nowRow: '今',
     nextRow: '次',
+    recordingRow: '記録中',
     nowNextAria: '今・次の予定',
     moreOverdue: '他 {{count}} 件',
     allDone: '予定していたことはすべて終わりました。',

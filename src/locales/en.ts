@@ -282,6 +282,7 @@ export default {
     overdueHeading: 'Overdue ({{count}})',
     nowRow: 'Now',
     nextRow: 'Next',
+    recordingRow: 'Recording',
     nowNextAria: 'Now and next',
     moreOverdue: '{{count}} more',
     allDone: 'Everything you planned is done.',
