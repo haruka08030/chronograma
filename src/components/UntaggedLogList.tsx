@@ -62,6 +62,7 @@ export function UntaggedLogList({
               color={log.color}
               onChange={(v) => updateTask(log.id, { category: v.tags[0] ?? null, color: v.color })}
               compact
+              withChips
             />
           </li>
         ))}

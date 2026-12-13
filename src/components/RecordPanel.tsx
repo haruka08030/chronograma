@@ -354,7 +354,7 @@ export function RecordPanel({ dateKey, viewingToday, reviewing }: { dateKey: str
               ))}
             </div>
           )}
-          <TimeLogTagField value={category} color={color} onChange={setLabel} compact />
+          <TimeLogTagField value={category} color={color} onChange={setLabel} compact withChips />
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" onClick={close} className={buttonClass({ variant: 'ghost', size: 'sm' })}>
               {t('common.cancel')}

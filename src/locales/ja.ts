@@ -644,6 +644,7 @@ export default {
     thisMonthNone: '今月が行きやすい月のものはありません',
   },
   labels: {
+    otherLabels: 'ほかのラベル',
     title: 'ラベル',
     placeholder: 'ラベルを追加',
     add: 'ラベルを追加',

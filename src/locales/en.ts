@@ -670,6 +670,7 @@ export default {
     thisMonthNone: 'Nothing has this month as a best month',
   },
   labels: {
+    otherLabels: 'Other labels',
     title: 'Labels',
     placeholder: 'Add a label',
     add: 'Add a label',

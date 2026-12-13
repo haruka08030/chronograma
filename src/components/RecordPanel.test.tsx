@@ -1,3 +1,4 @@
+import { currentLabelText } from '../test/labelPicker'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../i18n/config'
@@ -65,7 +66,7 @@ describe('記録の名前の候補', () => {
     fireEvent.change(input, { target: { value: 'st' } })
     fireEvent.click(screen.getByRole('option', { name: /STAT 勉強/ }))
     expect(input).toHaveValue('STAT 勉強')
-    expect(screen.getByRole('button', { name: '色とラベル' })).toHaveTextContent('課題')
+    expect(currentLabelText(document.body, '色とラベル')).toContain('課題')
     fireEvent.click(screen.getByRole('button', { name: '記録する' }))
     expect(useTaskStore.getState().tasks.at(-1)).toMatchObject({
       title: 'STAT 勉強',
@@ -83,11 +84,22 @@ describe('記録の名前の候補', () => {
     expect(options[1]).toHaveTextContent('カフェ')
     fireEvent.change(input, { target: { value: 'STAT HW' } })
     const picker = screen.getByRole('button', { name: '色とラベル' })
-    expect(picker).toHaveTextContent('課題')
+    expect(currentLabelText(document.body, '色とラベル')).toContain('課題')
     fireEvent.click(picker)
     fireEvent.click(screen.getByRole('radio', { name: /^バイト（/ }))
     fireEvent.change(input, { target: { value: 'STAT HW2' } })
-    expect(picker).toHaveTextContent('バイト')
+    expect(currentLabelText(document.body, '色とラベル')).toContain('バイト')
+  })
+
+  it('よく使うラベルはチップを 1 回押せば選べ、もう一度押すと外れる（#750）', () => {
+    const input = openLater()
+    fireEvent.change(input, { target: { value: '散歩' } })
+    const chip = screen.getByRole('button', { name: 'バイト', pressed: false })
+    fireEvent.click(chip)
+    expect(screen.getByRole('button', { name: 'バイト', pressed: true })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '色とラベル' })).toHaveTextContent('ほかのラベル')
+    fireEvent.click(screen.getByRole('button', { name: '記録する' }))
+    expect(useTaskStore.getState().tasks.at(-1)).toMatchObject({ title: '散歩', category: 'バイト' })
   })
 
   it('ラベルは色の一覧で選ぶ。候補は設定のラベルだけ（記録にだけ残る古いラベルは出さない）、名前の無い色は色だけ付く', () => {

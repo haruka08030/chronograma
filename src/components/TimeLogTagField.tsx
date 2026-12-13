@@ -1,3 +1,4 @@
+import { useFrequentLabelChips } from '../hooks/useFrequentLabelChips'
 import { useLogLabelChoice } from '../hooks/useLogLabelChoice'
 import { NEUTRAL_HEX } from '../lib/googleColors'
 import type { LogLabel } from '../lib/logCategoryColors'
@@ -13,6 +14,7 @@ export function TimeLogTagField({
   color = null,
   onChange,
   compact,
+  withChips = false,
 }: {
   /** 分類（ラベル名）。無ければ '' */
   value: string
@@ -20,8 +22,12 @@ export function TimeLogTagField({
   color?: string | null
   onChange: (v: LogLabel) => void
   compact?: boolean
+  /** 記録のラベル: よく使うラベルのチップを前に並べる（#750） */
+  withChips?: boolean
 }) {
   const label = useLogLabelChoice(value, color, onChange)
+  // よく使うラベルは 1 回押しで（#750）。残りは「ほかのラベル ▾」の一覧から
+  const chips = useFrequentLabelChips()
   return (
     <ColorLabelSelect
       current={label.current}
@@ -30,6 +36,7 @@ export function TimeLogTagField({
       defaultLabel={label.defaultLabel}
       defaultHex={NEUTRAL_HEX}
       compact={compact}
+      chips={withChips ? chips : undefined}
     />
   )
 }

@@ -519,7 +519,7 @@ export function QuickCreatePopover({
       </div>
       {asLog ? (
         <div className="mt-3">
-          <TimeLogTagField value={category} color={color} onChange={setLabel} compact />
+          <TimeLogTagField value={category} color={color} onChange={setLabel} compact withChips />
         </div>
       ) : (
         <label className="mt-2 flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">

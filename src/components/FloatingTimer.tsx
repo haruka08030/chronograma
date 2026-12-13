@@ -1,5 +1,6 @@
 import { useCallback, useState, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { TimeLogTagField } from './TimeLogTagField'
 import { useTaskStore } from '../store/taskStore'
 import type { Task } from '../types/task'
 import { appTimeZone, instantFromWall, toAppWall } from '../lib/timeZone'
@@ -11,7 +12,7 @@ import { useDateFormat } from '../hooks/useDateFormat'
 import { DateField } from './DateField'
 import { TimeInput } from './TimeInput'
 import { ClockIcon, CloseIcon, StopIcon } from './icons'
-import { categoryHex, colorVars } from '../lib/logCategoryColors'
+import { colorVars } from '../lib/logCategoryColors'
 import { frequentLogLabels } from '../lib/timeLogTags'
 import { chipClass } from './ui/chipClass'
 import { fieldClass } from './ui/fieldClass'
@@ -426,18 +427,20 @@ function LabelPrompt() {
   // 出していない間はタスクの変更で描き直さない（#266）
   const tasks = useTaskStore((s) => (logId ? s.tasks : NO_TASKS))
   const presets = useTaskStore((s) => s.timeLogTagPresets)
-  const colors = useTaskStore((s) => s.logCategoryColors)
   const updateTask = useTaskStore((s) => s.updateTask)
   const dismiss = useTaskStore((s) => s.dismissLabelPrompt)
   const shownAt = useRef(0)
   const labels = useMemo(() => (logId ? frequentLogLabels(presets, tasks, LABEL_PROMPT_CHIPS) : []), [logId, presets, tasks])
 
+  // 触ったら（ほかのラベルの一覧を開いたなど）勝手に閉じない
+  const [heldFor, setHeldFor] = useState<string | null>(null)
+  const held = heldFor !== null && heldFor === logId
   useEffect(() => {
-    if (!logId) return
+    if (!logId || held) return
     shownAt.current = Date.now()
     const id = setTimeout(dismiss, 8_000)
     return () => clearTimeout(id)
-  }, [logId, dismiss])
+  }, [logId, dismiss, held])
 
   if (!log || log.category || log.color || labels.length === 0) return null
 
@@ -461,24 +464,19 @@ function LabelPrompt() {
           <CloseIcon className="h-4 w-4" />
         </button>
       </div>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {labels.map((name) => (
-          <button
-            key={name}
-            type="button"
-            onClick={() => {
-              if (Date.now() - shownAt.current < COMPLETE_PROMPT_ARM_MS) return
-              updateTask(log.id, { category: name })
-              dismiss()
-            }}
-            className={chipClass({ variant: 'outline', size: 'md' }, 'min-h-9 md:min-h-7')}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <span className="gc-dot h-1.5 w-1.5 rounded-full" style={colorVars(categoryHex(name, colors))} aria-hidden />
-              {name}
-            </span>
-          </button>
-        ))}
+      {/* よく使うラベルは 1 回押しで、残りは「ほかのラベル ▾」（どの場面でも同じ選び方、#750）。一覧を開いたら閉じるのを待つ */}
+      <div className="mt-2" onPointerDown={() => setHeldFor(logId)}>
+        <TimeLogTagField
+          value=""
+          color={null}
+          withChips
+          compact
+          onChange={(v) => {
+            if (Date.now() - shownAt.current < COMPLETE_PROMPT_ARM_MS) return
+            updateTask(log.id, { category: v.tags[0] ?? null, color: v.color })
+            dismiss()
+          }}
+        />
       </div>
     </div>
   )

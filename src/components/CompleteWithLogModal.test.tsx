@@ -1,3 +1,4 @@
+import { currentLabelText } from '../test/labelPicker'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useTaskStore } from '../store/taskStore'
@@ -30,7 +31,8 @@ describe('記録する（CompleteWithLogModal）', () => {
     useTaskStore.getState().openRecordPrompt('late')
     render(<RecordPromptHost />)
 
-    expect(await screen.findByRole('button', { name: 'Color and label' })).toHaveTextContent('授業')
+    await screen.findByRole('button', { name: 'Color and label' })
+    expect(currentLabelText(document.body, 'Color and label')).toContain('授業')
     expect(screen.getByText('until next day')).toBeInTheDocument()
     // 日付の欄は出さない
     expect(screen.queryByRole('button', { name: /Start date|End date/ })).toBeNull()

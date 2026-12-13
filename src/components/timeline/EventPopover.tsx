@@ -306,7 +306,7 @@ function EventPopoverBody({
       {(isLog || task.series) && (
         <div className="space-y-2 border-t border-zinc-100 px-4 py-3 dark:border-zinc-700">
           <SeriesScopeField task={task} />
-          {isLog && <ColorLabelPicker task={task} compact label={t('labels.pickerAria')} />}
+          {isLog && <ColorLabelPicker task={task} compact withChips label={t('labels.pickerAria')} />}
         </div>
       )}
 
