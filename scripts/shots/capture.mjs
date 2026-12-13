@@ -871,6 +871,15 @@ const SCREENS = [
     click: 'button[aria-label^="ラベル「"] >> visible=true >> nth=1',
   },
   { name: 'calendar', view: 'calendar' },
+  // 予定の長押し（右クリック）のメニューの「時刻」を開いたところ（#744）
+  {
+    name: 'calendar-block-menu-time',
+    view: 'calendar',
+    steps: [
+      { rightClick: '[data-block-id="s6"] >> visible=true', longPress: '[data-block-id="s6"] >> visible=true' },
+      { click: '[role=menuitem]:has-text("時刻")' },
+    ],
+  },
   // タイムラインの右下の ＋ と、作成カードのよく入れる予定のチップ（#743）
   {
     name: 'calendar-create-plus',

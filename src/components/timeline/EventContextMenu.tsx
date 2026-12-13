@@ -13,6 +13,9 @@ import { ActionMenu, type ActionEntry } from '../ui/ActionMenu'
 import { CheckIcon, ClockIcon, DuplicateIcon, OpenPanelIcon, PencilIcon, PlayIcon, TrashIcon } from '../icons'
 import { useScheduleEntry } from '../../hooks/useScheduleEntry'
 import { deleteTaskAsking } from '../../lib/seriesScope'
+import { useTaskTimes } from '../detail/useTaskTimes'
+import { TimeRangeFields } from '../TimeRangeFields'
+import { timeRange } from '../../lib/timeRange'
 
 const ICON = 'h-4 w-4 flex-shrink-0'
 
@@ -76,6 +79,34 @@ function TaskEventMenuBody({
   const { canLogAsPlanned, ended } = planTiming(task)
   // 予定は行のメニューと同じ「予定日」で別の日へ（時刻はそのまま）
   const scheduleEntry = useScheduleEntry([task.id], (fn) => fn, ICON)
+  // 時刻（始まり・終わり）をメニューの中で直す（カードと同じ欄。スマホの長押しから 1 回開けば直せる、#744）
+  const { tv, updateTimes } = useTaskTimes(task)
+  const timeEntry: ActionEntry[] =
+    !isLog && tv.startTime && tv.endTime
+      ? [
+          {
+            kind: 'sub',
+            id: 'time',
+            label: t('eventCard.time'),
+            hint: timeRange(tv.startTime, tv.endTime),
+            icon: <ClockIcon className={ICON} />,
+            leaves: [],
+            width: 'md',
+            extra: () => (
+              <div className="px-3 py-2">
+                <TimeRangeFields
+                  kind="plan"
+                  required
+                  startTime={tv.startTime!}
+                  endTime={tv.endTime!}
+                  // カードと同じく、始まりを直すと長さを保って終わりもずらす
+                  onChange={(next) => updateTimes(next.startTime !== tv.startTime ? next : { endTime: next.endTime })}
+                />
+              </div>
+            ),
+          },
+        ]
+      : []
 
   const entries: ActionEntry[] = [
     {
@@ -103,6 +134,7 @@ function TaskEventMenuBody({
         />
       ),
     },
+    ...timeEntry,
     ...(isLog ? [] : [scheduleEntry]),
     ...(isLog
       ? []
@@ -184,7 +216,9 @@ function TaskEventMenuBody({
     },
   ]
   const shown = brief
-    ? entries.filter((e) => e.id === 'toggle' || e.id === 'duplicate').map((e) => (e.kind === 'leaf' ? { ...e, divider: false } : e))
+    ? entries
+        .filter((e) => e.id === 'time' || e.id === 'toggle' || e.id === 'duplicate')
+        .map((e) => (e.kind === 'leaf' ? { ...e, divider: false } : e))
     : entries
   if (shown.length === 0) return null
   return <ActionMenu x={x} y={y} header={task.title || t('taskMenu.one')} entries={shown} onClose={onClose} searchable={false} />

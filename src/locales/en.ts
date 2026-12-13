@@ -740,6 +740,7 @@ export default {
     hint: 'The course is picked from the event name. If it’s wrong, pick another on the right.',
   },
   eventCard: {
+    time: 'Time',
     openPlan: 'Open plan {{range}}',
     more: 'More options',
     google: 'Google Calendar',

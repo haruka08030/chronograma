@@ -713,6 +713,7 @@ export default {
     hint: '予定の名前で科目を選んでいます。違うときは右で選び直します。',
   },
   eventCard: {
+    time: '時刻',
     openPlan: '予定 {{range}} を開く',
     more: 'その他の操作',
     google: 'Google カレンダー',

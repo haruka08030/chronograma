@@ -103,7 +103,27 @@ describe('タイムラインの右クリック（brief）: 完了 / 未完了・
     })
     const menu = render(<TaskEventMenu x={0} y={0} brief taskId="z" onClose={() => {}} onOpenDetail={() => {}} />)
     const items = (await menu.findAllByRole('menuitem')).map((el) => el.textContent)
-    expect(items).toEqual(['Mark done', 'Duplicate'])
+    expect(items[0]).toMatch(/^Time/)
+    expect(items.slice(1)).toEqual(['Mark done', 'Duplicate'])
+  })
+
+  it('「時刻」を開くとその場で始まりを直せ、長さを保って終わりもずれる（#744）', async () => {
+    const { TaskEventMenu } = await import('./EventContextMenu')
+    useTaskStore.setState({
+      tasks: [
+        {
+          ...makeTask({ title: 'ゼミ', listId: INBOX_LIST_ID, scheduledDate: '2099-10-07', startTime: '15:00', endTime: '16:30' }, 0),
+          id: 'z',
+          kind: 'event',
+        },
+      ],
+    })
+    const menu = render(<TaskEventMenu x={0} y={0} brief taskId="z" onClose={() => {}} onOpenDetail={() => {}} />)
+    fireEvent.click((await menu.findAllByRole('menuitem'))[0]!)
+    const start = (await menu.findAllByRole('combobox'))[0]!
+    fireEvent.change(start, { target: { value: '16:00' } })
+    fireEvent.keyDown(start, { key: 'Enter' })
+    expect(useTaskStore.getState().tasks.find((x) => x.id === 'z')).toMatchObject({ startTime: '16:00', endTime: '17:30' })
   })
 })
 
