@@ -281,10 +281,11 @@ export const WeekDayColumn = memo(function WeekDayColumn({
     }
     const [ps, pe] = span(m.planned)
     const [rs, re] = span(recSeg)
-    return [
+    const rests: [number, number][] = [
       [ps, Math.min(pe, rs)],
       [Math.max(ps, re), pe],
     ]
+    return rests
       .filter(([a, b]) => b - a >= 15)
       .map(([a, b], i) => ({
         id: `planrest-${m.planId}-${i}`,
