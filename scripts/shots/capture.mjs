@@ -1470,6 +1470,15 @@ const SCREENS = [
   // 統計の睡眠は要約だけ（押すと睡眠のページ）
   { name: 'stats-sleep', view: 'stats', insightHistory: true, scrollTo: 'button[aria-label="睡眠のページを開く"]' },
   { name: 'settings', view: 'settings' },
+  // 通知に追加機能（期限の日・欠席の上限が近い授業）の行（#761）
+  {
+    name: 'settings-addon-notify',
+    view: 'settings',
+    desktopOnly: true,
+    notificationsGranted: true,
+    state: { addons: { enabled: { dues: true, school: true }, dues: [], googleSkip: [], absenceCourses: [], school: null } },
+    scrollTo: '#settings-rhythm',
+  },
   // 設定の「予定」（既定の予定の長さ・1 時間の高さ）
   { name: 'settings-planning', view: 'settings', scrollTo: '#settings-planning' },
   // 設定の一番下の「お問い合わせ・フィードバック」を開いたところ（ログインしていない人。Supabase の設定（.env）があるビルドでだけ出る）

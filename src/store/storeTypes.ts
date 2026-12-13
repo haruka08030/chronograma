@@ -17,7 +17,7 @@ import type { SkippedEvent } from '../lib/skippedEvents'
 import type { MyEventTime, TimeSpan } from '../lib/myEventTimes'
 import type { Timetable } from '../lib/timetable'
 import type { School } from '../lib/schoolTerms'
-import type { AddonId, Addons } from '../lib/addons'
+import type { AddonId, AddonNotifyId, Addons } from '../lib/addons'
 import type { SleepTimer } from '../lib/sleepTimer'
 import type { DueItem } from '../lib/dues'
 import type { SeriesRule, SeriesScope } from '../lib/eventSeries'
@@ -555,6 +555,8 @@ export interface TaskState {
   setSleepPlanDay: (wakeDateKey: string, plan: SleepPlan | null | undefined, label?: ToastText) => void
   /** 追加機能をオン・オフする */
   setAddonOn: (id: AddonId, on: boolean) => void
+  /** 追加機能の通知のオン・オフ（#761。期限の日・欠席の上限が近い授業） */
+  setAddonNotify: (id: AddonNotifyId, on: boolean) => void
   /** 引き落とし・期限の日を足す・直す（同じ id があれば置き換える、#454） */
   saveDue: (item: DueItem) => void
   /** 引き落とし・期限の日を消す */

@@ -3,18 +3,8 @@ import { classTags, courseAssignments, courseKey, eventCourse, type CourseLink }
 import { parseCanvasTaskId } from './canvasIds'
 import { normalizeAbsenceCourses, type Attendance } from './absenceCourses'
 import { merge3, merge3Record, merge3Set, type Side } from './settingMerge'
-import {
-  ABSENCE_CLASS_MAX,
-  ABSENCE_DATES_MAX,
-  ABSENCE_LIMIT_MAX,
-  TIMETABLE_WEEKDAYS,
-  periodIndexOf,
-  suggestTerm,
-  type Timetable,
-  type TimetablePeriod,
-} from './timetable'
-import { isoWeekday } from './recurrence'
-import { fromDateKey } from './dateKey'
+import { ABSENCE_CLASS_MAX, ABSENCE_DATES_MAX, ABSENCE_LIMIT_MAX, suggestTerm, type Timetable, type TimetablePeriod } from './timetable'
+import { attendanceOf, isClassEvent } from '../../supabase/functions/_shared/classAttendance.ts'
 
 /**
  * 学校の学期と授業（#622、追加機能「学校」）。学期を箱にして、その中に授業を置き、授業ごとに欠席と課題を持つ。
@@ -320,15 +310,18 @@ export function withRemovedCourse(school: School, termId: string, title: string,
  * 欠席を数えるのはこの回だけ（毎週のほかの予定、1 回だけの予定は数えない）
  */
 export function isClassTask(t: Task, periods: readonly TimetablePeriod[], school: School, term?: Term | null): boolean {
-  if (!isEventTask(t) || !t.series || t.deletedAt || !t.scheduledDate || !t.startTime) return false
-  const at = termOn(school, t.scheduledDate)
-  if (!at || (term && at.id !== term.id)) return false
-  const key = courseKey(t.title)
-  if (key && at.courses.some((c) => courseKey(c) === key)) return true
-  const weekday = isoWeekday(fromDateKey(t.scheduledDate))
-  if (!(TIMETABLE_WEEKDAYS as readonly number[]).includes(weekday)) return false
-  return periodIndexOf(periods, t.startTime) >= 0
+  if (!isEventTask(t) || !t.series || t.deletedAt) return false
+  // 数え方は通知（欠席の上限が近い授業、#761）と同じ `_shared/classAttendance.ts`
+  return isClassEvent(classFields(t), periods, school.terms, term?.id)
 }
+
+/** 出欠を数える予定の項目 */
+const classFields = (t: Task) => ({
+  title: t.title,
+  scheduledDate: t.scheduledDate,
+  startTime: t.startTime,
+  seriesId: t.series?.id ?? null,
+})
 
 /** 授業の時間（#518）。その名前の毎週の予定 1 つ分。時刻は今日から後の最初の回のもの */
 export type CourseSlot = {
@@ -383,14 +376,8 @@ export function courseAttendance(
   term: Term,
   title: string,
 ): ClassAttendance {
-  const key = courseKey(title)
-  const classes = tasks.filter((t) => isClassTask(t, periods, school, term))
-  const seriesIds = new Set(classes.filter((t) => courseKey(t.title) === key).map((t) => t.series!.id))
-  const total = classes.filter((t) => seriesIds.has(t.series!.id)).length
-  const absent = term.absences[key]?.length ?? 0
-  const set = term.absenceLimits[key]
-  const limit = set ?? (total > 0 ? Math.floor(total / 3) : null)
-  return { total, absent, limit, limitSet: set !== undefined, remaining: limit === null ? null : limit - absent }
+  const classes = tasks.filter((t) => isClassTask(t, periods, school, term)).map(classFields)
+  return attendanceOf(classes, term, title)
 }
 
 /* ---------- 学期の授業の一覧 ---------- */

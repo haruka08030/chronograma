@@ -982,6 +982,12 @@ export default {
     language: 'Language',
     shortcuts: 'Keyboard shortcuts',
     shortcutsOpen: 'Show list (?)',
+    addonNotifyNoTime: 'Turn on the morning summary or deadline reminders to receive this',
+    duesNotify: 'Due dates (add-on)',
+    duesNotifyHint:
+      'At the morning summary time, from the number of days you set for each. If the summary is off, at 8:00 when deadline reminders are on',
+    absenceNotify: 'Classes near the absence limit (add-on)',
+    absenceNotifyHint: 'On the morning of that class, when one more absence reaches the limit or you are past it. Same time as due dates',
     dueNotifications: 'Before due dates (8 pm the day before, 3 h before if timed)',
     appTitle: 'App',
     privacyPolicy: 'Privacy Policy',

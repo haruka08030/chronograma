@@ -128,7 +128,7 @@
 | 場所 | 役割 |
 | --- | --- |
 | `supabase/migrations/` | スキーマの正本（番号順、一覧は `README.md`） |
-| `supabase/functions/` | Edge Function: `daily-reminders`（Web Push の送信、`schedule.ts`・`batch.ts`・`dues.ts`・`wrapUp.ts`・`payload.ts`）・`google-calendar`・`notion`・`canvas`（Canvas・Moodle、`moodle.ts`・`feedUrl.ts`・`ical.ts`・`body.ts`）・`account`（アカウントの削除）・`agent`（AI などが個人用アクセストークンで To-Do・いつかを読み書きする API。中身は `handler.ts`、トークンは `tokens.ts`、使い方は `README.md`）。共有は `_shared/`（`reauth.ts`（最近ログインしたか。`account`・`agent`）・`taskRow.ts`（To-Do の行の形・並びの位置・持ち越しの日数・移した予定の控え。アプリと共有）・`somedaySteps.ts`（夢の一歩と進み具合。アプリと共有）・`secretBox.ts`・`rateLimit.ts`・`tokenSweep.ts`・`pushEndpoint.ts`・`dayResult.ts`・`habitTiming.ts`・`pinnedFetch.ts`・`cors.ts`・`http.ts`）。Deno の設定は `deno.json`・`deno.lock` |
+| `supabase/functions/` | Edge Function: `daily-reminders`（Web Push の送信、`schedule.ts`・`batch.ts`・`dues.ts`・`wrapUp.ts`・`payload.ts`）・`google-calendar`・`notion`・`canvas`（Canvas・Moodle、`moodle.ts`・`feedUrl.ts`・`ical.ts`・`body.ts`）・`account`（アカウントの削除）・`agent`（AI などが個人用アクセストークンで To-Do・いつかを読み書きする API。中身は `handler.ts`、トークンは `tokens.ts`、使い方は `README.md`）。共有は `_shared/`（`reauth.ts`（最近ログインしたか。`account`・`agent`）・`taskRow.ts`（To-Do の行の形・並びの位置・持ち越しの日数・移した予定の控え。アプリと共有）・`somedaySteps.ts`（夢の一歩と進み具合。アプリと共有）・`classAttendance.ts`（授業の出欠の数え方と欠席の上限が近い授業の知らせ。アプリと共有）・`secretBox.ts`・`rateLimit.ts`・`tokenSweep.ts`・`pushEndpoint.ts`・`dayResult.ts`・`habitTiming.ts`・`pinnedFetch.ts`・`cors.ts`・`http.ts`）。Deno の設定は `deno.json`・`deno.lock` |
 | `supabase/tests/` | pgTAP の DB テスト |
 | `supabase/metrics/` | 運用で見る SQL（`health.sql`・`usage.sql`・`versions.sql`） |
 | `scripts/` | `build/startup-size.mjs`（起動時に読む JS の上限）・`lint/unchecked-index.mjs`・`og/render.mjs`（OGP 画像）・`shots/`（画面の撮影、`README.md`） |

@@ -50,7 +50,18 @@ export type Addons = {
    * 無いカレンダーは Google のチェックのまま。無いのは変えていない・前の版のアプリが送った値
    */
   googleCalendars?: CalendarVisibility
+  /**
+   * 追加機能の通知のオン・オフ（#761。期限の日・欠席の上限が近い授業）。無い機能は既定のオン（`isAddonNotifyOn`）。
+   * 通知（`daily-reminders`）もこの値を読む。無いのはまだ変えていない・前の版のアプリが送った値
+   */
+  notify?: Partial<Record<AddonNotifyId, boolean>>
 }
+
+/** 追加機能の通知（期限の日・欠席の上限が近い授業） */
+export type AddonNotifyId = 'dues' | 'absence'
+
+/** その追加機能の通知がオンか（決めていなければオン） */
+export const isAddonNotifyOn = (addons: Pick<Addons, 'notify'>, id: AddonNotifyId) => addons.notify?.[id] !== false
 
 export const DEFAULT_ADDONS: Addons = { enabled: {}, dues: [], googleSkip: [], absenceCourses: [], school: null }
 
@@ -84,7 +95,18 @@ export function normalizeAddons(raw: unknown): Addons {
     ...('sleepSchedule' in x ? { sleepSchedule: normalizeSleepSchedule(x.sleepSchedule) } : {}),
     ...('sleepDays' in x ? { sleepDays: normalizeSleepDays(x.sleepDays) } : {}),
     ...('googleCalendars' in x ? { googleCalendars: normalizeCalendarVisibility(x.googleCalendars) } : {}),
+    ...('notify' in x ? { notify: normalizeNotify(x.notify) } : {}),
   }
+}
+
+function normalizeNotify(raw: unknown): Partial<Record<AddonNotifyId, boolean>> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const out: Partial<Record<AddonNotifyId, boolean>> = {}
+  for (const id of ['dues', 'absence'] as const) {
+    const v = (raw as Record<string, unknown>)[id]
+    if (typeof v === 'boolean') out[id] = v
+  }
+  return out
 }
 
 /** 同期で送る値: 追加機能の設定に Google の予定に付けた色を入れる（無くても空で入れる。全部外したことも届ける） */

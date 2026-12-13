@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { Task } from '../types/task'
 import { TASK_DEFAULTS } from './taskDefaults'
-import { DEFAULT_ADDONS, addonsWithEventColors, isAddonOn, mergeAddons, normalizeAddons, splitEventColors, withAddonOn } from './addons'
+import {
+  DEFAULT_ADDONS,
+  addonsWithEventColors,
+  isAddonNotifyOn,
+  isAddonOn,
+  mergeAddons,
+  normalizeAddons,
+  splitEventColors,
+  withAddonOn,
+} from './addons'
 import { planAddonsSync } from './settingPlans'
 
 const NOW = '2026-10-08T00:00:00.000Z'
@@ -90,5 +99,14 @@ describe('Google のカレンダーのチェック（#730）', () => {
     const l = normalizeAddons({ googleCalendars: { club: true } })
     const r = normalizeAddons({ googleCalendars: { primary: false } })
     expect(mergeAddons(base, l, r, 'l').googleCalendars).toEqual({ club: true, primary: false })
+  })
+})
+
+describe('追加機能の通知（#761）', () => {
+  it('決めていなければオン。真偽値だけ残す', () => {
+    expect(isAddonNotifyOn(normalizeAddons({}), 'absence')).toBe(true)
+    const a = normalizeAddons({ notify: { dues: false, absence: 'x' } })
+    expect(a.notify).toEqual({ dues: false })
+    expect(isAddonNotifyOn(a, 'dues')).toBe(false)
   })
 })

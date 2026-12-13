@@ -90,3 +90,6 @@ export const DUES_DEFAULT_TIME = '08:00'
 
 /** その日の期限の通知を送った印（`push_subscriptions.reminder_sent.keys`） */
 export const duesSentKey = (date: string) => `dues|${date}`
+
+/** その日の欠席の上限が近い授業の通知を送った印（#761） */
+export const absenceSentKey = (date: string) => `absence|${date}`

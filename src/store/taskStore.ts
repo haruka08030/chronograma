@@ -76,7 +76,7 @@ import { createEventTemplatesSlice } from './slices/eventTemplates'
 import { createDayMoodsSlice } from './slices/dayMoods'
 import type { DayMoods } from '../lib/dayMood'
 import { DEFAULT_TIMETABLE, type Timetable } from '../lib/timetable'
-import { DEFAULT_ADDONS, withAddonOn, type Addons } from '../lib/addons'
+import { DEFAULT_ADDONS, isAddonNotifyOn, withAddonOn, type Addons } from '../lib/addons'
 import type { SleepTimer } from '../lib/sleepTimer'
 import { normalizeDues } from '../lib/dues'
 import { courseSlots, renameCourse, withAbsence, withAbsenceLimit, withAddedCourse, withRemovedCourse } from '../lib/schoolTerms'
@@ -350,6 +350,11 @@ export const useTaskStore = create<TaskState>()(
           const next = withAddonOn(get().addons, id, on)
           if (sameValue(next, get().addons)) return
           set({ addons: next })
+        },
+        setAddonNotify: (id, on) => {
+          const cur = get().addons
+          if (isAddonNotifyOn(cur, id) === on) return
+          set({ addons: { ...cur, notify: { ...cur.notify, [id]: on } } })
         },
         saveDue: (item) => {
           const cur = get().addons
