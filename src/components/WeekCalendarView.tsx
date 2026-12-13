@@ -642,7 +642,7 @@ export function WeekCalendarView({
               <button
                 type="button"
                 onClick={openCreateAtNextHour}
-                className="absolute bottom-3 right-3 z-20 flex h-12 w-12 items-center justify-center rounded-full bg-accent-600 text-on-accent shadow-lg transition-[background-color,scale] hover:bg-accent-700 active:scale-95 md:h-10 md:w-10"
+                className="timer-lift absolute bottom-3 right-3 z-20 flex h-12 w-12 items-center justify-center rounded-full bg-accent-600 text-on-accent shadow-lg transition-[background-color,scale] hover:bg-accent-700 active:scale-95 md:h-10 md:w-10"
                 {...shortcutTip(t('calendarHub.create'), singleDay ? undefined : 'create')}
                 aria-label={t('calendarHub.create')}
               >

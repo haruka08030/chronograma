@@ -506,3 +506,14 @@ html[data-selection-open] .timer-safe {
 html[data-timer-open][data-selection-open] .timer-safe {
   padding-bottom: calc(var(--floating-timer-h, 4.5rem) + 5.5rem);
 }
+
+/* 画面の右下に浮かせたボタン（カレンダーの ＋）は、記録中は浮くタイマーの上へ逃がす（#779）。
+   タイマーの下の端は、スマホは下のナビから 0.75rem、PC は画面の下から 1.5rem（`FLOAT_BOTTOM`） */
+html[data-timer-open] .timer-lift {
+  bottom: calc(var(--floating-timer-h, 4.5rem) + 1.25rem);
+}
+@media (width >= 48rem) {
+  html[data-timer-open] .timer-lift {
+    bottom: calc(var(--floating-timer-h, 4.5rem) + 2rem);
+  }
+}
