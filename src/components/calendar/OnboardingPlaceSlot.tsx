@@ -6,7 +6,7 @@ import { useIsDesktop } from '../../hooks/useMediaQuery'
 import { getDayPlan } from '../../lib/dayPlan'
 import { unplannedListIds } from '../../lib/listKind'
 import { onboardingSlotFrom, onboardingSteps } from '../../lib/onboarding'
-import { sleepPlanOn } from '../../lib/sleepSchedule'
+import { sleepPlanIn } from '../../lib/sleepSchedule'
 import { busySpans, findFreeSlots } from '../../lib/freeSlots'
 import { minutesToTime } from '../../lib/clockTime'
 import { fromDateKey } from '../../lib/dateKey'
@@ -32,7 +32,7 @@ export function OnboardingPlaceSlot({ dateKey, splitLanes }: { dateKey: string; 
   const defaultBlockMinutes = useTaskStore((s) => s.defaultBlockMinutes)
   const updateTask = useTaskStore((s) => s.updateTask)
   // 深夜に開いたら、その朝の起きる予定の時刻から探す（#774）
-  const wakeTime = useTaskStore((s) => sleepPlanOn(s.addons.sleepSchedule ?? {}, dateKey, s.addons.sleepDays)?.wake ?? null)
+  const wakeTime = useTaskStore((s) => sleepPlanIn(s.addons, dateKey)?.wake ?? null)
   // 今より後の最初の空き。時間がたったら過ぎた時刻の枠を残さない
   const nowMinutes = useNowMinutes()
 

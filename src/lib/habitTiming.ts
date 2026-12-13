@@ -5,6 +5,7 @@
 import { isLogTask, type Task } from '../types/task'
 import { isActiveTask } from './taskLifecycle'
 import { indexHabitRecords, type HabitRecordIndex as SharedHabitRecordIndex } from '../../supabase/functions/_shared/habitTiming.ts'
+import { asLivedTask } from './zoneHistory'
 
 export {
   HABIT_ON_TIME_TOLERANCE_MIN,
@@ -24,9 +25,7 @@ export {
 
 export type HabitRecordIndex = SharedHabitRecordIndex<Task>
 
+/** 習慣の判定に使う記録の索引。今と違うタイムゾーンで過ごした日の記録は、その日の時刻に戻して入れる（`asLivedTask`、#791） */
 export function buildHabitRecordIndex(tasks: readonly Task[]): HabitRecordIndex {
-  return indexHabitRecords(
-    tasks.filter((t) => isLogTask(t) && !t.parentId),
-    isActiveTask,
-  )
+  return indexHabitRecords(tasks.filter((t) => isLogTask(t) && !t.parentId).map(asLivedTask), isActiveTask)
 }

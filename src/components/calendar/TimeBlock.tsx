@@ -15,6 +15,9 @@ import { dueToneOf } from '../../lib/dueTone'
 import { blockGeometry, type TimeBlockTask } from './timeBlockGeometry'
 import { timeRange } from '../../lib/timeRange'
 
+/** 睡眠の予定の枠の色（テーマで変わる睡眠の色。`gc-plan` の `--c`） */
+const SLEEP_PLAN_VARS = { '--c': 'var(--color-sleep)', '--on-c': '#fff' } as React.CSSProperties
+
 /**
  * タイムライン上の 1 ブロック（Google カレンダー風）。
  * 記録（実績）とこれからの予定（Google の予定も）は薄い塗り＋枠（`gc-plan`）。記録は右、予定は左の列で見分ける。
@@ -53,7 +56,7 @@ export function TimeBlock({
   onPointerDown: (e: React.PointerEvent) => void
   onOpenDetail: () => void
   isLog?: boolean
-  /** 睡眠の記録。色の付いた記録と並べても目立たない、落ち着いた帯にする */
+  /** 睡眠。記録は色の付いた記録と並べても目立たない落ち着いた帯、予定の枠（`isLog` なし）は習慣の枠と同じ見せ方 */
   sleep?: boolean
   /** 重なり回避の横位置（left/width） */
   hStyle?: React.CSSProperties
@@ -77,9 +80,21 @@ export function TimeBlock({
 
   // 記録（実績）は分類の色、予定はその色で、どちらも薄い塗り＋枠。予定は終わったら（完了・未完了とも）グレー
   // Google の予定（外部）も予定と同じ見せ方
-  const state = !isLog && dayKey ? planVisualState(task, dayKey) : 'upcoming'
+  // 睡眠の予定の枠は習慣の枠と同じ見せ方（これからは睡眠の色の縁つきの薄い塗り、時間が過ぎた・済んだらグレー、#790）。
+  // 日をまたぐ枠は、この列の区間の終わりで過ぎたかを見る。睡眠の記録は夜の色の帯のまま
+  const sleepPlan = sleep && !isLog
+  const state =
+    !isLog && dayKey ? planVisualState(sleepPlan && task.segment ? { ...task, endTime: task.segment.endTime } : task, dayKey) : 'upcoming'
   const fillHex = colorHex
-  const variant = sleep ? 'gc-sleep' : isLog ? 'gc-plan' : planTileClass(state, fillHex)
+  const variant = sleepPlan
+    ? state === 'upcoming'
+      ? 'gc-plan'
+      : 'gc-missed'
+    : sleep
+      ? 'gc-sleep'
+      : isLog
+        ? 'gc-plan'
+        : planTileClass(state, fillHex)
   const plannedRange = planned ? timeRange(planned.startTime, planned.endTime) : null
   // 予定と記録の時刻が違うときだけ、予定の時刻を添える
   const showPlanned = plannedRange !== null && plannedRange !== timeRange(task.startTime, task.endTime)
@@ -148,7 +163,7 @@ export function TimeBlock({
         left: 2,
         right: 2,
         ...hStyle,
-        ...colorVars(fillHex),
+        ...(sleepPlan ? SLEEP_PLAN_VARS : colorVars(fillHex)),
       }}
     >
       {bare ? null : compact ? (

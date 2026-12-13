@@ -23,7 +23,8 @@ import {
   taskWallInterval,
 } from './taskTimeRange'
 import { wallMinutes, wallMinutesOf, wallParts } from './wallTime'
-import { parseSleepSlotId, sleepPlanOn, sleepPlanSpan, sleepSlotsOnDay } from './sleepSchedule'
+import { isForeignDay } from './zoneHistory'
+import { parseSleepSlotId, sleepPlanIn, sleepPlanSpan, sleepSlotsOnDay } from './sleepSchedule'
 import { announce } from './announce'
 import { TASK_DEFAULTS } from './taskDefaults'
 import { timeRange } from './timeRange'
@@ -94,8 +95,7 @@ export function removeHabitExtraDay(slotId: string): boolean {
 
 /** その朝の睡眠の予定（その朝だけの時刻があればそれ） */
 function sleepPlanFor(wakeDate: string) {
-  const { sleepSchedule, sleepDays } = useTaskStore.getState().addons
-  return sleepPlanOn(sleepSchedule ?? {}, wakeDate, sleepDays)
+  return sleepPlanIn(useTaskStore.getState().addons, wakeDate)
 }
 
 /**
@@ -133,14 +133,14 @@ function sleepSlotInterval(wakeDate: string): { start: number; end: number } | n
 function moveSleepSlot(wakeDate: string, dateKey: string, startTime: string): boolean {
   const iv = sleepSlotInterval(wakeDate)
   if (!iv) return false
-  const { sleepSchedule, sleepDays } = useTaskStore.getState().addons
+  const { sleepSchedule, sleepDays, sleepPast } = useTaskStore.getState().addons
   const to = wallMinutes(dateKey, startTime)
   const segStarts = [
     dateKey,
     wallParts(wallMinutes(dateKey, '00:00') - 1).date,
     wallParts(wallMinutes(dateKey, '00:00') + 24 * 60).date,
   ].flatMap((day) =>
-    sleepSlotsOnDay(sleepSchedule ?? {}, day, sleepDays)
+    sleepSlotsOnDay(sleepSchedule ?? {}, day, sleepDays, sleepPast)
       .filter((x) => x.wakeDate === wakeDate)
       .map((x) => wallMinutes(day, x.seg.startTime)),
   )
@@ -361,8 +361,8 @@ export function nudgeTimelineBlock(id: string, mode: NudgeMode, dir: -1 | 1, now
     const habit = state.habits.find((h) => h.id === habitSlot.habitId)
     if (!habit) return null
     const index = buildHabitRecordIndex(state.tasks)
-    // 済んだ枠は記録のほうを動かす（ドラッグと同じ）
-    if (habitDayStatus(habit, habitSlot.dateKey, index) !== 'missed') return null
+    // 済んだ枠は記録のほうを動かす（ドラッグと同じ）。今と違うタイムゾーンで過ごした日の枠は動かさない（#791）
+    if (habitDayStatus(habit, habitSlot.dateKey, index) !== 'missed' || isForeignDay(habitSlot.dateKey)) return null
     const slot = habitToPlannedItem(habit, habitSlot.dateKey, index)
     const next = slot && nudgedDayRange(slot.startTime, slot.endTime, mode, dir)
     if (!next) return null

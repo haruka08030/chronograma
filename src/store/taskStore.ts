@@ -1,5 +1,6 @@
 import { DEFAULT_SLEEP_PREFS } from '../lib/sleepPrefs'
-import { normalizeSleepDays, normalizeSleepSchedule, sleepPlanOn } from '../lib/sleepSchedule'
+import { normalizeSleepDays, normalizeSleepSchedule, sleepEditFrom, sleepPlanOn, withSleepScheduleFrom } from '../lib/sleepSchedule'
+import { wallMinutesOf } from '../lib/wallTime'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { TaskList } from '../types/list'
@@ -8,6 +9,7 @@ import { assignColorsInOrder } from '../lib/logCategoryColors'
 import { clearImportRollback, loadImportRollback } from '../lib/importRollback'
 import { setAppTimeZoneSetting, appTodayKey } from '../lib/timeZone'
 import { reanchorTasks } from '../lib/taskTimeZone'
+import { setZoneHistory, zoneHistoryAfter } from '../lib/zoneHistory'
 import { foldTaskFolders, needsFold } from '../lib/foldTaskFolders'
 import type { ExtraTimeZone } from '../lib/extraTimeZones'
 import type { EventTemplate } from '../lib/eventTemplates'
@@ -16,7 +18,7 @@ import { withRemoved, withSkipped, withoutRestored, type SkippedEvent } from '..
 import { fitMyEventTimes, withMyEventTimes, withMyTime, withRemovedTime, type MyEventTime } from '../lib/myEventTimes'
 import { resolveEventColors } from '../lib/googleEventColors'
 import { shortDate } from '../lib/moveToast'
-import { appTimeZone, wallInZone } from '../lib/timeZone'
+import { appTimeZone, wallInZone, zonedNow } from '../lib/timeZone'
 import { sameValue } from '../lib/sameValue'
 import { DEFAULT_WEEK_STARTS_ON, setAppWeekStartSetting, type WeekStartDay } from '../lib/weekStart'
 import {
@@ -308,15 +310,27 @@ export const useTaskStore = create<TaskState>()(
         setSleepSchedule: (schedule) => {
           const cur = get().addons
           const sleepSchedule = normalizeSleepSchedule(schedule)
-          if (sameValue(sleepSchedule, cur.sleepSchedule ?? {})) return
+          const before = cur.sleepSchedule ?? {}
+          if (sameValue(sleepSchedule, before)) return
+          // もう寝る時刻を過ぎた朝より前は直す前の予定のまま（習慣の時間と同じく、これからの睡眠だけ変える、#790）
+          const from = sleepEditFrom(before, cur.sleepDays, cur.sleepPast, appTodayKey(), wallMinutesOf(zonedNow()))
           undo.pushUndo()
-          set({ addons: { ...cur, sleepSchedule } })
+          set({ addons: withSleepScheduleFrom(cur, sleepSchedule, from) })
+        },
+        noteZoneHistory: (tasksBefore, onlyIfEmpty) => {
+          const cur = get().addons
+          const list = cur.zoneHistory ?? []
+          if (onlyIfEmpty && list.length) return
+          const zoneHistory = zoneHistoryAfter(list, tasksBefore)
+          if (zoneHistory === list || sameValue(zoneHistory, list)) return
+          setZoneHistory(zoneHistory)
+          set({ addons: { ...cur, zoneHistory: [...zoneHistory] } })
         },
         setSleepPlanDay: (wakeDateKey, plan, label) => {
           const cur = get().addons
           const days = { ...(cur.sleepDays ?? {}) }
           // 曜日の予定と同じ時刻にしたら、その朝だけの時刻は消す（習慣のその日だけの時間と同じ）
-          const usual = cur.sleepSchedule ? sleepPlanOn(cur.sleepSchedule, wakeDateKey) : null
+          const usual = cur.sleepSchedule ? sleepPlanOn(cur.sleepSchedule, wakeDateKey, undefined, cur.sleepPast) : null
           if (plan === undefined || (plan && usual && plan.bed === usual.bed && plan.wake === usual.wake)) delete days[wakeDateKey]
           else days[wakeDateKey] = plan
           const sleepDays = normalizeSleepDays(days)
@@ -527,6 +541,9 @@ function restoreViewState() {
 function applyTimeZoneState() {
   const s = useTaskStore.getState()
   setAppTimeZoneSetting(s.appTimeZone)
+  setZoneHistory(s.addons.zoneHistory)
+  // 書き直す前の記録の印で、前の日を過ごしたタイムゾーンを覚える（#791）
+  s.noteZoneHistory(s.tasks)
   const tasks = reanchorTasks(s.tasks)
   if (tasks !== s.tasks) useTaskStore.setState({ tasks })
 }
@@ -536,6 +553,8 @@ applyTimeZoneState()
 setAppWeekStartSetting(useTaskStore.getState().weekStartsOn)
 useTaskStore.subscribe((s, prev) => {
   if (s.weekStartsOn !== prev.weekStartsOn) setAppWeekStartSetting(s.weekStartsOn)
+  // 前の日を過ごしたタイムゾーン（同期で届いた・元に戻した）も React の外の判定から読めるように
+  if (s.addons.zoneHistory !== prev.addons.zoneHistory) setZoneHistory(s.addons.zoneHistory)
 })
 
 /**

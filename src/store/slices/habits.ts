@@ -12,7 +12,7 @@ import { createdPastRules, pastRulesAfterEdit } from '../../lib/habitPastRules'
 import { appTodayKey, zonedNow } from '../../lib/timeZone'
 import { planSleepMove, withWakeDate } from '../../lib/sleepFromHabit'
 import type { Task } from '../../types/task'
-import { normalizeSleepSchedule } from '../../lib/sleepSchedule'
+import { normalizeSleepSchedule, withSleepScheduleFrom } from '../../lib/sleepSchedule'
 import { minutesOfDay } from '../../lib/clockTime'
 import type { SliceContext } from './sliceTypes'
 import { movedHabitOrder } from '../../lib/habitOrder'
@@ -290,8 +290,9 @@ export function createHabitsSlice({ set, get, undo }: SliceContext): HabitsActio
       pushUndo({ key: 'undo.habitMovedToSleep', params: { name: habit.title } })
       const now = new Date().toISOString()
       set((s) => ({
-        // 前から睡眠の予定のある曜日はそのまま（習慣の分は空いている曜日にだけ入れる）
-        addons: { ...s.addons, sleepSchedule: normalizeSleepSchedule({ ...move.schedule, ...(s.addons.sleepSchedule ?? {}) }) },
+        // 前から睡眠の予定のある曜日はそのまま（習慣の分は空いている曜日にだけ入れる）。
+        // 前の日は習慣の枠のまま残るので、睡眠の予定は今日の朝から（前の日は前の予定、#790）
+        addons: withSleepScheduleFrom(s.addons, normalizeSleepSchedule({ ...move.schedule, ...(s.addons.sleepSchedule ?? {}) }), todayKey),
         tasks: s.tasks.map((t) => {
           if (convert.has(t.id)) return { ...withWakeDate(t), kind: 'sleep', habitId: null, updatedAt: now } as Task
           if (trash.has(t.id)) return { ...t, deletedAt: now, updatedAt: now }
