@@ -73,6 +73,15 @@ describe('スマホの「今」「次」', () => {
     expect(document.getElementById(list.getAttribute('aria-activedescendant')!)?.textContent).toContain('current')
   })
 
+  it('記録している行は「今」「次」ではなく「記録中」（#776）', () => {
+    useTaskStore.setState({ tasks: [todo('upcoming', { startTime: '13:00', endTime: '14:00' })] })
+    useTaskStore.getState().startTimer('upcoming', [], 'upcoming')
+    render(<TodayPlannerView />)
+    expect(within(nowNextGroup()).getByText('Recording')).toBeInTheDocument()
+    expect(within(nowNextGroup()).queryByText('Next')).toBeNull()
+    useTaskStore.getState().stopTimer()
+  })
+
   it('予定（授業）が今なら予定の行。✓ は無く、押すと予定のカード。To-Do は下の行に残る', async () => {
     useTaskStore.setState({
       tasks: [

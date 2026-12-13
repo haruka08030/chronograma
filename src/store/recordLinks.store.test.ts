@@ -18,6 +18,8 @@ const { makeTask } = await import('./taskHelpers')
 const { frequentLogs } = await import('../lib/logCategory')
 const { normalizeActiveTimer, sameActiveTimer } = await import('../lib/timerSync')
 const { INBOX_ID } = await import('./storeConstants')
+const { appTodayKey } = await import('../lib/timeZone')
+const { setCountedTag, setLogCountTags } = await import('../lib/countTagActions')
 
 const NOW = '2026-10-08T03:00:00.000Z'
 
@@ -88,5 +90,61 @@ describe('よく使う記録の候補', () => {
     expect(byTitle['統計学の課題']).toMatchObject({ taskId: todo.id, color: '#123456' })
     expect(byTitle['ジム']).toMatchObject({ habitId: 'gym' })
     expect(byTitle['ES']).not.toHaveProperty('taskId')
+  })
+})
+
+describe('時間を数えるタグ（#763）', () => {
+  beforeEach(() => {
+    useTaskStore.setState((s) => ({ addons: { ...s.addons, countedTags: [] } }))
+    setCountedTag('中国語', '勉強')
+  })
+
+  it('印を付けた日から数える。To-Do から始めた記録（▶・後から記録）にその To-Do の数えるタグが付く', () => {
+    expect(useTaskStore.getState().addons.countedTags).toEqual([{ tag: '中国語', label: '勉強', since: appTodayKey() }])
+    const todo = makeTask({ title: '単語帳', listId: INBOX_ID, tags: ['中国語', '毎日'] }, 1)
+    useTaskStore.setState({ tasks: [todo] })
+    useTaskStore.getState().startTimer('単語帳', [], todo.id)
+    vi.setSystemTime(new Date('2026-10-08T03:30:00.000Z'))
+    useTaskStore.getState().stopTimer()
+    useTaskStore.getState().addTimeLog('単語帳', '2026-10-08', '20:00', '20:30', [], undefined, null, null, todo.id)
+    expect(logs().map((l) => l.countTags)).toEqual([['中国語'], ['中国語']])
+  })
+
+  it('数えるタグの無い記録を止めたら、同じ所で聞く。記録のタグは付け外しできる', () => {
+    useTaskStore.getState().startTimer('散歩', ['運動'])
+    vi.setSystemTime(new Date('2026-10-08T03:30:00.000Z'))
+    useTaskStore.getState().stopTimer()
+    const id = logs()[0]!.id
+    expect(useTaskStore.getState().labelPromptLogId).toBe(id)
+    setLogCountTags(id, ['中国語'])
+    expect(logs()[0]!.countTags).toEqual(['中国語'])
+    setLogCountTags(id, [])
+    expect(logs()[0]!.countTags ?? []).toEqual([])
+  })
+})
+
+describe('習慣のタグ（#764）', () => {
+  beforeEach(() => {
+    useTaskStore.setState((s) => ({ addons: { ...s.addons, countedTags: [] }, habits: [] }))
+    setCountedTag('中国語', '勉強')
+  })
+
+  it('習慣の ▶ で作った記録に、習慣の数えるタグが付く', () => {
+    const id = useTaskStore.getState().addHabit({
+      title: '単語アプリ',
+      color: '#33B679',
+      timeMode: 'none',
+      startTime: null,
+      endTime: null,
+      frequency: { type: 'daily' },
+    } as Parameters<ReturnType<typeof useTaskStore.getState>['addHabit']>[0])
+    useTaskStore.getState().updateHabit(id, { tags: ['中国語', '毎日'] })
+    expect(useTaskStore.getState().habits[0]!.tags).toEqual(['中国語', '毎日'])
+    useTaskStore.getState().startTimer('単語アプリ', [], null, null, { habitId: id })
+    vi.setSystemTime(new Date('2026-10-08T03:30:00.000Z'))
+    useTaskStore.getState().stopTimer()
+    expect(logs()[0]!.countTags).toEqual(['中国語'])
+    useTaskStore.getState().updateHabit(id, { tags: [] })
+    expect(useTaskStore.getState().habits[0]).not.toHaveProperty('tags')
   })
 })

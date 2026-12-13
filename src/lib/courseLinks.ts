@@ -25,10 +25,9 @@ export const COURSE_LINK_TEXT_MAX = 100
 /** カードに出す課題の数 */
 export const COURSE_ASSIGNMENT_LIMIT = 3
 
-/** 比べるための形（全角英数・半角カナの違い、大文字小文字、前後と続く空白の違いを無くす） */
-export function courseKey(text: string): string {
-  return text.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
-}
+/** 比べるための形（全角英数・半角カナの違い、大文字小文字、前後と続く空白の違いを無くす）。通知と同じ */
+export { courseKey } from '../../supabase/functions/_shared/classAttendance.ts'
+import { courseKey } from '../../supabase/functions/_shared/classAttendance.ts'
 
 /** 保存・同期から読んだ値をそろえる。予定の名前が空・同じ名前が重なる行（先のもの）は外し、数は上限まで */
 export function normalizeCourseLinks(raw: unknown): CourseLink[] {

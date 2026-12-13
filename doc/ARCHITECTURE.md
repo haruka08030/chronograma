@@ -103,11 +103,11 @@
 | --- | --- |
 | 保存 | `dataStore.ts`・`persistStorage.ts`・`persistentStorage.ts`・`autoBackup.ts`・`backupFormat.ts`・`importRollback.ts`・`deviceCleanup.ts`・`crashRecovery.ts`・`bootFailure.ts`・`pendingEdits.ts` |
 | 同期 | `syncPull.ts`・`syncMerge.ts`・`supabaseData.ts`・`syncWake.ts`・`syncVersion.ts`・`versionSeen.ts`・`settingSync.ts`・`settingMerge.ts`・`settingPlans.ts`・`labelSync.ts`・`labelIds.ts`・`labelPendingAdds.ts`・`timerSync.ts`・`sleepTimerSync.ts`・`dayMood.ts`・`accountBoundary.ts`・`mergeConflictReport.ts`・`tabLeader.ts`・`cloudReady.ts`・`supabase.ts` |
-| 設定の表（同期の計画つき） | `timetable.ts`・`schoolTerms.ts`・`absenceCourses.ts`・`addons.ts`・`dues.ts`・`eventTemplates.ts`・`courseLinks.ts`・`extraTimeZones.ts`・`skippedEvents.ts`・`googleSkip.ts` |
+| 設定の表（同期の計画つき） | `timetable.ts`・`schoolTerms.ts`・`courseTagActions.ts`・`absenceCourses.ts`・`addons.ts`・`dues.ts`・`eventTemplates.ts`・`courseLinks.ts`・`extraTimeZones.ts`・`skippedEvents.ts`・`googleSkip.ts` |
 | 連携 | Google（`googleCalendar.ts`・`googleCalendars.ts`・`googlePush.ts`・`googlePushQueue.ts`・`googleEvent*.ts`・`googleDeleted.ts`）、Notion（`notion.ts`）、Canvas・Moodle（`canvas.ts`・`canvasIds.ts`・`canvasSubmitted.ts`）、送り待ち（`integrationWrites.ts`・`writeBackQueue.ts`）、つなぎ直し（`integrationReconnect.ts`） |
 | 通知 | `notifications.ts`・`localReminders.ts`・`webPush.ts`・`timerEndAlert.ts`・`notificationLaunch.ts`・`notificationCleanup.ts` |
 | タスクと時間 | `taskTimeRange.ts`・`taskLifecycle.ts`・`taskDefaults.ts`・`recurrence.ts`・`eventSeries.ts`・`movedPlans.ts`・`carryDays.ts`・`estimate.ts`・`parseQuickAdd.ts`・`quickAddTask.ts`・`listKind.ts`・`listTree.ts`・`foldTaskFolders.ts`・`somedayTier.ts`・`somedayMonths.ts`・`searchTasks.ts` |
-| 計画と記録 | `dayPlan.ts`・`plannedItemUtils.ts`・`matchEvents.ts`・`weekReview.ts`・`freeSlots.ts`・`slotFitTodo.ts`・`scaledEstimateText.ts`・`timerLength.ts`・`timerRecord.ts`・`sleep.ts`・`sleepTimer.ts`・`logCategory.ts`・`logCategoryColors.ts`・`recordExport.ts`・`reviewImage.ts` |
+| 計画と記録 | `dayPlan.ts`・`plannedItemUtils.ts`・`matchEvents.ts`・`weekReview.ts`・`labelTotals.ts`・`countTags.ts`・`countTagTotals.ts`・`countTagActions.ts`・`freeSlots.ts`・`slotFitTodo.ts`・`scaledEstimateText.ts`・`timerLength.ts`・`timerRecord.ts`・`sleep.ts`・`sleepTimer.ts`・`logCategory.ts`・`logCategoryColors.ts`・`recordExport.ts`・`reviewImage.ts` |
 | 習慣 | `habitTiming.ts`・`habitSchedule.ts`・`habitStats.ts`・`habitDraft.ts`・`habitPastRules.ts`・`habitSlots.ts`・`habitSuggest.ts`・`habitOrder.ts`・`habitGroup.ts`・`habitDnD.ts`・`routineDrift.ts` |
 | タイムライン・DnD | `overlapLayout.ts`・`planVisual.ts`・`timeGrid.ts`・`useTimelineDrag.ts`・`useTimelineDrop.ts`・`dragEnd.ts`・`dndCollision.ts`・`subtaskDnD.ts`・`listDnD.ts`・`taskDepth.ts`・`taskDragIntent.ts`・`appTouchSensor.ts` |
 | 色・日付・タイムゾーン | `googleColors.ts`・`colorMath.ts`・`dateKey.ts`・`dateFormat.ts`・`timeZone.ts`・`taskTimeZone.ts`・`wallTime.ts`・`appClock.ts`・`weekStart.ts`・`japaneseHolidays.ts` |
@@ -128,7 +128,7 @@
 | 場所 | 役割 |
 | --- | --- |
 | `supabase/migrations/` | スキーマの正本（番号順、一覧は `README.md`） |
-| `supabase/functions/` | Edge Function: `daily-reminders`（Web Push の送信、`schedule.ts`・`batch.ts`・`dues.ts`・`wrapUp.ts`・`payload.ts`）・`google-calendar`・`notion`・`canvas`（Canvas・Moodle、`moodle.ts`・`feedUrl.ts`・`ical.ts`・`body.ts`）・`account`（アカウントの削除）・`agent`（AI などが個人用アクセストークンで To-Do・いつかを読み書きする API。中身は `handler.ts`、トークンは `tokens.ts`、使い方は `README.md`）。共有は `_shared/`（`reauth.ts`（最近ログインしたか。`account`・`agent`）・`taskRow.ts`（To-Do の行の形・並びの位置・持ち越しの日数・移した予定の控え。アプリと共有）・`somedaySteps.ts`（夢の一歩と進み具合。アプリと共有）・`secretBox.ts`・`rateLimit.ts`・`tokenSweep.ts`・`pushEndpoint.ts`・`dayResult.ts`・`habitTiming.ts`・`pinnedFetch.ts`・`cors.ts`・`http.ts`）。Deno の設定は `deno.json`・`deno.lock` |
+| `supabase/functions/` | Edge Function: `daily-reminders`（Web Push の送信、`schedule.ts`・`batch.ts`・`dues.ts`・`wrapUp.ts`・`payload.ts`）・`google-calendar`・`notion`・`canvas`（Canvas・Moodle、`moodle.ts`・`feedUrl.ts`・`ical.ts`・`body.ts`）・`account`（アカウントの削除）・`agent`（AI などが個人用アクセストークンで To-Do・いつかを読み書きする API。中身は `handler.ts`、トークンは `tokens.ts`、使い方は `README.md`）。共有は `_shared/`（`reauth.ts`（最近ログインしたか。`account`・`agent`）・`taskRow.ts`（To-Do の行の形・並びの位置・持ち越しの日数・移した予定の控え。アプリと共有）・`somedaySteps.ts`（夢の一歩と進み具合。アプリと共有）・`classAttendance.ts`（授業の出欠の数え方と欠席の上限が近い授業の知らせ。アプリと共有）・`secretBox.ts`・`rateLimit.ts`・`tokenSweep.ts`・`pushEndpoint.ts`・`dayResult.ts`・`habitTiming.ts`・`pinnedFetch.ts`・`cors.ts`・`http.ts`）。Deno の設定は `deno.json`・`deno.lock` |
 | `supabase/tests/` | pgTAP の DB テスト |
 | `supabase/metrics/` | 運用で見る SQL（`health.sql`・`usage.sql`・`versions.sql`） |
 | `scripts/` | `build/startup-size.mjs`（起動時に読む JS の上限）・`lint/unchecked-index.mjs`・`og/render.mjs`（OGP 画像）・`shots/`（画面の撮影、`README.md`） |
@@ -206,12 +206,12 @@
 
 - 種類: 端末は `Task.kind`（`'todo'` / `'event'` / `'log'` / `'sleep'`、`src/types/task.ts`）。サーバーと前の版のバックアップは印 `is_time_log`・`is_sleep`・`is_event`（`014`）で持ち、`supabaseData.ts`・`backupFormat.ts` で相互に直す（書き出しは `kind` と印の両方）
 - ラベル: `tasks.category`（記録のラベル名。前の版の端末のため記録の `tags` にも同じ名前を 1 つ写す、`lib/taskDefaults.ts` の `withLogCategory`）・`tasks.color`・`tasks.label_id`（`033`、端末は `Task.labelId`）。この版は `label_id_sent` を付けて送り、付けない書き込みが `category` / `color` を変えるとトリガー `tasks_label_id_guard` が `label_id` を外す
-- そのほか: `estimate_minutes`（`015`）・`source_task_id`（`016`、▶ で始めた記録の元）・`event_series`（`027`、毎週の予定の印 `{ id, weekdays, until, skipHolidays }`。端末は `series`）・`moved_plans`（`032`、`[{ date, startTime, endTime, to }]`、`lib/movedPlans.ts`）・`someday_tier`（`034`、`'dream'` か null、`lib/somedayTier.ts`）・`someday_months`（`054`、1〜12 の重複なしの `smallint[]` か null（いつでも）、check は `someday_months_valid`、`lib/somedayMonths.ts`）・`carried_days`（`037`、`lib/carryDays.ts`）・`dream_id`（`040`、夢の一歩から作った To-Do の元の夢）
+- そのほか: `estimate_minutes`（`015`）・`source_task_id`（`016`、▶ で始めた記録の元）・`event_series`（`027`、毎週の予定の印 `{ id, weekdays, until, skipHolidays }`。端末は `series`）・`moved_plans`（`032`、`[{ date, startTime, endTime, to }]`、`lib/movedPlans.ts`）・`someday_tier`（`034`、`'dream'` か null、`lib/somedayTier.ts`）・`someday_months`（`054`、1〜12 の重複なしの `smallint[]` か null（いつでも）、check は `someday_months_valid`、`lib/somedayMonths.ts`）・`carried_days`（`037`、`lib/carryDays.ts`）・`dream_id`（`040`、夢の一歩から作った To-Do の元の夢）・`count_tags`（`058`、記録の時間を数えるタグ。`Task.countTags`、`lib/countTags.ts`）
 - 項目ごとの合わせ方で、前回同期のときにどの行も持っていなかった `series` / `movedPlans` などは「無い」値として比べる（`syncMerge.ts` の `ABSENT_WHEN_EMPTY`）
 
 ### `habits` の列
 
-- `archived_at`（`003`）・`time_overrides`（`018`、日ごとの時間。`Habit.timeOverrides`、`lib/habitTiming.ts` の `habitTimesOn`）・`rest_dates`（`031`、休みの日。`isHabitScheduledOnDate`、同期は `mergeHabitRestDates`・控えは `SyncBaseline.habitRestDates`）・`weekday_times`（`031`、`habitUsualTimesOn`）・`goal_minutes`（`031`、`habitMinutesOn`）・`deleted_at`（`042`、ゴミ箱）・`past_rules`（`047`、前の日の設定。`habitAsOf`・`lib/habitPastRules.ts`）・`kind`（`048`、`habit` / `routine`）・`ended_on`（`050`、やめた日。`isHabitEndedOn`）・`sort_order`（`057`、並び順。`Habit.order`、`lib/habitOrder.ts` の `sortHabits`）
+- `archived_at`（`003`）・`time_overrides`（`018`、日ごとの時間。`Habit.timeOverrides`、`lib/habitTiming.ts` の `habitTimesOn`）・`rest_dates`（`031`、休みの日。`isHabitScheduledOnDate`、同期は `mergeHabitRestDates`・控えは `SyncBaseline.habitRestDates`）・`weekday_times`（`031`、`habitUsualTimesOn`）・`goal_minutes`（`031`、`habitMinutesOn`）・`deleted_at`（`042`、ゴミ箱）・`past_rules`（`047`、前の日の設定。`habitAsOf`・`lib/habitPastRules.ts`）・`kind`（`048`、`habit` / `routine`）・`ended_on`（`050`、やめた日。`isHabitEndedOn`）・`sort_order`（`057`、並び順。`Habit.order`、`lib/habitOrder.ts` の `sortHabits`）・`tags`（`059`、タグ。`Habit.tags`）
 - `deleted_at`・`past_rules`・`kind`・`ended_on` は `ABSENT_WHEN_EMPTY`。端末は時間指定を `Habit.timeMode`（`none` / `fixed` / `range`）で持つ
 
 ### 設定の表

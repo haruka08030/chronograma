@@ -255,3 +255,18 @@ describe('習慣につながった、目標から離れた記録', () => {
     expect(habitDayStatus(sleep, '2026-10-02', index)).toBe('missed')
   })
 })
+
+describe('習慣のチェックの記録に数えるタグ（#764）', () => {
+  it('習慣の数えるタグだけを記録に付ける', () => {
+    const s = {
+      ...state(habit({ tags: ['中国語', '朝'] })),
+      addons: { countedTags: [{ tag: '中国語', label: '勉強', since: '2026-10-01' }] } as never,
+    }
+    const patch = completeHabitAsPlannedPatch(s, 'h1', '2026-10-02', env)!
+    const tasks = 'tasks' in patch ? patch.tasks : []
+    expect(tasks[0]!.countTags).toEqual(['中国語'])
+    expect(completeHabitAsPlannedPatch(state(habit({ tags: ['中国語'] })), 'h1', '2026-10-02', env)).toMatchObject({
+      tasks: [expect.not.objectContaining({ countTags: expect.anything() })],
+    })
+  })
+})

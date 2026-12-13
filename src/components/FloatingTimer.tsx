@@ -1,6 +1,8 @@
 import { useCallback, useState, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { setLogCountTags } from '../lib/countTagActions'
 import { TimeLogTagField } from './TimeLogTagField'
+import { CountTagChips } from './counted/CountTagChips'
 import { useTaskStore } from '../store/taskStore'
 import type { Task } from '../types/task'
 import { appTimeZone, instantFromWall, toAppWall } from '../lib/timeZone'
@@ -428,6 +430,7 @@ function LabelPrompt() {
   const tasks = useTaskStore((s) => (logId ? s.tasks : NO_TASKS))
   const presets = useTaskStore((s) => s.timeLogTagPresets)
   const updateTask = useTaskStore((s) => s.updateTask)
+  const counted = useTaskStore((s) => s.addons.countedTags)
   const dismiss = useTaskStore((s) => s.dismissLabelPrompt)
   const shownAt = useRef(0)
   const labels = useMemo(() => (logId ? frequentLogLabels(presets, tasks, LABEL_PROMPT_CHIPS) : []), [logId, presets, tasks])
@@ -442,7 +445,13 @@ function LabelPrompt() {
     return () => clearTimeout(id)
   }, [logId, dismiss, held])
 
-  if (!log || log.category || log.color || labels.length === 0) return null
+  const unlabeled = !!log && !log.category && !log.color && labels.length > 0
+  // 数えるタグがあれば、同じ所にチップ（#763）。ラベルも聞いているときは選んでも閉じない（両方選べる）
+  const showCount = (counted?.length ?? 0) > 0
+  if (!log || (!unlabeled && !showCount)) return null
+  const picked = () => {
+    if (!(unlabeled && showCount)) dismiss()
+  }
 
   return (
     <div
@@ -453,7 +462,7 @@ function LabelPrompt() {
     >
       <div className="flex items-start gap-2">
         <p className="min-w-0 flex-1 truncate text-sm text-zinc-700 dark:text-zinc-200">
-          {t('floatingTimer.labelPrompt', { title: log.title })}
+          {unlabeled ? t('floatingTimer.labelPrompt', { title: log.title }) : t('countedTags.prompt', { title: log.title })}
         </p>
         <button
           type="button"
@@ -465,18 +474,31 @@ function LabelPrompt() {
         </button>
       </div>
       {/* よく使うラベルは 1 回押しで、残りは「ほかのラベル ▾」（どの場面でも同じ選び方、#750）。一覧を開いたら閉じるのを待つ */}
-      <div className="mt-2" onPointerDown={() => setHeldFor(logId)}>
-        <TimeLogTagField
-          value=""
-          color={null}
-          withChips
-          compact
-          onChange={(v) => {
-            if (Date.now() - shownAt.current < COMPLETE_PROMPT_ARM_MS) return
-            updateTask(log.id, { category: v.tags[0] ?? null, color: v.color })
-            dismiss()
-          }}
-        />
+      <div className="mt-2 space-y-2" onPointerDown={() => setHeldFor(logId)}>
+        {unlabeled && (
+          <TimeLogTagField
+            value=""
+            color={null}
+            withChips
+            compact
+            onChange={(v) => {
+              if (Date.now() - shownAt.current < COMPLETE_PROMPT_ARM_MS) return
+              updateTask(log.id, { category: v.tags[0] ?? null, color: v.color })
+              picked()
+            }}
+          />
+        )}
+        {showCount && (
+          <CountTagChips
+            value={log.countTags ?? []}
+            label={log.category ?? ''}
+            onChange={(tags) => {
+              if (Date.now() - shownAt.current < COMPLETE_PROMPT_ARM_MS) return
+              setLogCountTags(log.id, tags)
+              picked()
+            }}
+          />
+        )}
       </div>
     </div>
   )

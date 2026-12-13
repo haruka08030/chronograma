@@ -25,6 +25,7 @@ import {
 import {
   MESSAGES,
   duesPayload,
+  absencePayload,
   morningPayload,
   reminderPayload,
   timerEndPayload,
@@ -33,7 +34,16 @@ import {
   type Msg,
   type Payload,
 } from './payload.ts'
-import { DUES_DEFAULT_TIME, duesSentKey, duesToNotify, normalizeDues, type DueItem } from './dues.ts'
+import { DUES_DEFAULT_TIME, absenceSentKey, duesSentKey, duesToNotify, normalizeDues, type DueItem } from './dues.ts'
+import {
+  absenceAlertsOn,
+  attendanceTermOn,
+  readAttendancePeriods,
+  readAttendanceTerms,
+  type AttendancePeriod,
+  type AttendanceTerm,
+  type ClassEventFields,
+} from '../_shared/classAttendance.ts'
 import { previousDay, wrapUpDigest, wrapUpRowFilter, type WrapUpDigest, type WrapUpHabitRow, type WrapUpRow } from './wrapUp.ts'
 import { isKnownPushEndpoint } from '../_shared/pushEndpoint.ts'
 import { keyRing } from '../_shared/secretBox.ts'
@@ -234,20 +244,90 @@ Deno.serve(async (req) => {
   }
 
   /**
-   * 引き落とし・期限の日（#454）を、追加機能をオンにしている人の分だけまとめて読む（1 人ずつ読まない）。100 人ずつ `in` に並べる
+   * 引き落とし・期限の日（#454）と、欠席の上限が近い授業（#761）に使う学期を、追加機能をオンにしていて通知を切っていない人の分だけ
+   * まとめて読む（1 人ずつ読まない）。100 人ずつ `in` に並べる
    */
-  const loadDues = async (userIds: readonly string[]): Promise<Map<string, DueItem[]>> => {
-    const byUser = new Map<string, DueItem[]>()
+  type AddonRow = {
+    user_id: string
+    addons: {
+      enabled?: { dues?: unknown; school?: unknown; timetable?: unknown }
+      dues?: unknown
+      school?: unknown
+      absenceCourses?: unknown
+      notify?: { dues?: unknown; absence?: unknown }
+    } | null
+  }
+  type SchoolSetup = { terms: AttendanceTerm[]; periods: AttendancePeriod[] }
+  const loadAddons = async (userIds: readonly string[]): Promise<{ dues: Map<string, DueItem[]>; school: Map<string, SchoolSetup> }> => {
+    const dues = new Map<string, DueItem[]>()
+    const school = new Map<string, SchoolSetup>()
+    const schoolRows: AddonRow[] = []
     for (const group of chunks(userIds, LIST_USERS_PER_QUERY)) {
       const { data, error } = await admin.from('user_addons').select('user_id,addons').in('user_id', group)
       if (error) throw new Error(error.message)
-      for (const row of (data ?? []) as { user_id: string; addons: { enabled?: { dues?: unknown }; dues?: unknown } | null }[]) {
-        if (row.addons?.enabled?.dues !== true) continue
-        const dues = normalizeDues(row.addons.dues)
-        if (dues.length > 0) byUser.set(row.user_id, dues)
+      for (const row of (data ?? []) as AddonRow[]) {
+        const a = row.addons
+        if (a?.enabled?.dues === true && a.notify?.dues !== false) {
+          const items = normalizeDues(a.dues)
+          if (items.length > 0) dues.set(row.user_id, items)
+        }
+        // 学校をオフにしていなければ（決めていなければ、アプリは毎週の予定があればオン）。学期が無い人には何も送らない
+        const schoolOff = a?.enabled?.school === false || (a?.enabled?.school === undefined && a?.enabled?.timetable === false)
+        if (!schoolOff && a?.notify?.absence !== false) schoolRows.push(row)
       }
     }
-    return byUser
+    for (const group of chunks(
+      schoolRows.map((r) => r.user_id),
+      LIST_USERS_PER_QUERY,
+    )) {
+      const { data, error } = await admin.from('user_timetable').select('user_id,timetable').in('user_id', group)
+      if (error) throw new Error(error.message)
+      const tt = new Map(((data ?? []) as { user_id: string; timetable: unknown }[]).map((r) => [r.user_id, r.timetable]))
+      for (const row of schoolRows.filter((r) => group.includes(r.user_id))) {
+        const terms = readAttendanceTerms(row.addons?.school, tt.get(row.user_id), row.addons?.absenceCourses)
+        if (terms.length > 0) school.set(row.user_id, { terms, periods: readAttendancePeriods(tt.get(row.user_id)) })
+      }
+    }
+    return { dues, school }
+  }
+
+  /** その日の学期の授業の回（毎週の予定）。読めなければ投げる（欠席の知らせだけ送らない） */
+  const classEventsOf = async (userId: string, term: AttendanceTerm): Promise<ClassEventFields[]> => {
+    const rows = await fetchAllAfter(
+      async (after: string | null, limit) => {
+        let query = admin
+          .from('tasks')
+          .select('id,title,scheduled_date,start_time,event_series')
+          .eq('user_id', userId)
+          .eq('is_event', true)
+          .is('deleted_at', null)
+          .not('event_series', 'is', null)
+          .gte('scheduled_date', term.termStart)
+          .lte('scheduled_date', term.termEnd)
+          .order('id')
+          .limit(limit)
+        if (after) query = query.gt('id', after)
+        const { data, error } = await query
+        if (error) throw new Error(error.message)
+        return (data ?? []) as {
+          id: string
+          title: string
+          scheduled_date: string | null
+          start_time: string | null
+          event_series: unknown
+        }[]
+      },
+      (r) => r.id,
+    )
+    return rows.map((r) => ({
+      title: r.title,
+      scheduledDate: r.scheduled_date,
+      startTime: r.start_time ? r.start_time.slice(0, 5) : null,
+      seriesId:
+        r.event_series && typeof r.event_series === 'object' && typeof (r.event_series as { id?: unknown }).id === 'string'
+          ? (r.event_series as { id: string }).id
+          : null,
+    }))
   }
 
   /**
@@ -374,7 +454,12 @@ Deno.serve(async (req) => {
     return out
   }
 
-  const processSub = async (sub: Sub, tasks: ReminderTask[], digestOf: (sub: Sub, date: string) => Promise<WrapUpDigest | null>) => {
+  const processSub = async (
+    sub: Sub,
+    tasks: ReminderTask[],
+    digestOf: (sub: Sub, date: string) => Promise<WrapUpDigest | null>,
+    classesOf: (term: AttendanceTerm) => Promise<ClassEventFields[] | null>,
+  ) => {
     const local = localNow(sub.timezone, now)
     const msg: Msg = sub.lang === 'en' ? MESSAGES.en : MESSAGES.ja
     const nowWall = (dayWallMs(local.date) ?? 0) + local.minutes * 60_000
@@ -398,6 +483,16 @@ Deno.serve(async (req) => {
     if (dueDates && dailyDue(duesTime, sentSet.has(duesKey) ? local.date : null, local.date, local.minutes)) {
       const items = duesToNotify(dueDates, local.date)
       if (items.length > 0) jobs.push({ payload: duesPayload(msg, items), keys: [duesKey] })
+    }
+
+    // 欠席の上限が近い授業（#761）: 期限の日と同じ時刻に、今日その授業がある日だけ 1 通。読めなければこれだけ送らない
+    const setup = schoolByUser?.get(sub.user_id)
+    const absenceKey = absenceSentKey(local.date)
+    const term = setup ? attendanceTermOn(setup.terms, local.date) : null
+    if (setup && term && dailyDue(duesTime, sentSet.has(absenceKey) ? local.date : null, local.date, local.minutes)) {
+      const classes = await classesOf(term)
+      const alerts = classes ? absenceAlertsOn(classes, setup.periods, setup.terms, local.date) : []
+      if (alerts.length > 0) jobs.push({ payload: absencePayload(msg, alerts), keys: [absenceKey] })
     }
 
     if (wrapUpWindow(sub)) {
@@ -524,7 +619,22 @@ Deno.serve(async (req) => {
       }
       return digests.get(key)!
     }
-    const results = await Promise.allSettled(valid.map((sub) => processSub(sub, tasks, digestOf)))
+    // 授業の回は学期ごとに 1 回だけ読む。読めなければ null（欠席の知らせだけ送らない）
+    const classCache = new Map<string, Promise<ClassEventFields[] | null>>()
+    const classesOf = (term: AttendanceTerm): Promise<ClassEventFields[] | null> => {
+      if (!classCache.has(term.id)) {
+        classCache.set(
+          term.id,
+          classEventsOf(userId, term).catch((err) => {
+            failed++
+            console.error('[daily-reminders] load classes failed', err)
+            return null
+          }),
+        )
+      }
+      return classCache.get(term.id)!
+    }
+    const results = await Promise.allSettled(valid.map((sub) => processSub(sub, tasks, digestOf, classesOf)))
     for (const r of results) {
       if (r.status === 'rejected') {
         failed++
@@ -545,11 +655,14 @@ Deno.serve(async (req) => {
   // 引き落とし・期限の日は、朝のまとめか締切の通知を使う人の分だけ読む。読めなければ期限の通知だけ送らない（ほかの通知は送る。
   // 失敗に数えるので last_ok_at が進まず、次の回の 60 分の間に送り直す。送った印があれば二重には送らない）
   let duesByUser: Map<string, DueItem[]> | null = null
+  let schoolByUser: Map<string, SchoolSetup> | null = null
   try {
-    duesByUser = await loadDues([...new Set(subs.filter((s) => s.plan_time || s.due_reminders).map((s) => s.user_id))])
+    const loaded = await loadAddons([...new Set(subs.filter((s) => s.plan_time || s.due_reminders).map((s) => s.user_id))])
+    duesByUser = loaded.dues
+    schoolByUser = loaded.school
   } catch (err) {
     failed++
-    console.error('[daily-reminders] load dues failed', err)
+    console.error('[daily-reminders] load addons failed', err)
   }
 
   const results = await runPool(

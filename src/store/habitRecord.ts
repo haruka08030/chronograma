@@ -6,9 +6,13 @@ import { checkRecordTimes } from '../lib/planCheck'
 import { buildHabitRecordIndex, habitAsOf, habitRecordFor, habitRecordsFor, isTimedHabit, plannedRecordTimes } from '../lib/habitTiming'
 import { logLabelFromTask } from '../lib/logCategoryColors'
 import { completedRecordPatch, type CategoryInferenceState } from './taskHelpers'
+import { countedOf } from '../lib/countTags'
 import type { TaskState } from './storeTypes'
 
-type HabitState = CategoryInferenceState & Pick<TaskState, 'habits'>
+type HabitState = CategoryInferenceState & Pick<TaskState, 'habits'> & Partial<Pick<TaskState, 'addons'>>
+
+/** 習慣の数えるタグ（#764。習慣から作る記録に付ける） */
+const habitCountTags = (s: HabitState, habit: { tags?: string[] }) => countedOf(habit.tags, s.addons?.countedTags ?? [])
 
 /**
  * 未達成なら達成にして、記録が無ければ予定どおりの時刻で作る。変えることが無ければ null。
@@ -39,7 +43,14 @@ export function completeHabitAsPlannedPatch(
     // 習慣の色＝ラベル。タイトルから推定せず、名前の付いた色ならそのラベル、名前の無い色は色のまま記録する
     ...completedRecordPatch(
       s,
-      { title: habit.title, dueDate: dateKey, ...times, habitId, label: logLabelFromTask(habit, s.timeLogTagPresets, s.logCategoryColors) },
+      {
+        title: habit.title,
+        dueDate: dateKey,
+        ...times,
+        habitId,
+        label: logLabelFromTask(habit, s.timeLogTagPresets, s.logCategoryColors),
+        countTags: habitCountTags(s, habit),
+      },
       env.colorNames,
       env.now,
     ),
@@ -68,7 +79,14 @@ export function recordHabitAtPatch(
     habits,
     ...completedRecordPatch(
       s,
-      { title: habit.title, dueDate: dateKey, ...times, habitId, label: logLabelFromTask(habit, s.timeLogTagPresets, s.logCategoryColors) },
+      {
+        title: habit.title,
+        dueDate: dateKey,
+        ...times,
+        habitId,
+        label: logLabelFromTask(habit, s.timeLogTagPresets, s.logCategoryColors),
+        countTags: habitCountTags(s, habit),
+      },
       env.colorNames,
       env.now,
     ),

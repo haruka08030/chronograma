@@ -89,6 +89,7 @@ const ABSENT_WHEN_EMPTY = new Set([
   'somedayTier',
   'somedayMonths',
   'dreamId',
+  'countTags',
   'labelId',
   'deletedAt',
   'endedOn',

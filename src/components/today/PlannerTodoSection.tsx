@@ -69,6 +69,8 @@ export function PlannerTodoSection({
   const ids = useId()
   const { t } = useTranslation()
   const rescheduleTasks = useTaskStore((s) => s.rescheduleTasks)
+  // いま計っている行は「今」「次」ではなく「記録中」（#776）
+  const recordingNowNext = useTaskStore((s) => nowNext?.source === 'task' && s.activeTimer?.taskId === nowNext.task.id)
   const { day, viewingToday } = env
   const { dateKey, tomorrowKey } = day
   const showOnboarding = useShowsOnboarding(viewingToday)
@@ -175,7 +177,7 @@ export function PlannerTodoSection({
                 <PlannerTaskRow
                   task={nowNext.task}
                   env={env}
-                  lead={t(nowNext.kind === 'now' ? 'planner.nowRow' : 'planner.nextRow')}
+                  lead={t(recordingNowNext ? 'planner.recordingRow' : nowNext.kind === 'now' ? 'planner.nowRow' : 'planner.nextRow')}
                   action={timedAction(nowNext.task)}
                   dueMode={dueModeOf(nowNext.task)}
                   hoverActions

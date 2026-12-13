@@ -4,6 +4,7 @@ import { useTaskStore, selectHabitsByDay } from '../store/taskStore'
 import { requestPermission } from '../lib/notifications'
 import { subscribeWebPushStatus, webPushStatus } from '../lib/webPush'
 import { isIosBrowserNotInstalled } from '../lib/onboardingNudge'
+import { isAddonNotifyOn, isAddonOn } from '../lib/addons'
 import { SettingsGroup, SettingsLinkRow, SettingsRow, Switch } from './settings/SettingsPrimitives'
 import { fieldClass } from './ui/fieldClass'
 import { formatDuration } from '../lib/timeGrid'
@@ -52,6 +53,12 @@ export function DailyRhythmSettings() {
   const eventReminderMinutes = useTaskStore((s) => s.eventReminderMinutes)
   const setEventReminderMinutes = useTaskStore((s) => s.setEventReminderMinutes)
   const recordPrompts = useTaskStore((s) => s.recordPrompts)
+  const addons = useTaskStore((s) => s.addons)
+  const setAddonNotify = useTaskStore((s) => s.setAddonNotify)
+  const duesOn = isAddonOn(addons, 'dues', tasks)
+  const schoolOn = isAddonOn(addons, 'school', tasks)
+  // 追加機能の通知は朝のまとめの時刻（無ければ締切の前がオンのとき 8:00）に届く。どちらもオフなら届かないことを添える
+  const addonTimeOn = Boolean(dailyReminders.planTime) || notificationsEnabled
   const setRecordPrompts = useTaskStore((s) => s.setRecordPrompts)
   const unsupported = typeof window === 'undefined' || !('Notification' in window)
   const denied = !unsupported && Notification.permission === 'denied'
@@ -139,6 +146,30 @@ export function DailyRhythmSettings() {
             label={t('settings.dueNotifications')}
           />
         </SettingsRow>
+        {/* 追加機能の通知（#761）: オンにしている機能の分だけ、ほかの通知と同じ所に並べる */}
+        {duesOn && (
+          <SettingsRow label={t('settings.duesNotify')} help={addonTimeOn ? t('settings.duesNotifyHint') : t('settings.addonNotifyNoTime')}>
+            <Switch
+              checked={isAddonNotifyOn(addons, 'dues')}
+              disabled={off}
+              onChange={(on) => (on ? void turnOn(() => setAddonNotify('dues', true)) : setAddonNotify('dues', false))}
+              label={t('settings.duesNotify')}
+            />
+          </SettingsRow>
+        )}
+        {schoolOn && (
+          <SettingsRow
+            label={t('settings.absenceNotify')}
+            help={addonTimeOn ? t('settings.absenceNotifyHint') : t('settings.addonNotifyNoTime')}
+          >
+            <Switch
+              checked={isAddonNotifyOn(addons, 'absence')}
+              disabled={off}
+              onChange={(on) => (on ? void turnOn(() => setAddonNotify('absence', true)) : setAddonNotify('absence', false))}
+              label={t('settings.absenceNotify')}
+            />
+          </SettingsRow>
+        )}
         <SettingsRow label={t('settings.recordPrompts')}>
           <Switch
             checked={recordPrompts}

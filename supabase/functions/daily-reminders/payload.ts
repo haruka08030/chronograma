@@ -2,6 +2,7 @@
 import { dayWallMs, type FiredReminder, type MorningDigest } from './schedule.ts'
 import { hasDayNumbers, type WrapUpDigest } from './wrapUp.ts'
 import type { DueSoon } from './dues.ts'
+import type { AbsenceAlert } from '../_shared/classAttendance.ts'
 
 export const MESSAGES = {
   ja: {
@@ -38,6 +39,9 @@ export const MESSAGES = {
     duesTitle: '引き落とし・期限',
     duesItem: (title: string, daysLeft: number) =>
       `${title}（${daysLeft === 0 ? '今日' : daysLeft === 1 ? '明日' : `あと ${daysLeft} 日`}）`,
+    absenceTitle: '欠席の上限が近い授業',
+    absenceItem: (title: string, remaining: number) =>
+      `${title}（${remaining > 0 ? `あと ${remaining} 回休める` : remaining === 0 ? '休める回数の上限' : `上限を ${-remaining} 回超えた`}）`,
   },
   en: {
     morningTitle: 'Today at a glance',
@@ -73,6 +77,9 @@ export const MESSAGES = {
     duesTitle: 'Payments & expiry dates',
     duesItem: (title: string, daysLeft: number) =>
       `${title} (${daysLeft === 0 ? 'today' : daysLeft === 1 ? 'tomorrow' : `in ${daysLeft} days`})`,
+    absenceTitle: 'Classes near the absence limit',
+    absenceItem: (title: string, remaining: number) =>
+      `${title} (${remaining > 0 ? `${remaining} more absence${remaining === 1 ? '' : 's'} allowed` : remaining === 0 ? 'at the limit' : `${-remaining} over the limit`})`,
   },
 } as const
 export type Msg = (typeof MESSAGES)['ja'] | (typeof MESSAGES)['en']
@@ -237,6 +244,16 @@ export function wrapUpPayload(msg: Msg, d: WrapUpDigest): Payload {
  * 引き落とし・期限の日（#454）の通知。知らせ始める日と当日のものを 1 日 1 通にまとめる（「家賃の引き落とし（あと 3 日）、奨学金（今日）」）。
  * 押すと今日の計画（見出しの下に同じものが出る）
  */
+/** 欠席の上限が近い授業（#761）。今日その授業がある朝に 1 通 */
+export function absencePayload(msg: Msg, items: readonly AbsenceAlert[]): Payload {
+  return {
+    title: msg.absenceTitle,
+    body: items.map((a) => msg.absenceItem(a.title, a.remaining)).join(msg.listSep),
+    tag: 'chronograma-absence',
+    url: MORNING_URL,
+  }
+}
+
 export function duesPayload(msg: Msg, items: readonly DueSoon[]): Payload {
   return {
     title: msg.duesTitle,

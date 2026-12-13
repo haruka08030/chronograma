@@ -4,7 +4,7 @@ import { useTaskStore } from '../../store/taskStore'
 import type { Task } from '../../types/task'
 import { openTimeSlotUnderRow } from '../../lib/timeSlotTarget'
 import { startTimerForTask } from '../../lib/timerDrop'
-import { CalendarArrowIcon, ClockIcon, PlayIcon, PostponeIcon } from '../icons'
+import { CalendarArrowIcon, ClockIcon, PlayIcon, PostponeIcon, StopIcon } from '../icons'
 import { RowActionButton } from '../ui/RowActionButton'
 
 /** 時間未定の行の「時間を決める」（空き時間の候補を出す。マウスで乗せたときだけ。スマホは押したときのシートから） */
@@ -35,15 +35,24 @@ export function TomorrowButton({ task, tomorrowKey, viewingToday }: { task: Task
 }
 
 /**
- * 記録中でも押せる（前の記録を保存して切り替える）。いま計っているタスクには出さない。
- * マウスの画面では乗せたときだけ出し、タッチの画面では常に出す（記録を始める道を行に見せておく。#746）
+ * 記録中でも押せる（前の記録を保存して切り替える）。
+ * マウスの画面では乗せたときだけ出し、タッチの画面では常に出す（記録を始める道を行に見せておく。#746）。
+ * いま計っているタスクでは同じ場所を ■（記録を止める）にして、乗せなくても出しておく。
+ * 消すと隣の「明日へ回す」が押した所へずれてきて、続けて押すと明日へ移ってしまう（#772）
  */
 export function TimerButton({ task }: { task: Task }) {
   const { t } = useTranslation()
   const timing = useTaskStore((s) => s.activeTimer?.taskId === task.id)
+  const stopTimer = useTaskStore((s) => s.stopTimer)
   // はじめの案内の ③（行の ▶ で記録する）の間は、乗せなくても出しておく
   const guided = useOnboardingStep() === 'record'
-  if (timing) return null
+  if (timing) {
+    return (
+      <RowActionButton label={t('shortcuts.stopLog')} onClick={stopTimer} collapse pinned>
+        <StopIcon className="h-3 w-3" />
+      </RowActionButton>
+    )
+  }
   return (
     <RowActionButton label={t('planner.startTimer')} onClick={() => startTimerForTask(task.id)} collapse pinned={guided}>
       <PlayIcon className="h-3 w-3" />

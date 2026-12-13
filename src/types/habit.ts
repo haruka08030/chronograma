@@ -104,6 +104,8 @@ export interface Habit {
   updatedAt: string
   /** yyyy-MM-dd で達成済み */
   completedDates: string[]
+  /** タグ（#764。To-Do と同じタグ）。時間を数えるタグなら、習慣から作る記録に付く。無ければ項目ごと無い */
+  tags?: string[]
   /** 並び順（#753、小さいほど上）。無ければまだ並べ替えていない（作った順で、並べ替えた習慣の後ろ。`sortHabits`） */
   order?: number
   /** アーカイブした時刻（ISO）。null は使用中。アーカイブした習慣はやめた日（`endedOn`）から先の今日の計画・タイムライン・統計から外れ、達成日は残す */

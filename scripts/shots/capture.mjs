@@ -450,6 +450,8 @@ const SCREENS = [
   { name: 'sleep-row-narrow', view: 'planner', at: '22:30', mobileOnly: true, mobileWidth: 320 },
   { name: 'sleep-row-en', view: 'planner', at: '22:30', lang: 'en' },
   // 浮いているタイマーの「あと何分」（#290）: 残り時間・長さを選ぶ並び・時間を過ぎた（`timer` は撮る瞬間からの分で動いているタイマーを置く）
+  // 行の ▶ で記録しているとき、行の同じ場所は ■（#772）、スマホの一番上の行は「記録中」（#776）
+  { name: 'planner-recording-row', view: 'planner', timer: { title: 'ES 書く（第一志望）', taskId: 's2', startedAgo: 8 } },
   { name: 'timer-remaining', view: 'planner', timer: { title: 'レポート', tags: ['課題'], startedAgo: 12.4, endsIn: 12.6 } },
   {
     name: 'timer-length-menu',
@@ -1242,6 +1244,14 @@ const SCREENS = [
     ],
   },
   { name: 'habits', view: 'habits' },
+  // 習慣の詳細のタグの欄（#764）
+  {
+    name: 'habits-detail-tags',
+    view: 'habits',
+
+    click: 'li[data-habit-row] button >> visible=true >> nth=1',
+    scrollTo: '[role=dialog] input[placeholder]',
+  },
   // アーカイブした習慣の詳細（見るだけ、#754）
   {
     name: 'habits-archived-detail',
@@ -1327,6 +1337,28 @@ const SCREENS = [
     rightClick: 'li:has-text("日記を書く")',
   },
   { name: 'stats', view: 'stats' },
+  // 数えているもの・分けていない時間（#763）
+  {
+    name: 'stats-counted-tags',
+    view: 'stats',
+    state: {
+      addons: {
+        enabled: {},
+        dues: [],
+        googleSkip: [],
+        absenceCourses: [],
+        school: null,
+        countedTags: [
+          { tag: '確率論', label: '課題', since: '2020-01-01' },
+          { tag: '中国語', label: '勉強', since: '2020-01-01' },
+        ],
+      },
+    },
+    taskPatch: { s8: { countTags: ['確率論'] } },
+    scrollTo: '#label-totals',
+  },
+  // ラベルごとの時間（#762）
+  { name: 'stats-label-totals', view: 'stats', scrollTo: '#label-totals' },
   // ふりかえりのラベル別の行を開いたところ（#749）
   { name: 'stats-label-logs', view: 'stats', click: 'ul[aria-labelledby="review-by-label"] button[aria-expanded] >> nth=0' },
   // ふりかえりの「記録・完了の無かった予定」を開いたところ（#713）
@@ -1470,6 +1502,15 @@ const SCREENS = [
   // 統計の睡眠は要約だけ（押すと睡眠のページ）
   { name: 'stats-sleep', view: 'stats', insightHistory: true, scrollTo: 'button[aria-label="睡眠のページを開く"]' },
   { name: 'settings', view: 'settings' },
+  // 通知に追加機能（期限の日・欠席の上限が近い授業）の行（#761）
+  {
+    name: 'settings-addon-notify',
+    view: 'settings',
+    desktopOnly: true,
+    notificationsGranted: true,
+    state: { addons: { enabled: { dues: true, school: true }, dues: [], googleSkip: [], absenceCourses: [], school: null } },
+    scrollTo: '#settings-rhythm',
+  },
   // 設定の「予定」（既定の予定の長さ・1 時間の高さ）
   { name: 'settings-planning', view: 'settings', scrollTo: '#settings-planning' },
   // 設定の一番下の「お問い合わせ・フィードバック」を開いたところ（ログインしていない人。Supabase の設定（.env）があるビルドでだけ出る）
@@ -1972,12 +2013,12 @@ async function main() {
           }
           if (screen.timer) {
             const ms = instant.getTime()
-            const { title, tags = [], startedAgo, endsIn } = screen.timer
+            const { title, tags = [], startedAgo, endsIn, taskId = null } = screen.timer
             seed.state.activeTimer = {
               taskTitle: title,
               startedAt: new Date(ms - startedAgo * 60_000).toISOString(),
               tags,
-              taskId: null,
+              taskId,
               color: null,
               ...(endsIn != null ? { endsAt: new Date(ms + endsIn * 60_000).toISOString() } : {}),
             }
