@@ -6,6 +6,7 @@ import {
   foldLabelMinutes,
   getDayReviews,
   getPlanDriftCells,
+  worstDriftCell,
   getPrevReview,
   getReview,
   recentDailyLoggedMinutes,
@@ -155,6 +156,31 @@ describe('getReview（週）: 移した予定（#158）', () => {
     })
     const review = getReview([moved, log], [], 'week', at('20:00'), new Set(), at('20:00'))
     expect(review.followed).toBe(1)
+  })
+
+  it('動かした予定・始まってから消した（やめた）予定を数える（#745）', () => {
+    const dropped = task('dropped', {
+      title: '面談',
+      scheduledDate: '2026-10-03',
+      startTime: '10:00',
+      endTime: '11:00',
+      deletedAt: new Date(2026, 9, 3, 10, 30).toISOString(),
+    })
+    const review = getReview([moved, dropped], [], 'week', at('20:00'), new Set(), at('20:00'))
+    expect(review.movedPlans).toBe(1)
+    expect(review.droppedPlans).toBe(1)
+    expect(review.days.find((d) => d.dateKey === '2026-10-03')?.movedPlans).toBe(1)
+  })
+})
+
+describe('worstDriftCell（#745）', () => {
+  const cell = (weekday: number, plans: number, drifted: number, missed = 0) =>
+    ({ weekday, slot: 'evening', plans, drifted, driftMinutes: 0, missed }) as const
+
+  it('3 件以上で半分以上ずれた所のうち、割合の高いもの。無ければ null', () => {
+    expect(worstDriftCell([cell(0, 2, 2), cell(2, 4, 2, 1), cell(4, 4, 1)])).toMatchObject({ weekday: 2 })
+    expect(worstDriftCell([cell(0, 4, 1)])).toBeNull()
+    expect(worstDriftCell(null)).toBeNull()
   })
 })
 

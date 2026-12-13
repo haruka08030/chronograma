@@ -3,18 +3,21 @@ import { requestAction } from '../lib/pendingAction'
 import { OPEN_LOG_LATER_ACTION } from '../lib/logLater'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { differenceInCalendarDays, format } from 'date-fns'
+import { addDays, differenceInCalendarDays, format } from 'date-fns'
 import { useAbsentOn } from '../hooks/useAbsentOn'
 import { useTaskStore, selectHabitsByDay } from '../store/taskStore'
 import {
   compareReviews,
   dayTooltipText,
   foldLabelMinutes,
+  getPlanDriftCells,
   getPrevReview,
   getReview,
   pickReviewInsight,
   reviewInsightText,
   UNPLANNED_ROWS,
+  worstDriftCell,
+  type DaySlot,
   type LabelSource,
   type ReviewInsight,
 } from '../lib/weekReview'
@@ -91,6 +94,13 @@ function loggedDiffText(diff: number, period: ReviewPeriod, current: boolean, t:
  * 統計の先頭に置く「ふりかえり」。週 / 月を見出しで切り替える（#304。カードは 1 枚のまま）。
  * 数字は責めない言い方で、次への一言を添える
  */
+
+/** ずれやすい時間帯の呼び名 */
+const SLOT_KEY: Record<DaySlot, string> = {
+  morning: 'weekReview.slotMorning',
+  afternoon: 'weekReview.slotAfternoon',
+  evening: 'weekReview.slotEvening',
+}
 export function WeekReviewCard() {
   const { t, i18n } = useTranslation()
   const tasks = useTaskStore((s) => s.tasks)
@@ -207,6 +217,22 @@ export function WeekReviewCard() {
   const [sharing, setSharing] = useState(false)
   // 「予定 N 件中 M 件」の残り（記録・完了の無かった予定）。数字だけでは次に何を変えるか決められないので、開いて辿れる（#713）
   const [showMissed, setShowMissed] = useState(false)
+  // ずれやすい曜日・時間帯は直近 4 週（昨日まで）から決まるので、今の週を見ているときだけ 1 行で。数えるのは昨日までなので今日の 0 時で足りる
+  const driftCell = useMemo(
+    () => (period === 'week' && atCurrent ? worstDriftCell(getPlanDriftCells(tasks, habits, excluded, fromDateKey(todayKey))) : null),
+    [period, atCurrent, tasks, habits, excluded, todayKey],
+  )
+  const drift = driftCell
+    ? t('weekReview.driftLine', {
+        when: t('weekReview.driftWhen', {
+          // 0 = 月曜。2024-01-01 は月曜
+          weekday: format(addDays(new Date(2024, 0, 1), driftCell.weekday), 'EEEE', { locale: dateLocale }),
+          slot: t(SLOT_KEY[driftCell.slot]),
+        }),
+        plans: driftCell.plans,
+        off: driftCell.drifted + driftCell.missed,
+      })
+    : null
   const missedPlans = useMemo(() => review.days.flatMap((d) => d.missed.map((m) => ({ ...m, dateKey: d.dateKey }))), [review.days])
   const shareTip = review.loggedMinutes > 0 ? t('weekReview.shareImage') : t('weekReview.shareImageEmpty')
 
@@ -356,6 +382,15 @@ export function WeekReviewCard() {
           )}
         </div>
       )}
+
+      {/* 動かした・やめた予定の数と、ずれやすい曜日・時間帯（#745）。数え方はヒントで言葉に */}
+      {(review.movedPlans > 0 || review.droppedPlans > 0) && (
+        <p className="mt-2 text-xs tabular-nums text-zinc-500 dark:text-zinc-400" {...tip(t('weekReview.planChangesHint'))}>
+          {t('weekReview.planChanges', { moved: review.movedPlans, dropped: review.droppedPlans })}
+          <span className="sr-only"> {t('weekReview.planChangesHint')}</span>
+        </p>
+      )}
+      {drift && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{drift}</p>}
 
       {insightLine}
 

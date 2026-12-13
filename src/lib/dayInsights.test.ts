@@ -19,6 +19,8 @@ const day = (i: number, over: Partial<WeekReviewDay> = {}): WeekReviewDay => ({
   followed: 0,
   unplannedMinutes: 0,
   missed: [],
+  movedPlans: 0,
+  droppedPlans: 0,
   ...over,
 })
 

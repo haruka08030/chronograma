@@ -8,7 +8,7 @@ import { habitAsOfWeek } from './habitSchedule'
 import type { MatchedPair } from './matchEvents'
 import { countDayResult, habitPlanSlot, isUncountedPlanSource, planEnded } from '../../supabase/functions/_shared/dayResult.ts'
 import { scheduledTaskToPlannedItem } from './plannedItemUtils'
-import { movedPlanToPlannedItem, movedPlansOnDay } from './movedPlans'
+import { cancelledAfterStart, movedPlanToPlannedItem, movedPlansOnDay } from './movedPlans'
 import { isActiveTask } from './taskLifecycle'
 import { logOverlapsDateKey, minutesOfLogOnCalendarDay, taskPlacementDate } from './taskTimeRange'
 import { zonedNow } from './timeZone'
@@ -51,6 +51,10 @@ export interface WeekReviewDay {
   unplannedMinutes: number
   /** 「計画どおり実行」に数えた予定のうち、記録・完了の無かったもの（時刻順。枠を押すと一覧で出す・#713） */
   missed: MissedPlan[]
+  /** その日から始まってから別の日・時刻へ動かした予定（#745）。元の日の「計画どおり実行」の分母に、やらなかった予定として入っている */
+  movedPlans: number
+  /** その日の、始まってから消した（やめた）予定（#745）。分母には入れない */
+  droppedPlans: number
 }
 
 /**
@@ -110,6 +114,9 @@ export interface WeekReview {
   /** 予定に無かった記録（ラベル・題名ごと、多い順、全件） */
   unplanned: UnplannedRecord[]
   unplannedMinutes: number
+  /** 動かした・やめた予定の数（日ごとの `movedPlans`・`droppedPlans` の合計、#745） */
+  movedPlans: number
+  droppedPlans: number
 }
 
 /** 「予定に無かった記録」を出す件数 */
@@ -206,6 +213,8 @@ export function getReview(
       .filter((x) => x.minutes > 0)
       .sort((a, b) => b.minutes - a.minutes || compareText(a.tag, b.tag) || compareText(a.title, b.title)),
     unplannedMinutes: sum((d) => d.unplannedMinutes),
+    movedPlans: sum((d) => d.movedPlans),
+    droppedPlans: sum((d) => d.droppedPlans),
   }
 }
 
@@ -292,6 +301,8 @@ function collectReviewDays(
       followed: 0,
       unplannedMinutes: 0,
       missed: [],
+      movedPlans: movedPlansOnDay(tasks, key, excludedListIds).filter(({ task, plan }) => movedPlanToPlannedItem(task, plan)).length,
+      droppedPlans: tasks.filter((t) => t.scheduledDate === key && !excludedListIds.has(t.listId) && cancelledAfterStart(t)).length,
     }
     days.push(day)
 
@@ -452,7 +463,7 @@ export interface PlanDriftCell {
 const slotOf = (hm: string): DaySlot => (hm < '12:00' ? 'morning' : hm < '18:00' ? 'afternoon' : 'evening')
 
 /**
- * ずれやすい曜日・時間帯（#275。計算だけ。画面に出すかは #33 の結果で決める）。
+ * ずれやすい曜日・時間帯（#275）。週のふりかえりに 1 行で出す（`worstDriftCell`、#745）。
  * 昨日までの 28 日の「計画どおり実行」に数えた予定を、曜日 × 時間帯ごとに数える。
  * 最初の記録から 28 日たっていなければ null（少ない週で「◯曜がずれやすい」と言わない）
  */
@@ -498,6 +509,24 @@ export function getPlanDriftCells(
   )
   const slots: DaySlot[] = ['morning', 'afternoon', 'evening']
   return [...cells.values()].sort((a, b) => a.weekday - b.weekday || slots.indexOf(a.slot) - slots.indexOf(b.slot))
+}
+
+/** 「ずれやすい」と言うのに要る、その曜日・時間帯の予定の数と、ずれた・できなかったものの割合 */
+const DRIFT_MIN_PLANS = 3
+const DRIFT_MIN_SHARE = 0.5
+
+/**
+ * いちばんずれやすい曜日・時間帯（#745）。予定が 3 件以上あり、ずれた・記録の無かった予定が半分以上の所のうち、
+ * 割合の高い順 → 件数の多い順 → 週の早い順で 1 つ。無ければ null
+ */
+export function worstDriftCell(cells: readonly PlanDriftCell[] | null): PlanDriftCell | null {
+  let best: PlanDriftCell | null = null
+  const share = (c: PlanDriftCell) => (c.drifted + c.missed) / c.plans
+  for (const c of cells ?? []) {
+    if (c.plans < DRIFT_MIN_PLANS || share(c) < DRIFT_MIN_SHARE) continue
+    if (!best || share(c) > share(best) || (share(c) === share(best) && c.drifted + c.missed > best.drifted + best.missed)) best = c
+  }
+  return best
 }
 
 /**
