@@ -7,6 +7,9 @@ import { displayListName } from '../../lib/displayListName'
 import { unplannedListIds } from '../../lib/listKind'
 import { categoryHex, colorVars, logLabelFromTask, type LogLabel } from '../../lib/logCategoryColors'
 import { planColorForTitle, planTitleSuggestions } from '../../lib/eventSuggestions'
+import { templateEndInDay, templatesMatching, templateTimeLabel, type EventTemplate } from '../../lib/eventTemplates'
+import { foldTitle } from '../../lib/logCategory'
+import { chipClass } from '../ui/chipClass'
 import type { LogSuggestion } from '../../lib/logSuggestions'
 import { isAnchoredSheet, useAnchoredCard, type AnchorRect } from './anchoredCard'
 import { TimeLogTagField } from '../TimeLogTagField'
@@ -143,16 +146,22 @@ export function QuickCreatePopover({
   const presets = useTaskStore((s) => s.timeLogTagPresets)
   const labelColors = useTaskStore((s) => s.logCategoryColors)
   const planKind = asEvent ? 'event' : 'todo'
-  const planSuggestions = useMemo<LogSuggestion[] | undefined>(
-    () =>
-      asLog
-        ? undefined
-        : planTitleSuggestions(planKind, title, tasks, calendarEvents).map((p) => {
-            const label = logLabelFromTask(p, presets, labelColors)
-            return { title: p.title, category: label.tags[0] ?? null, color: label.color, typicalMinutes: null, source: 'log' }
-          }),
-    [asLog, planKind, title, tasks, calendarEvents, presets, labelColors],
-  )
+  // よく入れる予定（#311）。予定のときだけ、書く前はチップで、打ったら名前の候補の先頭に出す。選ぶと時刻・ラベルも入る
+  const eventTemplates = useTaskStore((s) => s.eventTemplates)
+  const templateHits = useMemo(() => (asEvent ? templatesMatching(eventTemplates, title) : []), [asEvent, eventTemplates, title])
+  const planSuggestions = useMemo<LogSuggestion[] | undefined>(() => {
+    if (asLog) return undefined
+    const toSuggestion = (p: { title: string; color: string | null }): LogSuggestion => {
+      const label = logLabelFromTask(p, presets, labelColors)
+      return { title: p.title, category: label.tags[0] ?? null, color: label.color, typicalMinutes: null, source: 'log' }
+    }
+    const fromTemplates = title.trim() ? templateHits.map(toSuggestion) : []
+    const seen = new Set(fromTemplates.map((x) => foldTitle(x.title)))
+    const rest = planTitleSuggestions(planKind, title, tasks, calendarEvents)
+      .filter((p) => !seen.has(foldTitle(p.title)))
+      .map(toSuggestion)
+    return [...fromTemplates, ...rest].slice(0, Math.max(3, fromTemplates.length))
+  }, [asLog, planKind, title, tasks, calendarEvents, presets, labelColors, templateHits])
   const autoColor = useMemo(
     () => (asLog ? null : planColorForTitle(planKind, title, tasks, calendarEvents)),
     [asLog, planKind, title, tasks, calendarEvents],
@@ -160,6 +169,13 @@ export function QuickCreatePopover({
   const [chosenLabel, setChosenLabel] = useState<LogLabel | null>(null)
   const planLabel = chosenLabel ?? logLabelFromTask({ color: autoColor }, presets, labelColors)
   const planHex = planLabel.tags[0] ? categoryHex(planLabel.tags[0], labelColors) : planLabel.color
+  /** よく入れる予定を選んだとき: 名前・時刻（この日のまま）・ラベル */
+  const applyTemplate = (tpl: EventTemplate) => {
+    setTitle(tpl.title)
+    onTimesChange(tpl.startTime, templateEndInDay(tpl.endTime))
+    setChosenLabel(logLabelFromTask({ color: tpl.color }, presets, labelColors))
+    inputRef.current?.focus()
+  }
   const [editingTime, setEditingTime] = useState(false)
   /** 別のタイムゾーンで作る（Google と同じく、時刻の数字はそのままでそのタイムゾーンの時刻になる）。記録はいつも手元の時刻 */
   const [zone, setZone] = useState<string | null>(null)
@@ -354,7 +370,11 @@ export function QuickCreatePopover({
           inputRef={inputRef}
           value={title}
           onChange={setTitle}
-          onPick={(s) => setTitle(s.title)}
+          onPick={(s) => {
+            const tpl = asEvent ? eventTemplates.find((x) => x.title === s.title) : undefined
+            if (tpl) applyTemplate(tpl)
+            else setTitle(s.title)
+          }}
           suggestions={planSuggestions}
           emptySuggestions={false}
           onKeyDown={onTitleKeyDown}
@@ -384,6 +404,27 @@ export function QuickCreatePopover({
             onClose()
           }}
         />
+      )}
+      {asEvent && title.trim() === '' && templateHits.length > 0 && (
+        // 書く前は、よく入れる予定から 1 タップで名前・時刻・ラベルを入れる（保存は自分で）
+        <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label={t('eventTemplates.title')}>
+          {templateHits.map((tpl) => (
+            <button
+              key={tpl.id}
+              type="button"
+              onClick={() => applyTemplate(tpl)}
+              className={chipClass({ variant: 'outline', size: 'md' }, 'min-h-9 max-w-[14rem] gap-1.5 md:min-h-7')}
+            >
+              <span
+                aria-hidden
+                className={`${tpl.color ? 'gc-dot' : 'gc-dot-none'} h-2 w-2 shrink-0 rounded-full`}
+                style={tpl.color ? colorVars(tpl.color) : undefined}
+              />
+              <span className="truncate">{tpl.title}</span>
+              <span className="shrink-0 tabular-nums text-zinc-400">{templateTimeLabel(tpl, t('common.timeRangeSeparator'))}</span>
+            </button>
+          ))}
+        </div>
       )}
       {habitMatches.map((h) => (
         <button

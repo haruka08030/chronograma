@@ -39,7 +39,9 @@ import { CalendarCards } from './calendar/CalendarCards'
 import { appTodayKey, zonedNow } from '../lib/timeZone'
 import { TimeGutter } from './timeline/TimeGutter'
 import { useTimeGutterWidth } from '../hooks/useTimeGutterWidth'
-import { ChevronLeftIcon, ChevronRightIcon } from './icons'
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from './icons'
+import { shortcutTip } from '../lib/tooltip'
+import { useTranslation } from 'react-i18next'
 import { toDateKey } from '../lib/dateKey'
 import { shortDate } from '../lib/moveToast'
 import { endWithinDay, minutesToTime } from '../lib/clockTime'
@@ -89,6 +91,7 @@ export function WeekCalendarView({
   /** スマホ幅で上の曜日の帯を横に払ったとき（1 日表示は前後の週へ） */
   onNavigateStrip?: (dir: -1 | 1) => void
 }) {
+  const { t } = useTranslation()
   const tasks = useTaskStore((s) => s.tasks)
   const lists = useTaskStore((s) => s.lists)
   const defaultBlockMinutes = useTaskStore((s) => s.defaultBlockMinutes)
@@ -491,22 +494,20 @@ export function WeekCalendarView({
   )
   const timelineDrop = useTimelineDrop({ getRelativeY, getTaskDuration, onDrop })
 
-  // C / ⌘N: 選んでいる日（表示に無ければ最初の日）の次の正時で作成カードを開く（Google カレンダーと同じ。今日の計画へは移らない）
-  useQuickAddAction(
-    singleDay
-      ? null
-      : () => {
-          if (timelineDrag.popup) return
-          const dateKey = gridDays.some((d) => toDateKey(d) === focusKey) ? focusKey : gridKey0
-          const startMin = Math.min(zonedNow().getHours() + 1, 23) * 60
-          const startTime = minutesToTime(startMin)
-          timelineDrag.openPopup({ dateKey, startTime, endTime: endWithinDay(startTime, defaultBlockMinutes), intent: 'schedule' })
-          // 見えていない時間なら、作る枠が見える所まで送る
-          const el = scrollRef.current
-          const y = (startMin / 60) * hourHeight
-          if (el && (y < el.scrollTop || y + hourHeight > el.scrollTop + el.clientHeight)) el.scrollTop = Math.max(0, y - hourHeight)
-        },
-  )
+  /** 選んでいる日（表示に無ければ最初の日）の次の正時で作成カードを開く（Google カレンダーと同じ） */
+  const openCreateAtNextHour = () => {
+    if (timelineDrag.popup) return
+    const dateKey = gridDays.some((d) => toDateKey(d) === focusKey) ? focusKey : gridKey0
+    const startMin = Math.min(zonedNow().getHours() + 1, 23) * 60
+    const startTime = minutesToTime(startMin)
+    timelineDrag.openPopup({ dateKey, startTime, endTime: endWithinDay(startTime, defaultBlockMinutes), intent: 'schedule' })
+    // 見えていない時間なら、作る枠が見える所まで送る
+    const el = scrollRef.current
+    const y = (startMin / 60) * hourHeight
+    if (el && (y < el.scrollTop || y + hourHeight > el.scrollTop + el.clientHeight)) el.scrollTop = Math.max(0, y - hourHeight)
+  }
+  // C / ⌘N も同じ（今日の計画は自分の追加欄があるので、そちらに任せる）
+  useQuickAddAction(singleDay ? null : openCreateAtNextHour)
 
   /** 祝日の名前は終日の行に出す（今日の計画は自分の見出しがあるので出さない） */
   const holidayNameOf = useHolidayName()
@@ -636,6 +637,18 @@ export function WeekCalendarView({
           )}
 
           <div className="relative flex min-h-0 flex-1 flex-col">
+            {/* 予定を作る見える道（空き時間を押す・引くのと同じ作成カードを、次の正時で開く） */}
+            {!popup && (
+              <button
+                type="button"
+                onClick={openCreateAtNextHour}
+                className="absolute bottom-3 right-3 z-20 flex h-12 w-12 items-center justify-center rounded-full bg-accent-600 text-on-accent shadow-lg transition-[background-color,scale] hover:bg-accent-700 active:scale-95 md:h-10 md:w-10"
+                {...shortcutTip(t('calendarHub.create'), singleDay ? undefined : 'create')}
+                aria-label={t('calendarHub.create')}
+              >
+                <PlusIcon className="h-5 w-5" />
+              </button>
+            )}
             {activeEdge && (
               <div
                 className={`pointer-events-none absolute inset-y-0 z-30 flex w-10 items-center justify-center bg-accent-500/10

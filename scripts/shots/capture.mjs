@@ -871,6 +871,18 @@ const SCREENS = [
     click: 'button[aria-label^="ラベル「"] >> visible=true >> nth=1',
   },
   { name: 'calendar', view: 'calendar' },
+  // タイムラインの右下の ＋ と、作成カードのよく入れる予定のチップ（#743）
+  {
+    name: 'calendar-create-plus',
+    view: 'calendar',
+    state: {
+      eventTemplates: [
+        { id: 'tpl-a', title: '早番', startTime: '09:00', endTime: '15:00', color: '#F4511E' },
+        { id: 'tpl-b', title: '遅番', startTime: '17:00', endTime: '22:00', color: '#7986CB' },
+      ],
+    },
+    click: ['button[aria-label="予定・To-Do を追加"] >> visible=true', '[role=dialog] button:has-text("予定") >> nth=0'],
+  },
   // 習慣が多い週（#578）: 種の 3 件に、毎日・平日・週 3 の習慣を足した 7 件。習慣の段が格子を押し下げないか
   { name: 'calendar-habits-many', view: 'calendar', moreHabits: true },
   // 習慣の段の左の「習慣 ▾」を押したところ（今日の習慣の一覧。‹ › で日を替える）

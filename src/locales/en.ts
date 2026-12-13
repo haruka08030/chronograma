@@ -1505,6 +1505,7 @@ export default {
     modeSchedule: 'Schedule',
     scheduleEmpty: 'Nothing scheduled yet',
     emptyHint: 'Click an empty time to add an event or to-do',
+    create: 'Add event or to-do',
     dropToUnschedule: 'Drop here to unschedule',
     calendarTabsAria: 'Calendar view',
     dockToggle: 'Tasks without a time',

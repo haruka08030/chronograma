@@ -1432,6 +1432,7 @@ export default {
     modeSchedule: 'スケジュール',
     scheduleEmpty: 'これからの予定はまだありません',
     emptyHint: '空いている時間を押すと、予定や To-Do を追加できます',
+    create: '予定・To-Do を追加',
     dropToUnschedule: 'ここに落とすと日付を外して To-Do に戻します',
     calendarTabsAria: 'カレンダー表示',
     dockToggle: '時間未定の To-Do',
