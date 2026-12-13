@@ -68,13 +68,6 @@ beforeEach(() => {
   auth.signInWithGoogle.mockClear()
 })
 
-/** 遅れて読む部品（`lazyNamed`）が読み終わって描かれるまで待つ */
-async function flushLazy() {
-  for (let i = 0; i < 5; i++) await act(async () => {})
-  // 偽の時計の間は、React が中身を出すまでの間（Suspense の間引き）も進める
-  if (vi.isFakeTimers()) await act(() => vi.advanceTimersByTimeAsync(500))
-}
-
 const installCard = () => screen.queryByRole('region', { name: 'Add to your Home Screen to get notifications' })
 
 function completed() {
@@ -82,17 +75,15 @@ function completed() {
 }
 
 describe('案内のあとのホーム画面への追加の誘い', () => {
-  it('3 ステップをやり終えると、iPhone の Safari（未追加）でだけ出る。終えた日は出さず次の日から', async () => {
+  it('3 ステップをやり終えると、iPhone の Safari（未追加）でだけ出る。終えた日は出さず次の日から', () => {
     vi.useFakeTimers()
     try {
       const id = useTaskStore.getState().addTask('Essay')!
       useTaskStore.getState().updateTask(id, { scheduledDate: toDateKey(appToday()), startTime: '15:00', endTime: '16:00' })
       useTaskStore.getState().setPlannerDateKey(toDateKey(appToday()))
       render(<TodayPlannerView />)
-      await flushLazy()
       expect(installCard()).toBeNull()
       act(() => useTaskStore.getState().startTimer('Essay', [], id))
-      await flushLazy()
       // 「できました」の間はまだ出さない
       expect(installCard()).toBeNull()
       act(() => void vi.advanceTimersByTime(ONBOARDING_DONE_MS))
@@ -101,7 +92,6 @@ describe('案内のあとのホーム画面への追加の誘い', () => {
       act(() => {
         useTaskStore.setState({ onboardingFinishedOn: '2000-01-01' })
       })
-      await flushLazy()
       expect(installCard()).toBeInTheDocument()
       expect(screen.getByText('Share button → “Add to Home Screen”')).toBeInTheDocument()
     } finally {
@@ -215,13 +205,12 @@ describe('案内のあとの通知の誘い（予定のあとの確認）', () =
     expect(card()).toBeInTheDocument()
   })
 
-  it('案内のあとのカードを出している間は、今日の画面の下の通知の 1 行を出さない', async () => {
+  it('案内のあとのカードを出している間は、今日の画面の下の通知の 1 行を出さない', () => {
     completed()
     const id = useTaskStore.getState().addTask('Essay')!
     useTaskStore.getState().updateTask(id, { scheduledDate: toDateKey(appToday()) })
     useTaskStore.getState().setPlannerDateKey(toDateKey(appToday()))
     const { unmount } = render(<TodayPlannerView />)
-    await flushLazy()
     expect(card()).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Turn on$/ })).toBeNull()
     unmount()
