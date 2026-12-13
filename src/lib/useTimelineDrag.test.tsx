@@ -56,7 +56,8 @@ describe('useTimelineDrag（#265）', () => {
     expect(result.current.drag).not.toBe(started)
     expect(result.current.dragPreview?.label).toBe('10:15–11:15')
     act(() => result.current.handlePointerUp())
-    expect(onMoveDone).toHaveBeenCalledWith('p', '2026-10-07', '10:15', '11:15')
+    // 動かす前の日と開始も渡す（まとめて動かすときのずらす分、#786）
+    expect(onMoveDone).toHaveBeenCalledWith('p', '2026-10-07', '10:15', '11:15', { dateKey: '2026-10-07', startTime: '10:00' })
   })
 
   it('端のスクロールから呼ぶ repoint はドラッグ中に作り直さない（作り直すと端に指を止めたままのスクロールが止まる）', () => {

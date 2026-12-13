@@ -1425,6 +1425,8 @@ export default {
     tasksCompleted_one: 'Completed {{count}} task',
     taskCompleted: 'Completed “{{title}}”',
     blockMoved: 'Moved “{{title}}” to {{date}} {{time}}',
+    blocksMoved_one: 'Moved {{count}} item',
+    blocksMoved_other: 'Moved {{count}} items',
     blockPlaced: 'Put “{{title}}” on {{date}} {{time}}',
     blockResized: 'Changed “{{title}}” to {{time}}',
     myEventTime: 'Set your time for “{{title}}” to {{date}} {{time}} (the Google event stays the same)',

@@ -1,3 +1,4 @@
+import { useTimelineSelection } from '../../lib/timelineSelection'
 import { useTranslation } from 'react-i18next'
 import { HOUR_HEIGHT, timeToY } from '../../lib/timeGrid'
 import { getResizeCursor, type CreatePopup } from '../../lib/useTimelineDrag'
@@ -59,6 +60,8 @@ export function TimeBlock({
   /** 予定はリストの色、記録は分類の色、外部の予定は Google の青 */
   colorHex: string
 }) {
+  // まとめて動かすために選んでいるタイル（#786）
+  const selected = useTimelineSelection((st) => st.ids.includes(task.id))
   const { t } = useTranslation()
   const { top, height } = blockGeometry(task, dayKey, Boolean(isLog))
 
@@ -133,9 +136,10 @@ export function TimeBlock({
         }
       }}
       className={`${variant} ${skipped ? SKIPPED_EVENT_CLASS : ''} absolute flex flex-col justify-start overflow-hidden ${bare ? 'rounded-[2px]' : 'rounded-[5px]'} ${tight ? 'py-0 leading-none' : 'py-0.5 leading-tight'} pl-1.5 ${withCheck ? 'pr-1.5 @[5.5rem]:pr-5' : 'pr-1.5'} @container text-left text-[11px]
-        cursor-grab select-none touch-none pointer-coarse:touch-auto ring-1 ring-[var(--gc-surface)] transition-shadow hover:z-30! hover:shadow-md active:cursor-grabbing
+        cursor-grab select-none touch-none pointer-coarse:touch-auto ${selected ? 'z-30 ring-2 ring-date-500 shadow-md dark:ring-date-400' : 'ring-1 ring-[var(--gc-surface)]'} transition-shadow hover:z-30! hover:shadow-md active:cursor-grabbing
         `}
       data-block-id={task.id}
+      data-selected={selected || undefined}
       aria-label={ariaLabel}
       {...tip(timeLabel)}
       style={{

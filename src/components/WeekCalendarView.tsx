@@ -1,3 +1,6 @@
+import { SelectionBarBody } from './ui/SelectionBarBody'
+import { timelineSelectionIds, useTimelineSelection } from '../lib/timelineSelection'
+import { wallMinutes } from '../lib/wallTime'
 import { habitDurationMinutes, isPlacedPointHabitOn, parseHabitSlotId } from '../lib/habitSlots'
 import { useState, useMemo, useRef, useCallback, useEffect } from 'react'
 import { OverlaySuspense } from './ui/OverlaySuspense'
@@ -9,6 +12,8 @@ import { durationMinutesForTaskId } from '../lib/taskTimeRange'
 import {
   applyBlockMove,
   applyBlockResize,
+  applyGroupMove,
+  blockSelectable,
   logLimitAt,
   nudgeBlockByKey,
   setHabitDayTimeFromSlot,
@@ -246,13 +251,22 @@ export function WeekCalendarView({
   )
 
   // ref だけを読むので作り直さない（フックの中の useCallback が描くたびに作り直されないように）
-  const onMoveDone = useCallback((taskId: string, dateKey: string, startTime: string, endTime: string) => {
-    applyBlockMove(taskId, dateKey, startTime, endTime, {
-      logLimit: logLimitRef.current,
-      googleEvent: googleDragRef.current,
-      copy: isCopyModifierHeld(),
-    })
-  }, [])
+  const onMoveDone = useCallback(
+    (taskId: string, dateKey: string, startTime: string, endTime: string, from: { dateKey: string; startTime: string }) => {
+      // 選んだタイルの 1 つを動かしたら、選んだ全部を同じだけずらす（#786。⌥ の複製は 1 つだけ）
+      const selected = timelineSelectionIds()
+      if (selected.length > 1 && selected.includes(taskId) && !isCopyModifierHeld()) {
+        applyGroupMove(selected, wallMinutes(dateKey, startTime) - wallMinutes(from.dateKey, from.startTime))
+        return
+      }
+      applyBlockMove(taskId, dateKey, startTime, endTime, {
+        logLimit: logLimitRef.current,
+        googleEvent: googleDragRef.current,
+        copy: isCopyModifierHeld(),
+      })
+    },
+    [],
+  )
   const onResizeDone = useCallback((taskId: string, startTime: string, endTime: string, dateKey: string) => {
     applyBlockResize(taskId, startTime, endTime, dateKey, { logLimit: logLimitRef.current, googleEvent: googleDragRef.current })
   }, [])
@@ -304,15 +318,49 @@ export function WeekCalendarView({
     const isLog = [...blockStopsRef.current.values()].some((d) => d.log.some((b) => b.id === taskId))
     return day[isLog ? 'log' : 'schedule'].filter((b) => b.id !== taskId)
   }, [])
+  // タイルの選択（#786）: 選んでいる間はタップで付け外し、長押し・Shift / ⌘＋クリックで選び始める
+  const selectedBlockIds = useTimelineSelection((s) => s.ids)
+  const toggleBlockSelected = useTimelineSelection((s) => s.toggle)
+  const clearBlockSelection = useTimelineSelection((s) => s.clear)
+  const onBlockTap = useCallback(
+    (id: string) => {
+      if (timelineSelectionIds().length > 0 && blockSelectable(id)) toggleBlockSelected(id)
+      else openBlockCard(id)
+    },
+    [openBlockCard, toggleBlockSelected],
+  )
+  const onBlockSelectToggle = useCallback(
+    (id: string) => {
+      if (!blockSelectable(id)) return false
+      toggleBlockSelected(id)
+      return true
+    },
+    [toggleBlockSelected],
+  )
+  // 長押しは選ぶ（まとめて動かせるタイル）。選べないもの（記録・習慣・睡眠の枠など）は今までどおりメニュー・カード
+  const onBlockLongPressOrSelect = useCallback(
+    (id: string, x: number, y: number) => {
+      if (blockSelectable(id)) {
+        if (!timelineSelectionIds().includes(id)) toggleBlockSelected(id)
+        return
+      }
+      onBlockLongPress(id, x, y)
+    },
+    [onBlockLongPress, toggleBlockSelected],
+  )
+  // 画面を離れたら選択を外す
+  useEffect(() => clearBlockSelection, [clearBlockSelection])
+  useHotkey('Escape', () => clearBlockSelection(), { scope: 'global', enabled: selectedBlockIds.length > 0 })
   const timelineDrag = useTimelineDrag({
     getRelativeY,
     getDateKeyFromX,
     onMoveDone,
     onResizeDone,
-    onBlockTap: openBlockCard,
+    onBlockTap,
     clickCreateMinutes: defaultBlockMinutes,
-    onBlockLongPress,
+    onBlockLongPress: onBlockLongPressOrSelect,
     getBlockStops,
+    onBlockSelectToggle,
   })
   // Tab で止めたブロック: Alt+↑↓ で 15 分ずつ動かし、Alt+Shift+↑↓ で終わりを伸び縮み（ドラッグと同じ決まり・元に戻せる）。
   // カードを開いているときはカードのほうで受ける（層が開いていると 'global' は効かない）
@@ -581,6 +629,10 @@ export function WeekCalendarView({
     <div
       ref={rootRef}
       className="flex min-h-0 min-w-0 flex-1 flex-row"
+      // タイルの外（空いた時間・見出し）を押したら選択を外す（#786）
+      onPointerDownCapture={(e) => {
+        if (selectedBlockIds.length > 0 && !(e.target as Element).closest?.('[data-block-id]')) clearBlockSelection()
+      }}
       onContextMenu={(e) => {
         const id = (e.target as Element).closest?.('[data-block-id]')?.getAttribute('data-block-id')
         if (id && openBlockMenu(id, e.clientX, e.clientY)) e.preventDefault()
@@ -736,6 +788,8 @@ export function WeekCalendarView({
           />
         )}
       </OverlaySuspense>
+      {/* タイルを選んでいる間: 件数と外す ×。選んだうちの 1 つを動かすと全部が動く（#786） */}
+      <SelectionBarBody selectedIds={new Set(selectedBlockIds)} onClear={clearBlockSelection} menu={false} />
     </div>
   )
 }

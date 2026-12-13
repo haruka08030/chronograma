@@ -477,6 +477,16 @@ const SCREENS = [
       { press: 'Tab' },
     ],
   },
+  // タイルを選んでまとめて動かす（#786）: PC は Shift＋クリック、スマホは長押しで選び、続けてタップで足す
+  {
+    name: 'timeline-select',
+    view: 'calendar',
+    steps: [
+      { click: '[data-block-id="s6"] >> visible=true', modifiers: ['Shift'], longPress: '[data-block-id="s6"] >> visible=true' },
+      { click: '[data-block-id="s7"] >> visible=true', modifiers: ['Shift'], mobileClick: '[data-block-id="s7"] >> visible=true' },
+      { wait: 300 },
+    ],
+  },
   { name: 'timer-remaining', view: 'planner', timer: { title: 'レポート', tags: ['課題'], startedAgo: 12.4, endsIn: 12.6 } },
   {
     name: 'timer-length-menu',
@@ -2198,7 +2208,8 @@ async function main() {
               } else if (step.rightClick && !vp.hasTouch) {
                 await page.click(step.rightClick, { button: 'right' })
               } else if (step.click) {
-                await page.click(step.click)
+                // `modifiers`（['Shift'] など）を押しながら押す
+                await page.click(step.click, step.modifiers ? { modifiers: step.modifiers } : undefined)
               } else if (step.hover && !vp.hasTouch) {
                 // マウスを乗せる（ヒントが出るまで待つ。PC 幅だけ）
                 await page.hover(step.hover)

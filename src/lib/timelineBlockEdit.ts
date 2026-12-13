@@ -1,6 +1,6 @@
 import i18n from '../i18n/config'
 import { useTaskStore } from '../store/taskStore'
-import { isLogTask, type Task } from '../types/task'
+import { isLogTask, isSleepTask, type Task } from '../types/task'
 import { canCopyOnDrop, placeCopies } from './dragCopy'
 import type { CalendarEvent } from '../types/calendarEvent'
 import { isPlacedPointHabitOn, isPointHabitOn, parseHabitSlotId, habitToPlannedItem } from './habitSlots'
@@ -187,6 +187,61 @@ export function applyBlockMove(taskId: string, dateKey: string, startTime: strin
     params: { title: prev.title, date: shortDate(dateKey), time: timeRange(startTime, endTime) },
   })
   return true
+}
+
+/**
+ * まとめて動かせるタイルか（#786）: 時刻のある自分の予定・To-Do（何日も続くもの・記録・睡眠は除く）と、
+ * 自分の時間を付けられる時刻つきの Google の予定（日をまたぐものは除く。1 つ動かすときと同じ）。習慣・睡眠の枠は選べない
+ */
+export function blockSelectable(id: string): boolean {
+  const state = useTaskStore.getState()
+  if (id.startsWith('event-')) {
+    const ev = state.calendarEvents.find((e) => e.id === id.slice('event-'.length))
+    return !!ev && !ev.isAllDay && !!ev.startTime && !!ev.endTime && canSetMyEventTime(ev) && !googleEventCrossesDay(ev)
+  }
+  const task = state.tasks.find((t) => t.id === id)
+  if (!task || task.deletedAt || isLogTask(task) || isSleepTask(task) || !task.startTime || !task.endTime) return false
+  const dateKey = taskPlacementDate(task)
+  return !!dateKey && (!task.endDate || task.endDate === dateKey)
+}
+
+/**
+ * 選んだタイルを全部 `deltaMinutes` だけずらす（1 つをドラッグした分。#786）。日をまたいでよく、0 時を越えた分は前・次の日へ。
+ * 予定は日をまたげないので、ずらして 0 時を越える予定は 23:59 で止める。Google の予定は 1 つ動かすときと同じく自分の時間にする。
+ * 元に戻すは 1 回で全部。動かした数
+ */
+export function applyGroupMove(ids: readonly string[], deltaMinutes: number): number {
+  if (deltaMinutes === 0) return 0
+  const state = useTaskStore.getState()
+  const targets = ids.filter(blockSelectable)
+  if (targets.length === 0) return 0
+  const label = { key: 'undo.blocksMoved', params: { count: targets.length } }
+  let moved = 0
+  state.asOneUndo(() => {
+    for (const id of targets) {
+      if (id.startsWith('event-')) {
+        const ev = useTaskStore.getState().calendarEvents.find((e) => e.id === id.slice('event-'.length))!
+        const next = wallParts(wallMinutes(ev.date, ev.startTime!) + deltaMinutes)
+        setMyGoogleEventTime(ev, movedGoogleEventTiming(ev, next.date, next.time))
+        moved++
+        continue
+      }
+      const task = useTaskStore.getState().tasks.find((t) => t.id === id)!
+      const iv = taskWallInterval(task)
+      if (!iv) continue
+      const next = wallParts(iv.start + deltaMinutes)
+      const endTime = endWithinDay(next.time, iv.end - iv.start)
+      useTaskStore.getState().updateTask(id, patchAfterTimelineMove(task, next.date, next.time, endTime), label)
+      moved++
+    }
+  })
+  if (moved > 0) {
+    // Google の予定が先に動くとトーストはその予定の文になるので、まとめた文に置き換える
+    const banner = useTaskStore.getState().undoBanner
+    if (banner) useTaskStore.setState({ undoBanner: { ...banner, text: { key: 'undo.blocksMoved', params: { count: moved } } } })
+    announce(i18n.t('undo.blocksMoved', { count: moved }))
+  }
+  return moved
 }
 
 /** ブロックの長さを変える。`dateKey` は引いた列の日（日をまたぐ記録は、その日の区間の時刻）。変えたら true */

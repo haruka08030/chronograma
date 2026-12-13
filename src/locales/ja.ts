@@ -1364,6 +1364,7 @@ export default {
     tasksCompleted: '{{count}} 件を完了にしました',
     taskCompleted: '「{{title}}」を完了にしました',
     blockMoved: '「{{title}}」を {{date}} {{time}} に移動しました',
+    blocksMoved: '{{count}} 件の予定を移動しました',
     blockPlaced: '「{{title}}」を {{date}} {{time}} に入れました',
     blockResized: '「{{title}}」を {{time}} にしました',
     myEventTime: '「{{title}}」を自分の時間 {{date}} {{time}} にしました（Google の予定は変わりません）',

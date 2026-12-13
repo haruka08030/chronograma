@@ -28,6 +28,7 @@ export function SelectionBarBody({
   onSelectAll,
   allSelected = false,
   onDelete,
+  menu = true,
 }: {
   selectedIds: ReadonlySet<string>
   actions?: SelectionAction[]
@@ -41,6 +42,8 @@ export function SelectionBarBody({
   allSelected?: boolean
   /** 「削除」（元に戻す付きで消す）。渡さない画面（ゴミ箱など）は出さない */
   onDelete?: (ids: string[]) => void
+  /** 「操作」（メニュー）を出すか。タイムラインのタイルを選んでいる間は出さない（動かすだけ、#786） */
+  menu?: boolean
 }) {
   const { t } = useTranslation()
   const timerOpen = useTaskStore((s) => s.activeTimer !== null)
@@ -105,7 +108,7 @@ export function SelectionBarBody({
             <span className="max-sm:sr-only">{t('common.delete')}</span>
           </button>
         )}
-        {!none && (
+        {!none && menu && (
           <button
             type="button"
             className={button}
