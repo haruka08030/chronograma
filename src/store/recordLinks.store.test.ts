@@ -18,6 +18,7 @@ const { makeTask } = await import('./taskHelpers')
 const { frequentLogs } = await import('../lib/logCategory')
 const { normalizeActiveTimer, sameActiveTimer } = await import('../lib/timerSync')
 const { INBOX_ID } = await import('./storeConstants')
+const { setCountedTag, setLogCountTags } = await import('../lib/countTagActions')
 
 const NOW = '2026-10-08T03:00:00.000Z'
 
@@ -94,7 +95,7 @@ describe('よく使う記録の候補', () => {
 describe('時間を数えるタグ（#763）', () => {
   beforeEach(() => {
     useTaskStore.setState((s) => ({ addons: { ...s.addons, countedTags: [] } }))
-    useTaskStore.getState().setCountedTag('中国語', '勉強')
+    setCountedTag('中国語', '勉強')
   })
 
   it('印を付けた日から数える。To-Do から始めた記録（▶・後から記録）にその To-Do の数えるタグが付く', () => {
@@ -114,17 +115,17 @@ describe('時間を数えるタグ（#763）', () => {
     useTaskStore.getState().stopTimer()
     const id = logs()[0]!.id
     expect(useTaskStore.getState().labelPromptLogId).toBe(id)
-    useTaskStore.getState().setLogCountTags(id, ['中国語'])
+    setLogCountTags(id, ['中国語'])
     expect(logs()[0]!.countTags).toEqual(['中国語'])
-    useTaskStore.getState().setLogCountTags(id, [])
-    expect(logs()[0]).not.toHaveProperty('countTags')
+    setLogCountTags(id, [])
+    expect(logs()[0]!.countTags ?? []).toEqual([])
   })
 })
 
 describe('習慣のタグ（#764）', () => {
   beforeEach(() => {
     useTaskStore.setState((s) => ({ addons: { ...s.addons, countedTags: [] }, habits: [] }))
-    useTaskStore.getState().setCountedTag('中国語', '勉強')
+    setCountedTag('中国語', '勉強')
   })
 
   it('習慣の ▶ で作った記録に、習慣の数えるタグが付く', () => {

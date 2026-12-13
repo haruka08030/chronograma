@@ -1,3 +1,4 @@
+import { setCourseTag } from '../lib/courseTagActions'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PERIODS, type Timetable } from '../lib/timetable'
 import { TASK_DEFAULTS } from '../lib/taskDefaults'
@@ -237,7 +238,7 @@ describe('授業の科目のタグ（#760）', () => {
     expect(rows.every((t) => t.tags[0] === '経済学入門')).toBe(true)
     // 科目のタグは時間を数える印が付いた状態で始まる（#765）
     expect(S().addons.countedTags?.map((c) => c.tag)).toEqual(['経済学入門'])
-    S().setCourseTag('経済学入門', 'ECON 101')
+    setCourseTag('経済学入門', 'ECON 101')
     expect(live().every((t) => t.tags[0] === 'ECON 101' && !t.tags.includes('経済学入門'))).toBe(true)
     expect(S().addons.countedTags?.map((c) => c.tag)).toEqual(['経済学入門', 'ECON 101'])
     S().undoLastOperation()

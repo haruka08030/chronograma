@@ -12,7 +12,7 @@ import { META_TEXT } from './ui/textClass'
 import { MENU_ROW_HOVER } from './ui/surface'
 import { UntaggedLogList } from './UntaggedLogList'
 import { CountTagLogList } from './counted/CountTagLogList'
-import { unsplitLogs } from '../lib/countTags'
+import { unsplitLogs } from '../lib/countTagTotals'
 import { tip } from '../lib/tooltip'
 
 /**

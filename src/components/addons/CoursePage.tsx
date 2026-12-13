@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { setCourseTag } from '../../lib/courseTagActions'
+import { setCountedTag } from '../../lib/countTagActions'
 import { useTaskStore } from '../../store/taskStore'
 import { ABSENCE_LIMIT_MAX, attendanceText, attendanceTone, timetableClasses } from '../../lib/timetable'
 import { courseSlots, inTermRange, isAbsent, type Term } from '../../lib/schoolTerms'
@@ -61,7 +63,6 @@ export function CoursePage({
   const setCourseAbsenceLimit = useTaskStore((s) => s.setCourseAbsenceLimit)
   const renameAddedCourse = useTaskStore((s) => s.renameAddedCourse)
   const removeCourse = useTaskStore((s) => s.removeCourse)
-  const setCourseTag = useTaskStore((s) => s.setCourseTag)
   const openSettingsWithScroll = useTaskStore((s) => s.openSettingsWithScroll)
   const rows = useTermCourses(term)
   const row = rows.find((r) => courseKey(r.title) === courseKey(title))
@@ -368,7 +369,6 @@ function CourseStudySection({ term, title, lms }: { term: Term; title: string; l
   const today = useAppTodayKey()
   const tasks = useTaskStore((s) => s.tasks)
   const counted = useTaskStore((s) => s.addons.countedTags)
-  const setCountedTag = useTaskStore((s) => s.setCountedTag)
   // 授業の科目のタグ（#760。授業の予定のタグ → 取り込んだ科目 → 授業名）。このタグの付いた記録を数える（#765）
   const tag = useMemo(() => classTags(tasks, title)[0] ?? lms ?? title, [tasks, title, lms])
   const isCounted = !!counted?.some((c) => countTagKey(c.tag) === countTagKey(tag))

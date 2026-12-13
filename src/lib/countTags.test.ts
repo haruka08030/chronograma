@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { makeTask } from '../store/taskHelpers'
 import { INBOX_ID } from '../store/storeConstants'
 import type { Task } from '../types/task'
-import { countedOf, countedTotals, normalizeCountedTags, unsplitLogs, withCountTags, type CountedTag } from './countTags'
+import { countedOf, normalizeCountedTags, withCountTags, type CountedTag } from './countTags'
+import { countedTotals, unsplitLogs } from './countTagTotals'
 
 const counted: CountedTag[] = [
   { tag: '中国語', label: '勉強', since: '2026-10-05' },

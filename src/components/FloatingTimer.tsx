@@ -1,5 +1,6 @@
 import { useCallback, useState, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { setLogCountTags } from '../lib/countTagActions'
 import { TimeLogTagField } from './TimeLogTagField'
 import { CountTagChips } from './counted/CountTagChips'
 import { useTaskStore } from '../store/taskStore'
@@ -429,7 +430,6 @@ function LabelPrompt() {
   const tasks = useTaskStore((s) => (logId ? s.tasks : NO_TASKS))
   const presets = useTaskStore((s) => s.timeLogTagPresets)
   const updateTask = useTaskStore((s) => s.updateTask)
-  const setLogCountTags = useTaskStore((s) => s.setLogCountTags)
   const counted = useTaskStore((s) => s.addons.countedTags)
   const dismiss = useTaskStore((s) => s.dismissLabelPrompt)
   const shownAt = useRef(0)

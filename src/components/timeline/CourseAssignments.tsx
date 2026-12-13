@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { setCourseTag } from '../../lib/courseTagActions'
 import { useTaskStore } from '../../store/taskStore'
 import { classTags, COURSE_ASSIGNMENT_LIMIT, courseAssignments, eventCourse, lmsCourses } from '../../lib/courseLinks'
 import { fieldClass } from '../ui/fieldClass'
@@ -38,7 +39,6 @@ export function CourseAssignments({
   const { t, i18n } = useTranslation()
   const tasks = useTaskStore((s) => s.tasks)
   const links = useTaskStore((s) => s.courseLinks)
-  const setCourseTag = useTaskStore((s) => s.setCourseTag)
   const courses = useMemo(() => lmsCourses(tasks), [tasks])
   const ownTags = tags && tags.length > 0 ? tags : classTags(tasks, title)
   const match = eventCourse({ title, labelName, tags: ownTags }, links, courses)

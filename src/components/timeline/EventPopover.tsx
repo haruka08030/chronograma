@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { setLogCountTags } from '../../lib/countTagActions'
 import { useTaskStore } from '../../store/taskStore'
 import { displayListName } from '../../lib/displayListName'
 import { planTiming } from '../../lib/planTiming'
@@ -130,7 +131,6 @@ function EventPopoverBody({
   const lists = useTaskStore((s) => s.lists)
   const logCategoryColors = useTaskStore((s) => s.logCategoryColors)
   const timeLogTagPresets = useTaskStore((s) => s.timeLogTagPresets)
-  const setLogCountTags = useTaskStore((s) => s.setLogCountTags)
   const activeTimer = useTaskStore((s) => s.activeTimer)
   const toggleTask = useTaskStore((s) => s.toggleTask)
   const openRecordPrompt = useTaskStore((s) => s.openRecordPrompt)

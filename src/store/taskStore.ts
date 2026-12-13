@@ -11,8 +11,7 @@ import { reanchorTasks } from '../lib/taskTimeZone'
 import { foldTaskFolders, needsFold } from '../lib/foldTaskFolders'
 import type { ExtraTimeZone } from '../lib/extraTimeZones'
 import type { EventTemplate } from '../lib/eventTemplates'
-import { labelForHex } from '../lib/logCategoryColors'
-import { classTags, courseKey, eventCourse, lmsCourses, withCourseLink, withCourseTag, type CourseLink } from '../lib/courseLinks'
+import { courseKey, withCourseLink, type CourseLink } from '../lib/courseLinks'
 import { withRemoved, withSkipped, withoutRestored, type SkippedEvent } from '../lib/skippedEvents'
 import { fitMyEventTimes, withMyEventTimes, withMyTime, withRemovedTime, type MyEventTime } from '../lib/myEventTimes'
 import { resolveEventColors } from '../lib/googleEventColors'
@@ -78,7 +77,6 @@ import { createDayMoodsSlice } from './slices/dayMoods'
 import type { DayMoods } from '../lib/dayMood'
 import { DEFAULT_TIMETABLE, type Timetable } from '../lib/timetable'
 import { DEFAULT_ADDONS, isAddonNotifyOn, withAddonOn, type Addons } from '../lib/addons'
-import { countTagKey, normalizeCountedTags, normalizeCountTagList, withCountedTag } from '../lib/countTags'
 import type { SleepTimer } from '../lib/sleepTimer'
 import { normalizeDues } from '../lib/dues'
 import { courseSlots, renameCourse, withAbsence, withAbsenceLimit, withAddedCourse, withRemovedCourse } from '../lib/schoolTerms'
@@ -265,35 +263,6 @@ export const useTaskStore = create<TaskState>()(
         ...createUiSlice(ctx),
         ...createDataSlice(ctx),
         ...createEventTemplatesSlice(ctx),
-        setCourseTag: (eventTitle: string, course: string) => {
-          // 授業（同じ名前の予定すべて）の科目のタグを付け替える（#760）。前の版のアプリのために名前のつながりも同じに残す
-          const s0 = get()
-          const courses = lmsCourses(s0.tasks)
-          const key = courseKey(eventTitle)
-          const previous = eventCourse({ title: eventTitle, tags: classTags(s0.tasks, eventTitle) }, s0.courseLinks, courses).course
-          s0.asOneUndo(() => {
-            const now = new Date().toISOString()
-            const changed = s0.tasks.some((t) => t.kind === 'event' && !t.deletedAt && courseKey(t.title) === key)
-            if (changed) {
-              undo.pushUndo()
-              set((st) => ({
-                tasks: st.tasks.map((t) => {
-                  if (t.kind !== 'event' || t.deletedAt || courseKey(t.title) !== key) return t
-                  const tags = withCourseTag(t.tags, course, courses, [previous, eventTitle])
-                  return sameValue(tags, t.tags) ? t : { ...t, tags, updatedAt: now }
-                }),
-              }))
-            }
-            // 選んだ科目のタグは時間を数える印が付いた状態で始まる（#765。属するラベルは授業の色のラベル）
-            if (course.trim()) {
-              const cls = s0.tasks.find((t) => t.kind === 'event' && !t.deletedAt && courseKey(t.title) === key)
-              const label = cls?.color ? (labelForHex(cls.color, s0.timeLogTagPresets, s0.logCategoryColors) ?? '') : ''
-              const countedTags = withCountedTag(s0.addons.countedTags ?? [], course, label, appTodayKey())
-              if (countedTags.length !== (s0.addons.countedTags ?? []).length) set((st) => ({ addons: { ...st.addons, countedTags } }))
-            }
-            get().setCourseLink(eventTitle, course)
-          })
-        },
         setCourseLink: (eventTitle: string, course: string) => {
           const next = withCourseLink(get().courseLinks, eventTitle, course)
           // 同じ中身なら時刻を付けない（同期で送り直さない）
@@ -359,38 +328,6 @@ export const useTaskStore = create<TaskState>()(
           const next = withAddonOn(get().addons, id, on)
           if (sameValue(next, get().addons)) return
           set({ addons: next })
-        },
-        setLogCountTags: (id, tags) => {
-          const log = get().tasks.find((t) => t.id === id)
-          if (!log || log.kind !== 'log') return
-          const next = normalizeCountTagList(tags)
-          if (sameValue(next, log.countTags ?? [])) return
-          undo.pushUndo()
-          const now = new Date().toISOString()
-          set((st) => ({
-            tasks: st.tasks.map((t) => {
-              if (t.id !== id) return t
-              const { countTags: _old, ...rest } = t
-              void _old
-              return next.length > 0 ? { ...rest, countTags: next, updatedAt: now } : { ...rest, updatedAt: now }
-            }),
-          }))
-        },
-        setCountedTag: (tag, label) => {
-          // 時間を数える印を付ける（数え始めるのは今日から）・外す（label が null）。付け直してもその日から数え直さない（#763）
-          const cur = get().addons
-          const list = cur.countedTags ?? []
-          const key = countTagKey(tag)
-          const has = list.find((c) => countTagKey(c.tag) === key)
-          const next =
-            label === null
-              ? list.filter((c) => countTagKey(c.tag) !== key)
-              : has
-                ? list.map((c) => (c === has ? { ...c, label } : c))
-                : [...list, { tag: tag.trim(), label, since: appTodayKey() }]
-          if (sameValue(next, list)) return
-          undo.pushUndo()
-          set({ addons: { ...cur, countedTags: normalizeCountedTags(next) } })
         },
         setAddonNotify: (id, on) => {
           const cur = get().addons

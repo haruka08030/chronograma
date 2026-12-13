@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { setLogCountTags } from '../../lib/countTagActions'
 import { useTaskStore } from '../../store/taskStore'
 import { openTaskDetail } from '../../lib/overlays'
 import { isActiveTask } from '../../lib/taskLifecycle'
@@ -15,7 +16,6 @@ export function CountTagLogList({ ids, label }: { ids: readonly string[]; label:
   const { t } = useTranslation()
   const df = useDateFormat()
   const tasks = useTaskStore((s) => s.tasks)
-  const setLogCountTags = useTaskStore((s) => s.setLogCountTags)
   const { limit, remaining, showMore } = useShowMore(ids.length, '')
   const byId = useMemo(() => new Map(tasks.map((x) => [x.id, x])), [tasks])
   const rows = ids.slice(0, limit).flatMap((id) => {

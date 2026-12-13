@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { setCountedTag } from '../../lib/countTagActions'
 import { useTaskStore } from '../../store/taskStore'
 import { useAppTodayKey } from '../../hooks/useAppClock'
 import { useDateFormat } from '../../hooks/useDateFormat'
-import { countedTotals, countTagKey } from '../../lib/countTags'
+import { countTagKey } from '../../lib/countTags'
+import { countedTotals } from '../../lib/countTagTotals'
 import { fromDateKey } from '../../lib/dateKey'
 import { formatDuration, formatDurationShort } from '../../lib/timeGrid'
 import { colorVars, recordLabelKeyHex } from '../../lib/logCategoryColors'
@@ -30,7 +32,6 @@ export function CountedTagsCard() {
   const counted = useTaskStore((s) => s.addons.countedTags)
   const presets = useTaskStore((s) => s.timeLogTagPresets)
   const colors = useTaskStore((s) => s.logCategoryColors)
-  const setCountedTag = useTaskStore((s) => s.setCountedTag)
   const todayKey = useAppTodayKey()
   const rows = useMemo(() => countedTotals(tasks, counted ?? [], todayKey), [tasks, counted, todayKey])
   // 候補: To-Do のタグ（まだ数えていないもの）
