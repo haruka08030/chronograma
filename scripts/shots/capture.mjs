@@ -462,6 +462,8 @@ const SCREENS = [
   { name: 'planner-recording-row', view: 'planner', timer: { title: 'ES 書く（第一志望）', taskId: 's2', startedAgo: 8 } },
   // 記録中のカレンダー: 右下の ＋ はタイマーの上へ逃げる（#779）
   { name: 'calendar-timer', view: 'calendar', timer: { title: 'レポート', tags: ['課題'], startedAgo: 3 } },
+  // 英語のスマホの今日の計画: 見出しの日付が切れずに読める（#780）
+  { name: 'planner-en', view: 'planner', lang: 'en', mobileOnly: true },
   { name: 'timer-remaining', view: 'planner', timer: { title: 'レポート', tags: ['課題'], startedAgo: 12.4, endsIn: 12.6 } },
   {
     name: 'timer-length-menu',

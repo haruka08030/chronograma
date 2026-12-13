@@ -70,7 +70,8 @@ export function PlannerHeader({
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-baseline gap-2">
           <h1 className={PAGE_TITLE_CLASS}>{viewingToday ? t('planner.todayTitle') : df.monthDayWeekdayLong(date)}</h1>
-          {viewingToday && <span className={`truncate md:hidden ${SUBTLE_TEXT}`}>{df.monthDayWeekdayLong(date)}</span>}
+          {/* スマホは「今日」の横に短い形（英語の「Monday, …」が切れて何日か読めなかった、#780） */}
+          {viewingToday && <span className={`truncate md:hidden ${SUBTLE_TEXT}`}>{df.monthDayWeekday(date)}</span>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {dayNav}
