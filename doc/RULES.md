@@ -26,6 +26,8 @@ main に出すとき（DB と Edge Function は main へのマージでは出な
 
 - 同期と連携（`useSupabaseSync`・Notion・Canvas・Google への送信）は `AccountSync` にまとめ、ログインしてから読む（`AccountSyncLoader`。セッションが保存されていれば起動と同時に読み始める。一度読んだらログアウトしても描いたまま）
 - CSV の取り込みは取り込むときに読む
+- 出ているときだけ要る部品は、出すときに読む: 浮くタイマー（記録中・止めた直後の確かめ。`App.tsx` の `TimerHost`）・勝手にログアウトしたときの知らせ・通知が届かなくなった 1 行・はじめての案内と案内のあとの誘い・「空き ▾」・色ラベルとリストのメニューとカード
+- 通知の組み立て（`localReminders`）は最初の見回りで読む。通知から開く・詳細の欄で使う形の変換は `lib/reminderTask.ts`
 - 起動時に読む JS（gzip）の上限は `scripts/build/startup-size.mjs`（CI で見る）
 - `@supabase/supabase-js` はログインのセッションが保存されている・ログインから戻ってきた（`#access_token`）・アカウント欄でログインの欄を出した・ログインを始めた・ほかのタブでログインしたときに `loadSupabase()` で読む（`getSupabase()` は読み込み済みのときだけ返す。型以外で静的に読まない）
 - 言語の文言は表示する言語の分だけ `i18n/config.ts` が読み（chunk は `locale-ja` / `locale-en`、日本語は date-fns の日本語も一緒）、画面は読み終えてから描く

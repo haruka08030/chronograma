@@ -15,7 +15,7 @@ import { onActiveTimerSynced } from './activeTimerSynced'
 import { canStartTimerFor, startTimerForTask } from './timerDrop'
 import { askConfirm } from './confirmDialog'
 import { planEndMs } from '../../supabase/functions/daily-reminders/schedule.ts'
-import { toReminderTask } from './localReminders'
+import { toReminderTask } from './reminderTask'
 import { zonedNow } from './timeZone'
 import i18n from '../i18n/config'
 

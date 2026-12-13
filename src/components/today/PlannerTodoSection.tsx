@@ -11,8 +11,13 @@ import { PlannerTaskRow, type PlannerRowEnv } from './PlannerTaskRow'
 import { MoveHereButton, SetTimeButton, TimerButton, TomorrowButton } from './PlannerRowActions'
 import { PlannerAddInput } from './PlannerAddInput'
 import { PlannerListStatus } from './PlannerListStatus'
-import { PlannerOnboarding } from './PlannerOnboarding'
-import { OnboardingNudges } from './OnboardingNudges'
+import { useOnboardingNudge } from '../../hooks/useOnboardingNudge'
+import { lazyNamed } from '../../lib/lazyComponent'
+import { OverlaySuspense } from '../ui/OverlaySuspense'
+
+// はじめて使う人だけに出す案内・誘いなので、起動時には読まない（#768）
+const PlannerOnboarding = lazyNamed(() => import('./PlannerOnboarding'), 'PlannerOnboarding')
+const OnboardingNudges = lazyNamed(() => import('./OnboardingNudges'), 'OnboardingNudges')
 import type { LeftBehind, NowNextPlan } from '../../lib/dayPlan'
 import { PlannerLeftBehind } from './PlannerLeftBehind'
 import { planHex } from '../../lib/planVisual'
@@ -236,9 +241,23 @@ export function PlannerTodoSection({
       {leftBehind.length > 0 && <PlannerLeftBehind items={leftBehind} env={env} />}
 
       {/* はじめて使う人だけ: 今日を見ているとき、追加欄の下に進み具合の 1 行 */}
-      {showOnboarding && <PlannerOnboarding />}
+      {showOnboarding && (
+        <OverlaySuspense>
+          <PlannerOnboarding />
+        </OverlaySuspense>
+      )}
       {/* 案内を終えた直後の 1 回だけの誘い（iPhone の Safari ならホーム画面への追加） */}
-      {viewingToday && <OnboardingNudges />}
+      {viewingToday && <OnboardingNudgesHost />}
     </>
+  )
+}
+
+/** 案内を終えた直後の誘い。出すものが無い間（ほとんどの人）は読まない */
+function OnboardingNudgesHost() {
+  if (useOnboardingNudge() === null) return null
+  return (
+    <OverlaySuspense>
+      <OnboardingNudges />
+    </OverlaySuspense>
   )
 }

@@ -31,6 +31,7 @@ import { formatDate } from './dateFormat'
 import { addDays } from 'date-fns'
 import { minutesOfDay } from './clockTime'
 import { timeRange } from './timeRange'
+import { toReminderTask } from './reminderTask'
 
 const STATE_KEY = 'chronograma-local-reminders'
 /** 閉じていた間の通知はまとめて出さない（開いた瞬間に昔の通知が並ばないように） */
@@ -65,20 +66,6 @@ function saveState(s: LocalState) {
 }
 
 /** アプリの列をサーバーと同じ形に */
-export function toReminderTask(t: Task): ReminderTask {
-  return {
-    id: t.id,
-    title: t.title,
-    list_id: t.listId,
-    scheduled_date: t.scheduledDate,
-    due_date: t.dueDate,
-    due_time: t.dueTime,
-    start_time: t.startTime,
-    end_time: t.endTime,
-    end_date: t.endDate,
-    reminders: t.reminders,
-  }
-}
 
 /** 通知の対象になる未完了のタスク */
 export function reminderCandidates(tasks: readonly Task[], excludedListIds: ReadonlySet<string>): ReminderTask[] {

@@ -24,11 +24,8 @@ import { ColorSwatches } from './ui/ColorSwatches'
 import { useTextEntry } from '../hooks/useTextEntry'
 import { tip } from '../lib/tooltip'
 import { acceptTaskDrag, isTaskDrag } from '../lib/taskDrag'
-import { ListContextMenu } from './ListContextMenu'
 import { SectionLabel } from './ui/SectionLabel'
 import { META_TEXT } from './ui/textClass'
-import { ColorLabelCard } from './labels/ColorLabelCard'
-import { ColorLabelMenu } from './labels/ColorLabelMenu'
 import { FAINT_UNTIL_HOVER } from './ui/revealClass'
 import { rectOf, type AnchorRect } from './timeline/anchoredCard'
 import { colorVars } from '../lib/logCategoryColors'
@@ -36,6 +33,13 @@ import { NAME_MAX_LENGTH } from '../lib/textLimits'
 import { compareByOrder } from '../lib/orderCompare'
 import { useExitGhost } from '../hooks/useExitGhost'
 import { useLabeledSwatches } from '../hooks/useLabeledSwatches'
+import { lazyNamed } from '../lib/lazyComponent'
+import { OverlaySuspense } from './ui/OverlaySuspense'
+
+// 色ラベル・リストのメニューとカードは開いたときだけ使うので、起動時には読まない（#768）
+const ColorLabelMenu = lazyNamed(() => import('./labels/ColorLabelMenu'), 'ColorLabelMenu')
+const ColorLabelCard = lazyNamed(() => import('./labels/ColorLabelCard'), 'ColorLabelCard')
+const ListContextMenu = lazyNamed(() => import('./ListContextMenu'), 'ListContextMenu')
 
 const DUE_VIEWS: { id: SmartView; icon: string }[] = [
   { id: 'all', icon: 'M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z' },
@@ -713,26 +717,34 @@ export function TodoNavContent({ onNavigate }: { onNavigate?: () => void }) {
         />
       ))}
       {labelMenu && (
-        <ColorLabelMenu
-          x={labelMenu.x}
-          y={labelMenu.y}
-          hex={labelMenu.hex}
-          labels={colorLabels}
-          onEdit={() => openLabelCard(labelMenu.hex, labelMenu.row)}
-          onClose={() => setLabelMenu(null)}
-        />
+        <OverlaySuspense onLoadFailed={() => setLabelMenu(null)}>
+          <ColorLabelMenu
+            x={labelMenu.x}
+            y={labelMenu.y}
+            hex={labelMenu.hex}
+            labels={colorLabels}
+            onEdit={() => openLabelCard(labelMenu.hex, labelMenu.row)}
+            onClose={() => setLabelMenu(null)}
+          />
+        </OverlaySuspense>
       )}
-      {labelCard && <ColorLabelCard key={labelCard.hex} {...labelCard} onClose={() => setLabelCard(null)} />}
+      {labelCard && (
+        <OverlaySuspense onLoadFailed={() => setLabelCard(null)}>
+          <ColorLabelCard key={labelCard.hex} {...labelCard} onClose={() => setLabelCard(null)} />
+        </OverlaySuspense>
+      )}
       {listMenu && (
-        <ListContextMenu
-          {...listMenu}
-          onClose={() => setListMenu(null)}
-          onRename={() => {
-            const l = sorted.find((x) => x.id === listMenu.listId)
-            setEditingId(listMenu.listId)
-            setEditName(l?.name ?? '')
-          }}
-        />
+        <OverlaySuspense onLoadFailed={() => setListMenu(null)}>
+          <ListContextMenu
+            {...listMenu}
+            onClose={() => setListMenu(null)}
+            onRename={() => {
+              const l = sorted.find((x) => x.id === listMenu.listId)
+              setEditingId(listMenu.listId)
+              setEditName(l?.name ?? '')
+            }}
+          />
+        </OverlaySuspense>
       )}
     </>
   )

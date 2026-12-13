@@ -36,14 +36,19 @@ beforeEach(() => {
 
 const guide = () => screen.queryByRole('region', { name: 'Getting started' })
 
+/** 遅れて読む部品（`lazyNamed`）が読み終わって描かれるまで待つ */
+async function flushLazy() {
+  for (let i = 0; i < 5; i++) await act(async () => {})
+}
 function openToday() {
   useTaskStore.getState().setPlannerDateKey(toDateKey(appToday()))
   return render(<TodayPlannerView />)
 }
 
 describe('はじめの 3 ステップと初めての同期', () => {
-  it('ログインしていない（この端末だけで使う）人には、すぐに出す', () => {
+  it('ログインしていない（この端末だけで使う）人には、すぐに出す', async () => {
     openToday()
+    await flushLazy()
     expect(guide()).toBeInTheDocument()
   })
 
@@ -66,12 +71,13 @@ describe('はじめの 3 ステップと初めての同期', () => {
     expect(guide()).toBeNull()
   })
 
-  it('アカウントが空なら、初めての同期が終わったところで出す', () => {
+  it('アカウントが空なら、初めての同期が終わったところで出す', async () => {
     auth.user = { id: 'u1' }
     openToday()
     expect(guide()).toBeNull()
 
     act(() => useTaskStore.getState().setDataOwner('u1'))
+    await flushLazy()
     expect(guide()).toBeInTheDocument()
   })
 

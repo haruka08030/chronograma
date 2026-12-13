@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react'
-import { FreeTimeMenu } from './FreeTimeMenu'
 import { useTranslation } from 'react-i18next'
 import { useTaskStore } from '../../store/taskStore'
 import type { DayLoad } from '../../lib/dayLoad'
@@ -17,6 +16,11 @@ import { SUBTLE_TEXT } from '../ui/textClass'
 import { DayMoodBadge } from './DayMood'
 import { useOnboardingFinishedToday } from '../../hooks/useShowsOnboarding'
 import { ChevronDownIcon, StatsIcon } from '../icons'
+import { lazyNamed } from '../../lib/lazyComponent'
+import { OverlaySuspense } from '../ui/OverlaySuspense'
+
+// 「空き ▾」を押したときだけ使うので、起動時には読まない（#768）
+const FreeTimeMenu = lazyNamed(() => import('./FreeTimeMenu'), 'FreeTimeMenu')
 
 /** 今日の計画の上: 題名と日付・日の移動・睡眠・置いた / 空き・記録のパネル */
 export function PlannerHeader({
@@ -120,7 +124,11 @@ export function PlannerHeader({
               </span>
             </button>
           )}
-          {freeMenu && <FreeTimeMenu x={freeMenu.x} y={freeMenu.y} dateKey={dateKey} onClose={() => setFreeMenu(null)} />}
+          {freeMenu && (
+            <OverlaySuspense onLoadFailed={() => setFreeMenu(null)}>
+              <FreeTimeMenu x={freeMenu.x} y={freeMenu.y} dateKey={dateKey} onClose={() => setFreeMenu(null)} />
+            </OverlaySuspense>
+          )}
         </div>
       )}
       {/* 記録（タイマー・後から記録）。ラベル別の時間は振り返るとき（過ぎた日・今日の締めの時刻から）だけ */}
