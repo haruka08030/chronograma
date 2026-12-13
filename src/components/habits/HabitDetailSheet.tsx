@@ -21,10 +21,11 @@ import { useDateFormat } from '../../hooks/useDateFormat'
 import { SideSheet } from '../ui/SideSheet'
 import { DayNav } from '../ui/DayNav'
 import { buttonClass } from '../ui/buttonClass'
+import { useHabitMove } from './useHabitMove'
 import { iconButtonClass } from '../ui/iconButtonClass'
 import { tip } from '../../lib/tooltip'
 import { CARD_TITLE_CLASS } from '../ui/headingClass'
-import { ArchiveIcon, CheckIcon, PauseIcon, PencilIcon, TrashIcon } from '../icons'
+import { ArchiveIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, PauseIcon, PencilIcon, TrashIcon } from '../icons'
 import { ActionMenu } from '../ui/ActionMenu'
 import { useHabitRestEntry } from './useHabitRestEntry'
 import { HabitFormFields } from './HabitFormFields'
@@ -108,6 +109,7 @@ function HabitDetailView({
   const deleteHabit = useTaskStore((s) => s.deleteHabit)
   // 「休む」は右クリック・長押しのメニューと同じ（今日から。休みの日なら「休みを外す」）
   const rest = useHabitRestEntry(h, todayKey)
+  const move = useHabitMove(h.id)
   const [restMenu, setRestMenu] = useState<{ x: number; y: number } | null>(null)
   const goalText = useHabitGoalText(h)
   const streak = habitStreak(h, habitRecords)
@@ -177,6 +179,17 @@ function HabitDetailView({
             {t('habits.archive')}
           </button>
         </div>
+        {/* 並べ替え（#753）。習慣の画面の並び（同じまとまりの中）で上・下へ。端の向きは出さない */}
+        {move.up && (
+          <button type="button" onClick={move.up} {...tip(t('labels.moveUp'), { name: true })} className={iconButtonClass('shrink-0')}>
+            <ChevronUpIcon className="h-5 w-5" />
+          </button>
+        )}
+        {move.down && (
+          <button type="button" onClick={move.down} {...tip(t('labels.moveDown'), { name: true })} className={iconButtonClass('shrink-0')}>
+            <ChevronDownIcon className="h-5 w-5" />
+          </button>
+        )}
         {/* 削除は確認なしでゴミ箱へ。「元に戻す」・ゴミ箱から戻せる（右クリックのメニューと同じ）。タスクの詳細と同じく 🗑 のアイコン */}
         <button
           type="button"

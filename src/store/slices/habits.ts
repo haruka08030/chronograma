@@ -15,6 +15,8 @@ import type { Task } from '../../types/task'
 import { normalizeSleepSchedule } from '../../lib/sleepSchedule'
 import { minutesOfDay } from '../../lib/clockTime'
 import type { SliceContext } from './sliceTypes'
+import { movedHabitOrder } from '../../lib/habitOrder'
+import { habitGroup } from '../../lib/habitGroup'
 
 type HabitsActions = Pick<
   TaskState,
@@ -29,6 +31,7 @@ type HabitsActions = Pick<
   | 'restoreDeletedHabits'
   | 'permanentlyDeleteHabits'
   | 'archiveHabit'
+  | 'moveHabit'
   | 'moveHabitToSleep'
   | 'restoreHabit'
   | 'toggleHabitDate'
@@ -76,6 +79,9 @@ export function createHabitsSlice({ set, get, undo }: SliceContext): HabitsActio
         // 作った日より前の日は変えない（予定の日にしない）
         pastRules: createdPastRules(appTodayKey()),
       }
+      // 並べ替えたことがあれば、いちばん下に（#753）
+      const orders = get().habits.flatMap((h) => (h.order != null ? [h.order] : []))
+      if (orders.length > 0) habit.order = Math.max(...orders) + 1
       set((s) => ({ habits: [...s.habits, habit] }))
       return habit.id
     },
@@ -246,6 +252,19 @@ export function createHabitsSlice({ set, get, undo }: SliceContext): HabitsActio
       if (!get().habits.some((h) => want.has(h.id) && isHabitDeleted(h))) return
       pushUndo()
       set((s) => ({ habits: s.habits.filter((h) => !(want.has(h.id) && isHabitDeleted(h))) }))
+    },
+    moveHabit: (id, delta) => {
+      // 同じまとまり（使用中の習慣・使用中のルーティン・アーカイブ）の中で上・下へ。ゴミ箱は動かさない
+      const next = movedHabitOrder(get().habits, id, delta, (a, b) => habitGroup(a) === habitGroup(b))
+      if (!next) return
+      pushUndo()
+      const now = new Date().toISOString()
+      set((s) => ({
+        habits: s.habits.map((h) => {
+          const order = next.get(h.id)
+          return order === undefined || order === h.order ? h : { ...h, order, updatedAt: now }
+        }),
+      }))
     },
     archiveHabit: (id) => {
       const habit = get().habits.find((h) => h.id === id)

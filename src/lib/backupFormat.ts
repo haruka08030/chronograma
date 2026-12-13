@@ -403,6 +403,8 @@ export function normalizeHabitRow(raw: unknown): Habit | null {
     endTime: readTime(endTime),
     // 古いバックアップには無い（使用中）
     archivedAt: typeof rec.archivedAt === 'string' && !Number.isNaN(Date.parse(rec.archivedAt)) ? rec.archivedAt : null,
+    // 並び順（#753）。古いバックアップには無い（作った順）
+    ...(typeof rec.order === 'number' && Number.isFinite(rec.order) ? { order: rec.order } : {}),
     // 古いバックアップ・1 日も無い習慣には無い
     ...(timeOverrides ? { timeOverrides } : {}),
     ...(restDates ? { restDates } : {}),

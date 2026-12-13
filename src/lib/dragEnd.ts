@@ -15,6 +15,7 @@ import { canNestUnder } from './taskDepth'
 import { todoFilterFor } from './taskFilter'
 import { isIndentIntent, isOutdentIntent } from './taskDragIntent'
 import { compareByOrder } from './orderCompare'
+import { dropHabitRow } from './habitDnD'
 
 /**
  * 画面全体の DndContext でドラッグを離したときの動き（タイマーへ・インデント・セクション/サブタスク/タスク/リストの並べ替え・
@@ -60,6 +61,9 @@ export function applyDragEnd(event: DragEndEvent) {
     return
   }
   const overId = over.id as string
+
+  // 習慣の画面の行（#753）
+  if (dropHabitRow(activeId, overId)) return
 
   if (activeId.startsWith(DRAGSEC_PREFIX) && overId.startsWith(DROPSEC_PREFIX)) {
     const a = parseSectionReorderId(activeId, DRAGSEC_PREFIX)

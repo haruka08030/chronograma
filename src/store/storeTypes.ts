@@ -405,6 +405,8 @@ export interface TaskState {
   /** ゴミ箱から完全に削除 */
   permanentlyDeleteHabits: (ids: string[]) => void
   /** 今日の計画・一覧・タイムライン・統計から外す（達成日は残す）。「元に戻す」付きのトースト */
+  /** 同じまとまり（使用中の習慣・ルーティン・アーカイブ）の中で `delta` だけ上（-）・下（+）へ（#753） */
+  moveHabit: (id: string, delta: number) => void
   archiveHabit: (id: string) => void
   /** 寝る時間の習慣を睡眠に移す（#653）: 習慣の時間を睡眠の予定に、その記録を睡眠に直し、習慣はアーカイブ。⌘Z で 1 回で戻す */
   moveHabitToSleep: (id: string) => void

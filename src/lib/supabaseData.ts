@@ -70,6 +70,8 @@ interface HabitRow {
   archived_at?: string | null
   /** 日ごとの時間（`018`）。古い DB には無い。無い・null は無し */
   time_overrides?: unknown
+  /** 並び順（`057`、#753）。古い DB には無い。無い・null はまだ並べ替えていない */
+  sort_order?: number | null
   /** 休みの日（`031`）。古い DB には無い。無い・null は無し */
   rest_dates?: unknown
   /** 曜日ごとの時間（`031`）。古い DB には無い。無い・null は無し */
@@ -214,6 +216,7 @@ function rowToHabit(row: HabitRow): Habit {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     archivedAt: typeof row.archived_at === 'string' ? row.archived_at : null,
+    ...(typeof row.sort_order === 'number' && Number.isFinite(row.sort_order) ? { order: row.sort_order } : {}),
     ...withTimeOverrides(row.time_overrides),
     ...withRestDates(row.rest_dates),
     ...withWeekdayTimes(row.weekday_times),
@@ -268,6 +271,7 @@ function habitToRow(userId: string, h: Habit): HabitRow {
     created_at: h.createdAt,
     updated_at: h.updatedAt,
     archived_at: h.archivedAt ?? null,
+    sort_order: h.order ?? null,
     time_overrides: h.timeOverrides ?? null,
     rest_dates: h.restDates ?? null,
     weekday_times: h.weekdayTimes ?? null,

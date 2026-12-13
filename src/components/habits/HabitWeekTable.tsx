@@ -13,6 +13,9 @@ import { useDateFormat } from '../../hooks/useDateFormat'
 import { CheckIcon } from '../icons'
 import { useHabitGoalText } from './useHabitGoalText'
 import type { HabitMenuProps } from './useHabitMenu'
+import { useHabitSortable } from './useHabitSortable'
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { habitDragId } from '../../lib/habitDnD'
 
 /** 7 日の列。見出しと各行で同じ幅にして縦にそろえる（スマホは横いっぱい） */
 const DAYS_GRID = 'grid grid-cols-7 md:w-80 md:shrink-0'
@@ -65,18 +68,20 @@ export function HabitWeekTable({
         <div className={TAIL} />
       </div>
       <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
-        {habits.map((h) => (
-          <HabitWeekRow
-            key={h.id}
-            habit={h}
-            weekDates={weekDates}
-            todayKey={todayKey}
-            habitRecords={habitRecords}
-            menuProps={menuProps(h.id)}
-            onOpen={() => onOpen(h)}
-            added={h.id === addedId}
-          />
-        ))}
+        <SortableContext items={habits.map((h) => habitDragId(h.id))} strategy={verticalListSortingStrategy}>
+          {habits.map((h) => (
+            <HabitWeekRow
+              key={h.id}
+              habit={h}
+              weekDates={weekDates}
+              todayKey={todayKey}
+              habitRecords={habitRecords}
+              menuProps={menuProps(h.id)}
+              onOpen={() => onOpen(h)}
+              added={h.id === addedId}
+            />
+          ))}
+        </SortableContext>
       </ul>
     </div>
   )
@@ -125,20 +130,28 @@ function HabitWeekRow({
         return longest.count > 0 ? t('habits.longestValueDay', { count: longest.count }) : null
       })()
 
+  const { setNodeRef, style: dragStyle, grip, dragging } = useHabitSortable(h.id)
+
   return (
     <li
       {...menuProps}
+      ref={setNodeRef}
+      style={dragStyle}
       data-habit-row={h.id}
-      className={`flex select-none flex-col gap-2 px-3 py-3 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/30 md:flex-row md:items-center md:px-4 md:py-2.5 ${added ? 'animate-sheet-in' : ''}`}
+      className={`group flex select-none flex-col gap-2 py-3 pl-1 pr-3 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/30 md:flex-row md:items-center md:py-2.5 md:pl-1.5 md:pr-4 ${dragging ? 'bg-white shadow-lg dark:bg-zinc-900' : ''} ${added ? 'animate-sheet-in' : ''}`}
     >
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="gc-dot h-3 w-3 shrink-0 rounded-full" style={colorVars(h.color)} aria-hidden />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">{h.title}</span>
-          <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">{goalText}</span>
-        </span>
-        {tail && <span className="shrink-0 text-xs tabular-nums text-zinc-500 dark:text-zinc-400 md:hidden">{tail}</span>}
-      </button>
+      <div className="flex min-w-0 flex-1 items-center gap-1">
+        {/* つまみ ⠿ で並べ替え（#753） */}
+        {grip}
+        <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+          <span className="gc-dot h-3 w-3 shrink-0 rounded-full" style={colorVars(h.color)} aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">{h.title}</span>
+            <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">{goalText}</span>
+          </span>
+          {tail && <span className="shrink-0 text-xs tabular-nums text-zinc-500 dark:text-zinc-400 md:hidden">{tail}</span>}
+        </button>
+      </div>
       {timesPerWeek ? (
         <TimesPerWeekSlots habit={h} weekDates={weekDates} todayKey={todayKey} habitRecords={habitRecords} />
       ) : (
