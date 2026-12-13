@@ -101,7 +101,9 @@ export function overlapSlotStyle(
  * （1 日のどこかにログがあるだけで全体を半分にすると、空いた右半分が無駄になる）。
  * `fixedLanes` なら常に 予定=左半分 / ログ=右半分。ただし `full` に当たる塊は全幅:
  * - `fromTop` より下だけの塊（記録を置けない未来）
- * - 片方の列だけで、`ids` のもの（記録した予定と 1 つにまとめた記録のタイル、#724）を含む塊
+ * - 片方の列だけで、`ids` のもの（記録した予定と 1 つにまとめた記録のタイル、#724）を含む塊。
+ *   記録だけの塊では、まとめたタイルが全幅（2 列にまたがる）で、重なるほかの記録は記録の列（右半分）にタイルの上に重ねる
+ *   （全幅を等分すると、まとめたタイルが予定の列だけに寄って予定に見える、#766）
  */
 export function layoutPlanAndLog(
   plans: readonly OverlapInput[],
@@ -124,6 +126,8 @@ export function layoutPlanAndLog(
   }
 
   const styles = new Map<string, CSSProperties>()
+  /** 重ねる記録の下に敷く、まとめたタイル */
+  const underlays = new Set<string>()
   for (const cluster of clusters) {
     const p = cluster.filter((x) => !x.isLog)
     const l = cluster.filter((x) => x.isLog)
@@ -136,6 +140,14 @@ export function layoutPlanAndLog(
       const slots = layoutOverlaps(items, mode === 'cascade')
       for (const it of items) styles.set(`${it.isLog ? 'log' : 'plan'}:${it.id}`, overlapSlotStyle(slots.get(it.id), start, width, 2, mode))
     }
+    const tiles = p.length === 0 ? l.filter((x) => full.ids?.has(x.id)) : []
+    const others = l.filter((x) => !tiles.includes(x))
+    if (tiles.length > 0 && others.length > 0) {
+      place(tiles, 0, 100)
+      place(others, 50, 50)
+      for (const x of tiles) underlays.add(`log:${x.id}`)
+      continue
+    }
     place(p, 0, split ? 50 : 100)
     place(l, split ? 50 : 0, split ? 50 : 100)
   }
@@ -147,7 +159,10 @@ export function layoutPlanAndLog(
   let lastTop = 0
   for (const cluster of clusters) {
     const base = cluster[0]!.top < visualEnd ? lastTop + 1 : 0
-    const order = mode === 'cascade' ? [...cluster].sort((a, b) => b.height - a.height || a.top - b.top) : cluster
+    const sorted = mode === 'cascade' ? [...cluster].sort((a, b) => b.height - a.height || a.top - b.top) : cluster
+    // まとめたタイルを先（下）に、その上に重ねる記録
+    const under = (x: (typeof cluster)[number]) => (underlays.has(`log:${x.id}`) ? 0 : 1)
+    const order = [...sorted].sort((a, b) => under(a) - under(b))
     order.forEach((item, i) => {
       const key = `${item.isLog ? 'log' : 'plan'}:${item.id}`
       const z = Math.min(base + i, MAX_STACK_Z)
