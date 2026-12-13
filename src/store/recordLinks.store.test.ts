@@ -18,6 +18,7 @@ const { makeTask } = await import('./taskHelpers')
 const { frequentLogs } = await import('../lib/logCategory')
 const { normalizeActiveTimer, sameActiveTimer } = await import('../lib/timerSync')
 const { INBOX_ID } = await import('./storeConstants')
+const { appTodayKey } = await import('../lib/timeZone')
 const { setCountedTag, setLogCountTags } = await import('../lib/countTagActions')
 
 const NOW = '2026-10-08T03:00:00.000Z'
@@ -99,7 +100,7 @@ describe('時間を数えるタグ（#763）', () => {
   })
 
   it('印を付けた日から数える。To-Do から始めた記録（▶・後から記録）にその To-Do の数えるタグが付く', () => {
-    expect(useTaskStore.getState().addons.countedTags).toEqual([{ tag: '中国語', label: '勉強', since: '2026-10-08' }])
+    expect(useTaskStore.getState().addons.countedTags).toEqual([{ tag: '中国語', label: '勉強', since: appTodayKey() }])
     const todo = makeTask({ title: '単語帳', listId: INBOX_ID, tags: ['中国語', '毎日'] }, 1)
     useTaskStore.setState({ tasks: [todo] })
     useTaskStore.getState().startTimer('単語帳', [], todo.id)
