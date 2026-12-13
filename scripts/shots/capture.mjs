@@ -1242,6 +1242,12 @@ const SCREENS = [
     ],
   },
   { name: 'habits', view: 'habits' },
+  // アーカイブした習慣の詳細（見るだけ、#754）
+  {
+    name: 'habits-archived-detail',
+    view: 'habits',
+    click: ['button:has-text("アーカイブ") >> visible=true >> nth=-1', 'li[data-habit-row] button >> visible=true >> nth=-3'],
+  },
   // 習慣の追加欄（色選びはラベル付きの色選び）
   { name: 'habits-add', view: 'habits', click: 'button:has-text("習慣を追加")' },
   // 習慣を追加するフォームで「曜日を指定」を選んだ状態（曜日のピル）

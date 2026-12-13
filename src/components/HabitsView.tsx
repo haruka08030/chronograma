@@ -61,8 +61,8 @@ export function HabitsView() {
     setDetail((prev) => ({ habitId, edit, seq: (prev?.seq ?? 0) + 1 }))
   }, [])
   const closeDetail = useCallback(() => setDetail(null), [])
-  // 消した・アーカイブした習慣の詳細は閉じる。閉じたあとも右へ引っ込む動きのあいだは残す
-  const detailHabit = detail ? (activeHabits.find((h) => h.id === detail.habitId) ?? null) : null
+  // 消した習慣の詳細は閉じる（アーカイブした習慣は見るだけの詳細、#754）。閉じたあとも右へ引っ込む動きのあいだは残す
+  const detailHabit = detail ? (allHabits.find((h) => h.id === detail.habitId) ?? null) : null
   const sheetValue = useMemo(() => (detail && detailHabit ? { ...detail, habit: detailHabit } : null), [detail, detailHabit])
   const sheet = usePresence(sheetValue)
 
@@ -176,7 +176,13 @@ export function HabitsView() {
         )}
 
         {archivedHabits.length > 0 && (
-          <ArchivedHabits habits={archivedHabits} open={showArchived} onToggle={() => setShowArchived((v) => !v)} menuProps={menuProps} />
+          <ArchivedHabits
+            habits={archivedHabits}
+            open={showArchived}
+            onToggle={() => setShowArchived((v) => !v)}
+            menuProps={menuProps}
+            onOpen={(h) => openDetail(h.id)}
+          />
         )}
       </div>
       {habitMenu && (

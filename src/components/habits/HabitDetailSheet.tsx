@@ -25,7 +25,7 @@ import { useHabitMove } from './useHabitMove'
 import { iconButtonClass } from '../ui/iconButtonClass'
 import { tip } from '../../lib/tooltip'
 import { CARD_TITLE_CLASS } from '../ui/headingClass'
-import { ArchiveIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, PauseIcon, PencilIcon, TrashIcon } from '../icons'
+import { ArchiveIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, PauseIcon, PencilIcon, RestoreIcon, TrashIcon } from '../icons'
 import { ActionMenu } from '../ui/ActionMenu'
 import { useHabitRestEntry } from './useHabitRestEntry'
 import { HabitFormFields } from './HabitFormFields'
@@ -64,7 +64,8 @@ export function HabitDetailSheet({
   dateKey?: string | null
   onClose: () => void
 }) {
-  const [editing, setEditing] = useState(startEditing)
+  // アーカイブした習慣は見るだけ（編集は開かない、#754）
+  const [editing, setEditing] = useState(startEditing && !habit.archivedAt)
   return (
     <SideSheet
       label={habit.title}
@@ -107,6 +108,7 @@ function HabitDetailView({
   const { t } = useTranslation()
   const archiveHabit = useTaskStore((s) => s.archiveHabit)
   const deleteHabit = useTaskStore((s) => s.deleteHabit)
+  const restoreHabit = useTaskStore((s) => s.restoreHabit)
   // 「休む」は右クリック・長押しのメニューと同じ（今日から。休みの日なら「休みを外す」）
   const rest = useHabitRestEntry(h, todayKey)
   const move = useHabitMove(h.id)
@@ -148,36 +150,46 @@ function HabitDetailView({
       {/* 🗑 は右端に固定し、ボタンだけ折り返す（狭い幅で 🗑 だけが下の行に落ちない） */}
       <div className="flex items-start gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
         <div className="flex min-w-0 flex-1 flex-wrap gap-2">
-          <button type="button" onClick={onEdit} className={buttonClass({ variant: 'secondary', size: 'md' })}>
-            <PencilIcon className="h-4 w-4" strokeWidth={1.75} />
-            {t('common.edit')}
-          </button>
-          {rest && !h.archivedAt && (
-            <button
-              type="button"
-              aria-haspopup={rest.entry.kind === 'sub' ? 'menu' : undefined}
-              onClick={(e) => {
-                if (rest.entry.kind === 'leaf') return rest.entry.run()
-                const r = e.currentTarget.getBoundingClientRect()
-                setRestMenu({ x: r.left, y: r.bottom + 4 })
-              }}
-              className={buttonClass({ variant: 'secondary', size: 'md' })}
-            >
-              <PauseIcon className="h-4 w-4" />
-              {rest.entry.label}
+          {/* アーカイブした習慣は見るだけ。戻すと使用中の詳細になる（#754） */}
+          {h.archivedAt ? (
+            <button type="button" onClick={() => restoreHabit(h.id)} className={buttonClass({ variant: 'secondary', size: 'md' })}>
+              <RestoreIcon className="h-4 w-4" />
+              {t('habits.restore')}
             </button>
+          ) : (
+            <>
+              <button type="button" onClick={onEdit} className={buttonClass({ variant: 'secondary', size: 'md' })}>
+                <PencilIcon className="h-4 w-4" strokeWidth={1.75} />
+                {t('common.edit')}
+              </button>
+              {rest && !h.archivedAt && (
+                <button
+                  type="button"
+                  aria-haspopup={rest.entry.kind === 'sub' ? 'menu' : undefined}
+                  onClick={(e) => {
+                    if (rest.entry.kind === 'leaf') return rest.entry.run()
+                    const r = e.currentTarget.getBoundingClientRect()
+                    setRestMenu({ x: r.left, y: r.bottom + 4 })
+                  }}
+                  className={buttonClass({ variant: 'secondary', size: 'md' })}
+                >
+                  <PauseIcon className="h-4 w-4" />
+                  {rest.entry.label}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  archiveHabit(h.id)
+                  onClose()
+                }}
+                className={buttonClass({ variant: 'secondary', size: 'md' })}
+              >
+                <ArchiveIcon className="h-4 w-4" />
+                {t('habits.archive')}
+              </button>
+            </>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              archiveHabit(h.id)
-              onClose()
-            }}
-            className={buttonClass({ variant: 'secondary', size: 'md' })}
-          >
-            <ArchiveIcon className="h-4 w-4" />
-            {t('habits.archive')}
-          </button>
         </div>
         {/* 並べ替え（#753）。習慣の画面の並び（同じまとまりの中）で上・下へ。端の向きは出さない */}
         {move.up && (
