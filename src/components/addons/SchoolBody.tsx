@@ -28,7 +28,8 @@ import { ERROR_TEXT, HINT_TEXT, META_TEXT } from '../ui/textClass'
 import { SchoolTermBar } from './SchoolTermBar'
 import { useTermCourses } from '../../hooks/useTermCourses'
 import { CoursePage } from './CoursePage'
-import { CourseTimeDrafts, draftSlots, draftsOk, filledDrafts, type CourseTimeDraft } from './CourseTimes'
+import { CourseTimeDrafts } from './CourseTimes'
+import { draftSlots, draftsOk, filledDrafts, type CourseTimeDraft } from '../../lib/courseTimeDrafts'
 import { useDateFormat } from '../../hooks/useDateFormat'
 
 /**

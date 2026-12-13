@@ -27,7 +27,8 @@ import { NEUTRAL_HEX } from '../../lib/googleColors'
 import { tip } from '../../lib/tooltip'
 import { iconButtonClass } from '../ui/iconButtonClass'
 import { CloseIcon } from '../icons'
-import { CourseTimeDrafts, draftSlots, draftsOk, type CourseTimeDraft } from './CourseTimes'
+import { CourseTimeDrafts } from './CourseTimes'
+import { draftSlots, draftsOk, type CourseTimeDraft } from '../../lib/courseTimeDrafts'
 
 /** 「つながない」を選ぶ値（科目のタグは前後の空白を落としてあるので、空白で始まる値と重ならない） */
 const NONE = ' none'
