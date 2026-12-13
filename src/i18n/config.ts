@@ -52,12 +52,16 @@ export const i18nReady: Promise<unknown> = i18n
     console.error('[i18n] could not load strings', err)
   })
 
-// 読み上げ・自動翻訳・フォント選びが表示中の言語に合うよう、<html lang> を揃える
+// 読み上げ・自動翻訳・フォント選びが表示中の言語に合うよう、<html lang> を揃える。
+// タブの題名も表示中の言語のキャッチコピーにする（index.html の題名は日本語のまま。英語で開いても日本語だった、#782）
 function syncDocumentLang(lng: string | undefined) {
   if (typeof document === 'undefined' || !lng) return
   document.documentElement.lang = lng
+  if (i18n.exists('account.tagline')) document.title = `Chronograma — ${i18n.t('account.tagline')}`
 }
 syncDocumentLang(i18n.resolvedLanguage)
 i18n.on('languageChanged', () => syncDocumentLang(i18n.resolvedLanguage))
+// 文言はあとから読む（`lazyLocales`）ので、読み終えたときにも合わせる
+void i18nReady.then(() => syncDocumentLang(i18n.resolvedLanguage))
 
 export default i18n
