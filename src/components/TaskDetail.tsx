@@ -16,6 +16,7 @@ import { TaskColorSectionFields } from './detail/TaskColorSectionFields'
 import { SubtasksField } from './detail/SubtasksField'
 import { SeriesScopeField } from './detail/SeriesScopeField'
 import { SomedayMonthsField } from './detail/SomedayMonthsField'
+import { DreamStepsField } from './detail/DreamStepsField'
 import { deleteTaskAsking } from '../lib/seriesScope'
 
 /**
@@ -93,6 +94,8 @@ export function TaskDetail({
           <TaskColorSectionFields task={task} />
           {/* 予定にはサブタスクを付けない */}
           {!isEventTask(task) && <SubtasksField task={task} />}
+          {/* 夢は予定にした一歩の一覧と、次の一歩を日付を選んで予定にする欄（#759） */}
+          {listKind === 'someday' && !task.parentId && task.somedayTier === 'dream' && <DreamStepsField task={task} />}
         </>
       )}
     </div>

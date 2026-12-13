@@ -224,6 +224,12 @@ export default {
     noGaps: 'No free time left',
     open: 'Find to-dos that fit your free time',
   },
+  dreamSteps: {
+    dateLabel: 'On',
+    title: 'Scheduled steps ({{count}})',
+    placeholder: 'Schedule the next step',
+    dateAria: 'Date for the next step',
+  },
   planner: {
     useHabit: 'Use the habit “{{title}}” instead of a to-do',
     habitAlreadyOnDay: '“{{title}}” is already a habit on this day',

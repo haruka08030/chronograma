@@ -210,6 +210,12 @@ export default {
     noGaps: 'これからの空き時間はありません',
     open: '空き時間に入る To-Do を探す',
   },
+  dreamSteps: {
+    dateLabel: '予定する日',
+    title: '予定にした一歩（{{count}}）',
+    placeholder: '次の一歩を予定する',
+    dateAria: '次の一歩の日付',
+  },
   planner: {
     useHabit: 'To-Do にせず習慣「{{title}}」にする',
     habitAlreadyOnDay: '「{{title}}」はこの日の習慣にあります',

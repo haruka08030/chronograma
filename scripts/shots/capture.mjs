@@ -1535,6 +1535,22 @@ const SCREENS = [
     noDreams: true,
     typeInto: { selector: 'input[data-quickadd] >> visible=true', text: 'オーロラを見る' },
   },
+  // 夢の詳細の「予定にした一歩」（#759）
+  {
+    name: 'someday-dream-steps',
+    list: 'seed-someday',
+    extraTasks: [
+      (state) => ({
+        id: 'step-hsk',
+        title: 'HSK の過去問を 1 回分',
+        dreamId: 's21',
+        scheduledDate: state.tasks.find((x) => x.id === 's7').scheduledDate,
+        order: 30,
+      }),
+    ],
+    click: 'section[aria-label="人生で"] [data-task-row="s21"] button >> nth=0',
+    scrollTo: '[role=dialog] input[placeholder="次の一歩を予定する"]',
+  },
   { name: 'checklist', list: 'seed-shopping' },
   // 行に乗せたとき（PC だけ）。いつかは締切の代わりに「予定する」
   { name: 'todo-hover', view: 'all', hover: 'div.group.cursor-pointer:has-text("ES 書く（第一志望）")' },
