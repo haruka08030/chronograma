@@ -143,3 +143,9 @@ export function unsplitLogs(
   hits.sort((a, b) => `${b.dueDate} ${b.startTime}`.localeCompare(`${a.dueDate} ${a.startTime}`))
   return { ids: hits.map((x) => x.id), minutes }
 }
+
+/** 数えるタグを足した並び（もう数えていればそのまま。数え始めは `today`）。授業の科目のタグを足すときに使う（#765） */
+export function withCountedTag(list: readonly CountedTag[], tag: string, label: string, today: string): CountedTag[] {
+  if (!tag.trim() || list.some((c) => countTagKey(c.tag) === countTagKey(tag))) return [...list]
+  return normalizeCountedTags([...list, { tag: tag.trim(), label, since: today }])
+}

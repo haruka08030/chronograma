@@ -1,6 +1,8 @@
 /** 毎週の予定（授業など、#279）の繰り返しの付け替え・範囲を選んだ削除と、時間割の設定・マスからの授業の出し入れ */
 import type { Task } from '../../types/task'
 import { courseKey, eventCourse, lmsCourses } from '../../lib/courseLinks'
+import { withCountedTag } from '../../lib/countTags'
+import { labelForHex } from '../../lib/logCategoryColors'
 import { changeSeriesRule, occurrenceFrom, seriesDates, seriesScopeIds, sharedSeriesPatch } from '../../lib/eventSeries'
 import { classStartDate, normalizeTimetable } from '../../lib/timetable'
 import { renameCourse, withAbsence } from '../../lib/schoolTerms'
@@ -100,7 +102,10 @@ export function createEventSeriesSlice({ set, get, undo }: SliceContext): EventS
       }
       const rows = [first, ...dates.slice(1).map((d) => occurrenceFrom(first, d, series, newId(), now))]
       pushUndo({ key: 'undo.classAdded', params: { title: name, count: rows.length } })
-      set((st) => ({ tasks: [...st.tasks, ...rows] }))
+      // 授業の科目のタグは時間を数える印が付いた状態で始まる（#765。属するラベルは授業の色のラベル）
+      const label = color ? (labelForHex(color, s.timeLogTagPresets, s.logCategoryColors) ?? '') : ''
+      const countedTags = withCountedTag(s.addons.countedTags ?? [], course, label, appTodayKey())
+      set((st) => ({ tasks: [...st.tasks, ...rows], addons: { ...st.addons, countedTags } }))
       return rows.length
     },
 

@@ -1665,6 +1665,11 @@ export default {
     fromLms: 'Canvas / Moodle course',
     connectLms: 'Connect Canvas or Moodle',
     guide: 'School help',
+    studyEmptyTag: 'No records tagged “#{{tag}}” yet. Records started from this class or its assignments get it automatically',
+    studyStartCounting: 'Track time for “#{{tag}}”',
+    studyCounted_one: '{{count}} counted record',
+    studyCounted_other: '{{count}} counted records',
+    studyCandidates: '{{count}} to tag',
     studyTitle: 'Study time',
     studyTerm: 'This term: {{time}}',
     studyAssignment: 'Assignments {{time}}',
@@ -1672,9 +1677,6 @@ export default {
     studySelf: 'Self-study {{time}}',
     studyWeek: 'Week of {{date}}: {{time}}',
     studyWeeksAria: 'Study time by week',
-    studyEmpty:
-      'Nothing logged yet. Start logging from an assignment with ▶, or start a log title with the class name, like “{{example}}”, and it shows up here.',
-    studyExample: '{{name}} review',
     hintAbsence: 'When you miss a class, mark it with “Mark absent” on the event card, or “Absent today” here.',
   },
   hints: {

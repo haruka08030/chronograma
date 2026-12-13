@@ -11,6 +11,7 @@ import { reanchorTasks } from '../lib/taskTimeZone'
 import { foldTaskFolders, needsFold } from '../lib/foldTaskFolders'
 import type { ExtraTimeZone } from '../lib/extraTimeZones'
 import type { EventTemplate } from '../lib/eventTemplates'
+import { labelForHex } from '../lib/logCategoryColors'
 import { classTags, courseKey, eventCourse, lmsCourses, withCourseLink, withCourseTag, type CourseLink } from '../lib/courseLinks'
 import { withRemoved, withSkipped, withoutRestored, type SkippedEvent } from '../lib/skippedEvents'
 import { fitMyEventTimes, withMyEventTimes, withMyTime, withRemovedTime, type MyEventTime } from '../lib/myEventTimes'
@@ -77,7 +78,7 @@ import { createDayMoodsSlice } from './slices/dayMoods'
 import type { DayMoods } from '../lib/dayMood'
 import { DEFAULT_TIMETABLE, type Timetable } from '../lib/timetable'
 import { DEFAULT_ADDONS, isAddonNotifyOn, withAddonOn, type Addons } from '../lib/addons'
-import { countTagKey, normalizeCountedTags, normalizeCountTagList } from '../lib/countTags'
+import { countTagKey, normalizeCountedTags, normalizeCountTagList, withCountedTag } from '../lib/countTags'
 import type { SleepTimer } from '../lib/sleepTimer'
 import { normalizeDues } from '../lib/dues'
 import { courseSlots, renameCourse, withAbsence, withAbsenceLimit, withAddedCourse, withRemovedCourse } from '../lib/schoolTerms'
@@ -282,6 +283,13 @@ export const useTaskStore = create<TaskState>()(
                   return sameValue(tags, t.tags) ? t : { ...t, tags, updatedAt: now }
                 }),
               }))
+            }
+            // 選んだ科目のタグは時間を数える印が付いた状態で始まる（#765。属するラベルは授業の色のラベル）
+            if (course.trim()) {
+              const cls = s0.tasks.find((t) => t.kind === 'event' && !t.deletedAt && courseKey(t.title) === key)
+              const label = cls?.color ? (labelForHex(cls.color, s0.timeLogTagPresets, s0.logCategoryColors) ?? '') : ''
+              const countedTags = withCountedTag(s0.addons.countedTags ?? [], course, label, appTodayKey())
+              if (countedTags.length !== (s0.addons.countedTags ?? []).length) set((st) => ({ addons: { ...st.addons, countedTags } }))
             }
             get().setCourseLink(eventTitle, course)
           })

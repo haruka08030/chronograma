@@ -4,7 +4,7 @@ import { useTaskStore } from '../../store/taskStore'
 import { ABSENCE_LIMIT_MAX, attendanceText, attendanceTone, timetableClasses } from '../../lib/timetable'
 import { courseSlots, inTermRange, isAbsent, type Term } from '../../lib/schoolTerms'
 import { ABSENCE_COURSE_TITLE_MAX } from '../../lib/absenceCourses'
-import { courseKey, lmsCourses } from '../../lib/courseLinks'
+import { classTags, courseKey, lmsCourses } from '../../lib/courseLinks'
 import { openTaskDetail } from '../../lib/overlays'
 import { isSubmitEnter } from '../../lib/keyboard'
 import { useAppTodayKey } from '../../hooks/useAppClock'
@@ -20,7 +20,9 @@ import { DUE_TONE_CLASS, NOTICE_TONE_CLASS } from '../ui/dueTone'
 import { dueDateLabel } from '../ui/dueDateLabel'
 import { ERROR_TEXT, HINT_TEXT, META_TEXT } from '../ui/textClass'
 import { useTermCourses } from '../../hooks/useTermCourses'
-import { courseStudyTime } from '../../lib/courseStudy'
+import { courseStudyTime, studyCandidates } from '../../lib/courseStudy'
+import { countTagKey } from '../../lib/countTags'
+import { CountTagLogList } from '../counted/CountTagLogList'
 import { formatDuration } from '../../lib/timeGrid'
 import { colorVars } from '../../lib/logCategoryColors'
 import { NEUTRAL_HEX } from '../../lib/googleColors'
@@ -365,7 +367,16 @@ function CourseStudySection({ term, title, lms }: { term: Term; title: string; l
   const df = useDateFormat()
   const today = useAppTodayKey()
   const tasks = useTaskStore((s) => s.tasks)
-  const study = useMemo(() => courseStudyTime(tasks, term, { title, lms }, today), [tasks, term, title, lms, today])
+  const counted = useTaskStore((s) => s.addons.countedTags)
+  const setCountedTag = useTaskStore((s) => s.setCountedTag)
+  // 授業の科目のタグ（#760。授業の予定のタグ → 取り込んだ科目 → 授業名）。このタグの付いた記録を数える（#765）
+  const tag = useMemo(() => classTags(tasks, title)[0] ?? lms ?? title, [tasks, title, lms])
+  const isCounted = !!counted?.some((c) => countTagKey(c.tag) === countTagKey(tag))
+  const study = useMemo(() => courseStudyTime(tasks, term, tag, today), [tasks, term, tag, today])
+  const candidates = useMemo(() => studyCandidates(tasks, term, { title, tag }, today), [tasks, term, title, tag, today])
+  // 一覧は開いたときの記録で固定する（付けた・外した行も残る）
+  const [shown, setShown] = useState<{ kind: 'counted' | 'candidates'; ids: string[] } | null>(null)
+  const toggle = (kind: 'counted' | 'candidates', ids: string[]) => setShown((cur) => (cur?.kind === kind ? null : { kind, ids }))
   const parts = (
     [
       ['assignment', 'school.studyAssignment'],
@@ -382,8 +393,14 @@ function CourseStudySection({ term, title, lms }: { term: Term; title: string; l
       <h2 id="course-study" className={CARD_TITLE_CLASS}>
         {t('school.studyTitle')}
       </h2>
+      {/* 前からある授業で、科目のタグをまだ数えていなければ、ここで数え始める */}
+      {!isCounted && (
+        <button type="button" onClick={() => setCountedTag(tag, '')} className={buttonClass({ variant: 'secondary', size: 'sm' }, 'mt-2')}>
+          {t('school.studyStartCounting', { tag })}
+        </button>
+      )}
       {study.total === 0 ? (
-        <p className={`mt-1 ${HINT_TEXT}`}>{t('school.studyEmpty', { example: t('school.studyExample', { name: title }) })}</p>
+        <p className={`mt-1 ${HINT_TEXT}`}>{t('school.studyEmptyTag', { tag })}</p>
       ) : (
         <>
           <p className="mt-1 text-sm tabular-nums text-zinc-800 dark:text-zinc-100">
@@ -410,6 +427,29 @@ function CourseStudySection({ term, title, lms }: { term: Term; title: string; l
           </ul>
         </>
       )}
+      <div className="mt-2 flex flex-wrap gap-x-3">
+        {study.ids.length > 0 && (
+          <button
+            type="button"
+            aria-expanded={shown?.kind === 'counted'}
+            onClick={() => toggle('counted', study.ids)}
+            className={buttonClass({ variant: 'link', size: 'xs' })}
+          >
+            {t('school.studyCounted', { count: study.ids.length })}
+          </button>
+        )}
+        {isCounted && candidates.length > 0 && (
+          <button
+            type="button"
+            aria-expanded={shown?.kind === 'candidates'}
+            onClick={() => toggle('candidates', candidates)}
+            className={buttonClass({ variant: 'link', size: 'xs' })}
+          >
+            {t('school.studyCandidates', { count: candidates.length })}
+          </button>
+        )}
+      </div>
+      {shown && <CountTagLogList ids={shown.ids} label="" />}
     </section>
   )
 }

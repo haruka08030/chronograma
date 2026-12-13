@@ -232,11 +232,14 @@ describe('時間割の設定', () => {
 
 describe('授業の科目のタグ（#760）', () => {
   it('入れた授業は名前のタグを持ち、科目を選ぶと全部の回のタグが付け替わる（1 回で戻る）', () => {
-    useTaskStore.setState({ courseLinks: [] })
+    useTaskStore.setState((st) => ({ courseLinks: [], addons: { ...st.addons, countedTags: [] } }))
     const { rows } = addMondayClass()
     expect(rows.every((t) => t.tags[0] === '経済学入門')).toBe(true)
+    // 科目のタグは時間を数える印が付いた状態で始まる（#765）
+    expect(S().addons.countedTags?.map((c) => c.tag)).toEqual(['経済学入門'])
     S().setCourseTag('経済学入門', 'ECON 101')
     expect(live().every((t) => t.tags[0] === 'ECON 101' && !t.tags.includes('経済学入門'))).toBe(true)
+    expect(S().addons.countedTags?.map((c) => c.tag)).toEqual(['経済学入門', 'ECON 101'])
     S().undoLastOperation()
     expect(live().every((t) => t.tags[0] === '経済学入門')).toBe(true)
   })
