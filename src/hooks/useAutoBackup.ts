@@ -5,7 +5,7 @@ import { appTodayKey } from '../lib/timeZone'
 import { backupJsonOf, hasSettingsData } from '../store/slices/data'
 import type { TaskState } from '../store/storeTypes'
 import { INBOX_LIST_ID } from '../store/storeConstants'
-import { DEFAULT_LIST_IDS } from '../lib/syncMerge'
+import { DEFAULT_LIST_IDS } from '../lib/syncIds'
 
 /** 開きっぱなしで日をまたいだときも、その日の控えを取る */
 const CHECK_MS = 30 * 60_000

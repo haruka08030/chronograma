@@ -10,8 +10,10 @@ import { BUILTIN_NAMES, LEGACY_BUILTIN_LIST_NAMES } from '../locales/builtinName
 import { reanchorTask } from './taskTimeZone'
 import { appTimeZone } from './timeZone'
 import { BASELINE_KEY_PREFIX, readStored, storedKeys, writeStored } from './dataStore'
+import { baselineKey, clearBaseline, DEFAULT_LIST_IDS, SYNC_INBOX_LIST_ID } from './syncIds'
 
-export const SYNC_INBOX_LIST_ID = '__inbox__'
+// 起動時に要る小さな値は `syncIds`（同期の合わせ方は起動時に読まない）。前からの読み先のためにここからも出す
+export { clearBaseline, DEFAULT_LIST_IDS, SYNC_INBOX_LIST_ID }
 
 export interface SyncSnapshot {
   lists: TaskList[]
@@ -656,9 +658,6 @@ export function isMassDelete(local: SyncSnapshot, remote: SyncSnapshot, baseline
   return localEmpty && baselineHasRows && total > 0
 }
 
-/** 最初から作る「いつか」「買い物」の id。どの端末・どの言語で作っても同じ id にして、同期で 2 つにならないように */
-export const DEFAULT_LIST_IDS = { someday: 'default-someday', checklist: 'default-shopping' } as const
-
 /**
  * 前の版の初期リストの名前（どの言語で作られたか分からないので、全部の言語の名前）。
  * 前の版は初期リストを言語ごとの名前・ばらばらの id で作っていた
@@ -774,8 +773,6 @@ export function adoptServerStamps(current: SyncSnapshot, pushed: SyncSnapshot, s
   return out
 }
 
-const baselineKey = (userId: string) => `${BASELINE_KEY_PREFIX}${userId}`
-
 /**
  * 最後に読んだ・書いた控え（#257）。置き場所の文字列が同じなら JSON.parse し直さない（1 回の同期で何度も読む）。
  * 返す控えは呼ぶ側で書き換えない
@@ -804,14 +801,6 @@ export function hasOtherUsersBaseline(userId: string): boolean {
     /* 読めなければ、無いものとして扱う */
   }
   return false
-}
-
-export function clearBaseline(userId: string) {
-  try {
-    writeStored(baselineKey(userId), null)
-  } catch {
-    /* ignore */
-  }
 }
 
 /**
