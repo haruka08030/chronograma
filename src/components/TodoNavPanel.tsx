@@ -1,3 +1,4 @@
+import { loadNavOpenLists, saveNavOpenLists } from '../lib/navOpenLists'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useFitInViewport } from '../hooks/useFitInViewport'
@@ -13,7 +14,7 @@ import { useDndContext, useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { TaskList } from '../types/list'
-import { CartIcon, CloseIcon, EllipsisIcon, PencilIcon, PlusIcon, StarIcon } from './icons'
+import { CartIcon, ChevronRightIcon, CloseIcon, EllipsisIcon, PencilIcon, PlusIcon, StarIcon } from './icons'
 import { ICON_PATHS } from '../lib/iconPaths'
 import { unplannedListIds } from '../lib/listKind'
 import { colorLabelText, NO_LABEL, todoColorLabels, todoNavTags, unlabeledTodoCount, type TodoColorLabel } from '../lib/todoColorLabels'
@@ -71,9 +72,12 @@ function SortableListItem({
   onDelete,
   onColorPick,
   onContextMenu,
+  sectionsOpen,
 }: {
   list: TaskList
   isSelected: boolean
+  /** セクションがあるときだけ: 出しているか（無ければ undefined、#788） */
+  sectionsOpen?: boolean
   onSelect: () => void
   onStartEdit: () => void
   onDelete: () => void
@@ -157,10 +161,18 @@ function SortableListItem({
       <button
         type="button"
         aria-current={isSelected ? 'page' : undefined}
+        aria-expanded={sectionsOpen}
         className="min-w-0 flex-1 truncate rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-accent-400/50"
       >
         {list.name}
       </button>
+      {/* セクションを出しているかの印（開け閉めは行・名前のボタンを押す、#788）。名前を詰めないよう小さく、マウスで乗せて操作のボタンが出ている間は引っ込める */}
+      {sectionsOpen !== undefined && (
+        <ChevronRightIcon
+          aria-hidden
+          className={`-ml-1 h-3 w-3 shrink-0 text-zinc-400 transition-transform [@media(hover:hover)]:group-hover:hidden ${sectionsOpen ? 'rotate-90' : ''}`}
+        />
+      )}
 
       {/* マウスの画面: 開いているリストは常に、ほかは乗せたとき（キーボードで中にいるとき）に出す。ふだんは場所を取らず、名前を詰めない。
           タッチ（スマホ・タブレットとも）はつまみと ⋯（To-Do の行と同じメニュー）。✎・× を並べると、名前を押すつもりで消してしまう */}
@@ -491,6 +503,15 @@ export function TodoNavContent({ onNavigate }: { onNavigate?: () => void }) {
   }
   for (const arr of sectionsByList.values()) arr.sort(compareByOrder)
 
+  // セクションを出しているリスト（端末に覚える、#788）
+  const [openLists, setOpenLists] = useState<string[]>(loadNavOpenLists)
+  const setListOpen = (listId: string, open: boolean) =>
+    setOpenLists((cur) => {
+      if (cur.includes(listId) === open) return cur
+      const next = open ? [...cur, listId] : cur.filter((x) => x !== listId)
+      saveNavOpenLists(next)
+      return next
+    })
   const handleNav = (cb: () => void) => {
     cb()
     onNavigate?.()
@@ -620,12 +641,24 @@ export function TodoNavContent({ onNavigate }: { onNavigate?: () => void }) {
             )
           }
 
+          const hasSections = listSections.length > 0
+          const sectionsOpen = hasSections ? openLists.includes(list.id) : undefined
           return (
             <div key={list.id} className="relative">
               <SortableListItem
                 list={list}
                 isSelected={isSelected && !quickAddSectionId}
-                onSelect={() => handleNav(() => selectList(list.id))}
+                sectionsOpen={sectionsOpen}
+                // 開くとセクションを出す。開いているリストをもう一度押すとセクションを畳む（ナビは閉じない、#788）
+                onSelect={() => {
+                  // もう開いているリストは開け閉めだけ（スマホのドロワーも閉じない）
+                  if (isSelected && !quickAddSectionId && hasSections) {
+                    setListOpen(list.id, !sectionsOpen)
+                    return
+                  }
+                  if (hasSections) setListOpen(list.id, true)
+                  handleNav(() => selectList(list.id))
+                }}
                 onStartEdit={() => {
                   setEditingId(list.id)
                   setEditName(list.name)
@@ -634,14 +667,15 @@ export function TodoNavContent({ onNavigate }: { onNavigate?: () => void }) {
                 onColorPick={() => setColorPickId(colorPickId === list.id ? null : list.id)}
                 onContextMenu={(e) => setListMenu({ x: e.clientX, y: e.clientY, listId: list.id })}
               />
-              {listSections.map((sec) => (
-                <SubNavRow
-                  key={sec.id}
-                  label={sec.name}
-                  selected={isSelected && quickAddSectionId === sec.id}
-                  onClick={() => handleNav(() => selectListSection(list.id, sec.id))}
-                />
-              ))}
+              {sectionsOpen &&
+                listSections.map((sec) => (
+                  <SubNavRow
+                    key={sec.id}
+                    label={sec.name}
+                    selected={isSelected && quickAddSectionId === sec.id}
+                    onClick={() => handleNav(() => selectListSection(list.id, sec.id))}
+                  />
+                ))}
               {colorPickId === list.id && (
                 <ColorPicker current={list.color} onChange={(c) => updateListColor(list.id, c)} onClose={() => setColorPickId(null)} />
               )}

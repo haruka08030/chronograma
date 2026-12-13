@@ -487,6 +487,15 @@ const SCREENS = [
       { wait: 300 },
     ],
   },
+  // ナビのリストを開くとセクションが出る（#788）。スマホはドロワーを開いて撮る
+  {
+    name: 'nav-sections-open',
+    list: 'seed-someday',
+    steps: [
+      { mobileClick: 'button[aria-label="リストを開く"] >> visible=true' },
+      { click: 'button[aria-expanded="false"]:has-text("やりたいこと") >> visible=true' },
+    ],
+  },
   { name: 'timer-remaining', view: 'planner', timer: { title: 'レポート', tags: ['課題'], startedAgo: 12.4, endsIn: 12.6 } },
   {
     name: 'timer-length-menu',
