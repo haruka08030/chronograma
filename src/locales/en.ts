@@ -230,6 +230,13 @@ export default {
     placeholder: 'Schedule the next step',
     dateAria: 'Date for the next step',
   },
+  labelTotals: {
+    title: 'Time by label',
+    week: 'This week',
+    month: 'This month',
+    all: 'All time',
+    untaggedHint: 'Give a record a label to count it under that label',
+  },
   planner: {
     useHabit: 'Use the habit “{{title}}” instead of a to-do',
     habitAlreadyOnDay: '“{{title}}” is already a habit on this day',

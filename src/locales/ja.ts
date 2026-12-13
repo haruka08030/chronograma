@@ -216,6 +216,13 @@ export default {
     placeholder: '次の一歩を予定する',
     dateAria: '次の一歩の日付',
   },
+  labelTotals: {
+    title: 'ラベルごとの時間',
+    week: '今週',
+    month: '今月',
+    all: 'これまで',
+    untaggedHint: 'ラベルを付けると、そのラベルの時間に入ります',
+  },
   planner: {
     useHabit: 'To-Do にせず習慣「{{title}}」にする',
     habitAlreadyOnDay: '「{{title}}」はこの日の習慣にあります',
