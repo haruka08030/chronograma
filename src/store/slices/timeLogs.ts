@@ -152,7 +152,9 @@ export function createTimeLogsSlice({ set, get, undo }: SliceContext): TimeLogsA
       if (previous) {
         // 寝るときに記録のタイマーを止め忘れない。記録にして閉じてから寝る（startTimer の切り替えと同じ知らせ）
         const saved = timerRecordTimes(previous.startedAt, new Date().toISOString()) !== null
-        get().stopTimer()
+        // 1 分未満は stopTimer の「元に戻す」を出さず、ここの知らせだけにする
+        if (saved) get().stopTimer()
+        else set({ activeTimer: null, completePromptTaskId: null })
         get().showMoveBanner({ key: saved ? 'sleep.timerStopped' : 'quickLog.switchedUnsaved', params: { title: previous.taskTitle } })
       }
       set({ sleepTimer: { startedAt: new Date().toISOString() } })
@@ -193,7 +195,8 @@ export function createTimeLogsSlice({ set, get, undo }: SliceContext): TimeLogsA
       if (previous) {
         // 1 分未満は記録に残らない（stopTimer と同じ判定）ので「保存して」とは言わない
         const saved = timerRecordTimes(previous.startedAt, new Date().toISOString()) !== null
-        get().stopTimer()
+        if (saved) get().stopTimer()
+        else set({ activeTimer: null, completePromptTaskId: null })
         get().showMoveBanner({ key: saved ? 'quickLog.switched' : 'quickLog.switchedUnsaved', params: { title: previous.taskTitle } })
       }
       const nowMs = Date.now()
@@ -293,7 +296,18 @@ export function createTimeLogsSlice({ set, get, undo }: SliceContext): TimeLogsA
       // 1 分未満は誤操作とみなして記録しない（`timerRecordTimes` が null を返す）
       const times = timerRecordTimes(timer.startedAt, new Date().toISOString())
       if (!times) {
-        set({ activeTimer: null, completePromptTaskId: null })
+        // 黙って消すと記録されなかったことに気づけない（#773）。押し間違いなら「元に戻す」で同じ開始時刻のまま続ける
+        discardedTimer = timer
+        const title = timer.taskTitle.trim()
+        set({
+          activeTimer: null,
+          completePromptTaskId: null,
+          undoBanner: {
+            text: title ? { key: 'undo.timerTooShort', params: { title } } : { key: 'undo.timerTooShortUntitled' },
+            at: Date.now(),
+            restoreTimer: true,
+          },
+        })
         return
       }
       const { dueDate, endDate, startTime, endTime } = times

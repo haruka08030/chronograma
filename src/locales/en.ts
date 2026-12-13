@@ -1398,6 +1398,8 @@ export default {
     occurrencesDeleted_one: 'Deleted {{count}} occurrence',
     timerDiscarded: 'Discarded the “{{title}}” log',
     timerDiscardedUntitled: 'Discarded the log',
+    timerTooShort: '“{{title}}” was under a minute, so it wasn’t logged',
+    timerTooShortUntitled: 'Under a minute, so it wasn’t logged',
     tasksUnchecked: 'Unchecked {{count}} items',
     tasksUnchecked_one: 'Unchecked {{count}} item',
     dueDeleted: 'Deleted “{{name}}”',
