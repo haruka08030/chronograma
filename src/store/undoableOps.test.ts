@@ -93,6 +93,25 @@ describe('取り消せなかった操作をトーストから戻す（#490）', 
     useTaskStore.setState({ activeTimer: null })
   })
 
+  it('1 分未満で止めた記録は、記録しなかったことを知らせ、戻すと同じ開始時刻で続く（#773）', () => {
+    const timer = { taskTitle: 'ES', startedAt: new Date(Date.now() - 20_000).toISOString(), tags: [] }
+    const logs = S().tasks.length
+    useTaskStore.setState({ activeTimer: timer, undoBanner: null })
+    S().stopTimer()
+    expect(S().activeTimer).toBeNull()
+    expect(S().tasks.length).toBe(logs)
+    expect(S().undoBanner).toMatchObject({ text: { key: 'undo.timerTooShort', params: { title: 'ES' } }, restoreTimer: true })
+    expect(S().restoreDiscardedTimer()).toBe(true)
+    expect(S().activeTimer).toEqual(timer)
+
+    // 切り替えのときは切り替えの知らせだけ（「元に戻す」は出さない）
+    useTaskStore.setState({ undoBanner: null })
+    S().startTimer('ジム')
+    expect(S().undoBanner).toBeNull()
+    expect(S().activeTimer?.taskTitle).toBe('ジム')
+    useTaskStore.setState({ activeTimer: null })
+  })
+
   it('全部外すはトーストに件数を出し、戻すとチェックが付く', async () => {
     useTaskStore.setState({ tasks: [task('a', { completed: true }), task('b', { completed: true }), task('c')], undoBanner: null })
     S().uncheckTasks(['a', 'b', 'c'])

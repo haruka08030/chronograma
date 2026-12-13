@@ -1343,6 +1343,8 @@ export default {
     occurrencesDeleted: '{{count}} 回分を削除しました',
     timerDiscarded: '「{{title}}」の記録を破棄しました',
     timerDiscardedUntitled: '記録を破棄しました',
+    timerTooShort: '「{{title}}」は 1 分未満だったので記録しませんでした',
+    timerTooShortUntitled: '1 分未満だったので記録しませんでした',
     tasksUnchecked: '{{count}} 件のチェックを外しました',
     dueDeleted: '「{{name}}」を削除しました',
     termDeleted: '「{{name}}」を削除しました',
