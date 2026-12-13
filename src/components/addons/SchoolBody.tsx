@@ -24,10 +24,12 @@ import { fieldClass } from '../ui/fieldClass'
 import { sectionLabelClass } from '../ui/sectionLabelClass'
 import { CARD_TITLE_CLASS } from '../ui/headingClass'
 import { NOTICE_TONE_CLASS } from '../ui/dueTone'
-import { ERROR_TEXT, META_TEXT } from '../ui/textClass'
+import { ERROR_TEXT, HINT_TEXT, META_TEXT } from '../ui/textClass'
 import { SchoolTermBar } from './SchoolTermBar'
 import { useTermCourses } from '../../hooks/useTermCourses'
 import { CoursePage } from './CoursePage'
+import { CourseTimeDrafts, draftSlots, draftsOk, filledDrafts, type CourseTimeDraft } from './CourseTimes'
+import { useDateFormat } from '../../hooks/useDateFormat'
 
 /**
  * 追加機能「学校」のページ（#617・#622）。上で学期を選び、その学期の時間割と授業の一覧。
@@ -154,7 +156,8 @@ function CourseList({ term, onOpen }: { term: Term; onOpen: (title: string) => v
 
 /**
  * 学期に授業を足す。名前を打つか、候補（学期の間の Google カレンダーの毎週の予定・一覧に無い Canvas・Moodle の科目）を押す。
- * Google の予定は自動では入れない（バイト・ジムと区別がつかない）
+ * Google の予定は自動では入れない（バイト・ジムと区別がつかない）。
+ * 時間（#518。曜日・始まり〜終わり、時限に関係なく）を入れると、学期の間の毎週の予定も作る
  */
 function AddCourseDialog({
   term,
@@ -171,7 +174,11 @@ function AddCourseDialog({
   const tasks = useTaskStore((s) => s.tasks)
   const calendarEvents = useTaskStore((s) => s.calendarEvents)
   const addCourse = useTaskStore((s) => s.addCourse)
+  const addCourseTimes = useTaskStore((s) => s.addCourseTimes)
+  const df = useDateFormat()
   const [title, setTitle] = useState(initialTitle)
+  const [drafts, setDrafts] = useState<CourseTimeDraft[]>([])
+  const timesOk = draftsOk(drafts)
   const inputRef = useRef<HTMLInputElement>(null)
   const taken = new Set(existing.map((c) => courseKey(c.title)))
   const name = title.trim()
@@ -190,8 +197,10 @@ function AddCourseDialog({
   }, [calendarEvents, tasks, term, existing])
 
   const save = (value = name) => {
-    if (!value || taken.has(courseKey(value))) return
-    addCourse(term.id, value)
+    if (!value || taken.has(courseKey(value)) || !timesOk) return
+    const slots = draftSlots(drafts)
+    if (slots.length > 0) addCourseTimes(term.id, value, slots)
+    else addCourse(term.id, value)
     onClose()
   }
 
@@ -214,6 +223,17 @@ function AddCourseDialog({
         />
         {dup && <span className={`mt-1 block ${ERROR_TEXT}`}>{t('absences.nameTaken')}</span>}
       </label>
+      <div className="mt-4">
+        <span className={sectionLabelClass('field', 'mb-1 block')}>{t('absences.times')}</span>
+        <CourseTimeDrafts drafts={drafts} onChange={setDrafts} />
+        <p className={`mt-1 ${HINT_TEXT}`}>
+          {filledDrafts(drafts).length > 0
+            ? t('absences.termWeekly', {
+                term: `${df.monthDay(term.termStart)}${t('common.timeRangeSeparator')}${df.monthDay(term.termEnd)}`,
+              })
+            : t('absences.timesHint')}
+        </p>
+      </div>
       {suggestions.length > 0 && (
         <div className="mt-3">
           <p className={META_TEXT}>{t('school.suggestions')}</p>
@@ -230,7 +250,12 @@ function AddCourseDialog({
         <button type="button" onClick={onClose} className={buttonClass({ variant: 'ghost', size: 'md' })}>
           {t('common.cancel')}
         </button>
-        <button type="button" onClick={() => save()} disabled={!name || dup} className={buttonClass({ variant: 'primary', size: 'md' })}>
+        <button
+          type="button"
+          onClick={() => save()}
+          disabled={!name || dup || !timesOk}
+          className={buttonClass({ variant: 'primary', size: 'md' })}
+        >
           {t('common.save')}
         </button>
       </div>

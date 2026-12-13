@@ -563,9 +563,14 @@ export interface TaskState {
   setCourseAbsenceLimit: (termId: string, title: string, limit: number | null) => void
   /** 学期に授業を足す（「授業を追加」。時間割・LMS に無くても並ぶ） */
   addCourse: (termId: string, title: string) => void
-  /** 追加した授業の名前を直す（欠席・休める回数も新しい名前に移す） */
+  /**
+   * 授業の時間（曜日・開始〜終了）ごとに、学期の間の毎週の予定を作る（#518。時間割のマスと同じ `addTimetableClass`。時限に合わなくてもよい）。
+   * 授業は学期の授業の一覧にも入る。作った回の数を返す
+   */
+  addCourseTimes: (termId: string, title: string, slots: { weekday: number; startTime: string; endTime: string }[]) => number
+  /** 追加した授業の名前を直す（欠席・休める回数・授業の時間の毎週の予定も新しい名前に移す） */
   renameAddedCourse: (from: string, to: string) => void
-  /** 授業を学期の一覧から外す（欠席・休める回数も消す。Canvas・Moodle の科目は外した印を付ける。⌘Z で戻せる） */
+  /** 授業を学期の一覧から外す（欠席・休める回数も消す。授業の時間の毎週の予定は今日から後の回をゴミ箱へ。Canvas・Moodle の科目は外した印を付ける。⌘Z で戻せる） */
   removeCourse: (termId: string, title: string, lms: boolean) => void
   /** 時間割の設定を保存する（同じ中身なら何もしない） */
   saveTimetable: (timetable: Timetable) => void

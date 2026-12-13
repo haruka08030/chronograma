@@ -315,16 +315,54 @@ export function withRemovedCourse(school: School, termId: string, title: string,
 /* ---------- 時間割の授業（毎週の予定）と学期 ---------- */
 
 /**
- * 時間割の授業の回か（#452）。毎週の予定で、学期の中、月〜土のどこかの時限に始まる回。`term` を渡すとその学期の回だけ。
+ * 授業の回か（#452）。毎週の予定で、学期の中、月〜土のどこかの時限に始まる回（時間割の授業）か、
+ * その学期に「授業を追加」で入れた授業と同じ名前の回（#518。時限・曜日に関係なく）。`term` を渡すとその学期の回だけ。
  * 欠席を数えるのはこの回だけ（毎週のほかの予定、1 回だけの予定は数えない）
  */
 export function isClassTask(t: Task, periods: readonly TimetablePeriod[], school: School, term?: Term | null): boolean {
   if (!isEventTask(t) || !t.series || t.deletedAt || !t.scheduledDate || !t.startTime) return false
   const at = termOn(school, t.scheduledDate)
   if (!at || (term && at.id !== term.id)) return false
+  const key = courseKey(t.title)
+  if (key && at.courses.some((c) => courseKey(c) === key)) return true
   const weekday = isoWeekday(fromDateKey(t.scheduledDate))
   if (!(TIMETABLE_WEEKDAYS as readonly number[]).includes(weekday)) return false
   return periodIndexOf(periods, t.startTime) >= 0
+}
+
+/** 授業の時間（#518）。その名前の毎週の予定 1 つ分。時刻は今日から後の最初の回のもの */
+export type CourseSlot = {
+  seriesId: string
+  weekdays: number[]
+  startTime: string
+  endTime: string
+  /** 今日から後の最初の回（外すときはこの回から後をゴミ箱へ） */
+  nextTaskId: string
+}
+
+/** 学期の中の、その名前の毎週の予定のうち、今日から後に回が残っているもの。曜日・時刻の順 */
+export function courseSlots(tasks: readonly Task[], term: Pick<Term, 'termStart' | 'termEnd'>, title: string, today: string): CourseSlot[] {
+  const key = courseKey(title)
+  if (!key) return []
+  const next = new Map<string, Task & { series: NonNullable<Task['series']>; scheduledDate: string }>()
+  for (const t of tasks) {
+    if (!isEventTask(t) || !t.series || t.deletedAt || !t.scheduledDate || t.scheduledDate < today) continue
+    if (!inTermRange(t.scheduledDate, term) || courseKey(t.title) !== key) continue
+    const cur = next.get(t.series.id)
+    if (!cur || t.scheduledDate < cur.scheduledDate) next.set(t.series.id, { ...t, series: t.series, scheduledDate: t.scheduledDate })
+  }
+  const out: CourseSlot[] = []
+  for (const t of next.values()) {
+    if (!t.startTime || !t.endTime) continue
+    out.push({
+      seriesId: t.series.id,
+      weekdays: [...t.series.weekdays].sort((a, b) => a - b),
+      startTime: t.startTime,
+      endTime: t.endTime,
+      nextTaskId: t.id,
+    })
+  }
+  return out.sort((a, b) => (a.weekdays[0] ?? 0) - (b.weekdays[0] ?? 0) || a.startTime.localeCompare(b.startTime))
 }
 
 export type ClassAttendance = Attendance & {
@@ -398,9 +436,12 @@ export function termCourses(
   lmsAll: readonly string[],
 ): TermCourse[] {
   const rows = new Map<string, Omit<TermCourse, 'lms' | 'attendance' | 'assignments'>>()
+  // 追加した授業の時間（#518）の回も授業の回だが、時間割の授業ではない（名前を直せる・外せる）
+  const added = new Set(term.courses.map(courseKey))
   for (const t of tasks) {
     if (!isClassTask(t, periods, school, term)) continue
     const key = courseKey(t.title)
+    if (added.has(key)) continue
     if (!rows.has(key)) rows.set(key, { title: t.title, fromTimetable: true, added: false, fromLms: false })
   }
   for (const title of term.courses) {

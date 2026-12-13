@@ -11,7 +11,7 @@ import { reanchorTasks } from '../lib/taskTimeZone'
 import { foldTaskFolders, needsFold } from '../lib/foldTaskFolders'
 import type { ExtraTimeZone } from '../lib/extraTimeZones'
 import type { EventTemplate } from '../lib/eventTemplates'
-import { withCourseLink, type CourseLink } from '../lib/courseLinks'
+import { courseKey, withCourseLink, type CourseLink } from '../lib/courseLinks'
 import { withRemoved, withSkipped, withoutRestored, type SkippedEvent } from '../lib/skippedEvents'
 import { fitMyEventTimes, withMyEventTimes, withMyTime, withRemovedTime, type MyEventTime } from '../lib/myEventTimes'
 import { resolveEventColors } from '../lib/googleEventColors'
@@ -79,7 +79,9 @@ import { DEFAULT_TIMETABLE, type Timetable } from '../lib/timetable'
 import { DEFAULT_ADDONS, withAddonOn, type Addons } from '../lib/addons'
 import type { SleepTimer } from '../lib/sleepTimer'
 import { normalizeDues } from '../lib/dues'
-import { renameCourse, withAbsence, withAbsenceLimit, withAddedCourse, withRemovedCourse } from '../lib/schoolTerms'
+import { courseSlots, renameCourse, withAbsence, withAbsenceLimit, withAddedCourse, withRemovedCourse } from '../lib/schoolTerms'
+import { isSeriesEvent } from '../lib/eventSeries'
+import { applyTaskPatch } from './taskHelpers'
 import { schoolOfState } from './schoolOfState'
 import { createEventSeriesSlice } from './slices/eventSeries'
 import { DATA_KEYS, VIEW_KEYS, pickKeys } from './persistKeys'
@@ -352,13 +354,45 @@ export const useTaskStore = create<TaskState>()(
         setCourseAbsent: (title, date, absent) => get().saveSchool(withAbsence(schoolOfState(get()), title, date, absent)),
         setCourseAbsenceLimit: (termId, title, limit) => get().saveSchool(withAbsenceLimit(schoolOfState(get()), termId, title, limit)),
         addCourse: (termId, title) => get().saveSchool(withAddedCourse(schoolOfState(get()), termId, title.trim())),
-        renameAddedCourse: (from, to) => get().saveSchool(renameCourse(schoolOfState(get()), from, to.trim())),
+        addCourseTimes: (termId, title, slots) => {
+          let count = 0
+          get().asOneUndo(() => {
+            const name = title.trim()
+            const term = schoolOfState(get()).terms.find((x) => x.id === termId)
+            if (!name || !term) return
+            // 時間を入れた授業は学期の授業の一覧に入れる（欠席を数える回にする）
+            get().saveSchool(withAddedCourse(schoolOfState(get()), termId, name))
+            for (const slot of slots) count += get().addTimetableClass({ ...slot, title: name, color: null }, term)
+          })
+          return count
+        },
+        renameAddedCourse: (from, to) =>
+          get().asOneUndo(() => {
+            const name = to.trim()
+            get().saveSchool(renameCourse(schoolOfState(get()), from, name))
+            // 授業の時間（#518）の毎週の予定も新しい名前に（過ぎた回も。学期の回数を名前で数えるため）
+            const key = courseKey(from)
+            const ids = new Set(
+              get()
+                .tasks.filter((t) => isSeriesEvent(t) && courseKey(t.title) === key && t.title !== name)
+                .map((t) => t.id),
+            )
+            if (!name || ids.size === 0) return
+            undo.pushUndo()
+            const now = new Date().toISOString()
+            set((st) => ({ tasks: st.tasks.map((t) => (ids.has(t.id) ? applyTaskPatch(t, { title: name }, now) : t)) }))
+          }),
         removeCourse: (termId, title, lms) =>
           get().asOneUndo(() => {
-            const next = withRemovedCourse(schoolOfState(get()), termId, title, lms)
-            if (sameValue(next, schoolOfState(get()))) return
+            const school = schoolOfState(get())
+            const next = withRemovedCourse(school, termId, title, lms)
+            if (sameValue(next, school)) return
             undo.pushUndo({ key: 'undo.absenceCourseRemoved', params: { name: title } })
             set({ addons: { ...get().addons, school: next } })
+            // 授業の時間（#518）で作った毎週の予定は、今日から後の回をゴミ箱へ（過ぎた回は記録・欠席の数のために残す）
+            const term = school.terms.find((x) => x.id === termId)
+            if (!lms && term)
+              for (const slot of courseSlots(get().tasks, term, title, appTodayKey())) get().deleteEventSeries(slot.nextTaskId, 'following')
           }),
         ...createDayMoodsSlice(ctx),
         ...createEventSeriesSlice(ctx),

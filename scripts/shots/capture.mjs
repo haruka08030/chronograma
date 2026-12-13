@@ -1024,6 +1024,27 @@ const SCREENS = [
       { click: 'ul[aria-labelledby="school-courses"] button:has-text("統計学") >> nth=0' },
     ],
   },
+  // 授業を足す（#518）: 曜日・時刻の行を 1 つ出したところと、追加した授業（体育）のページの「時間」
+  {
+    name: 'addons-school-times',
+    view: 'addons',
+    state: SCHOOL_ON,
+    steps: [
+      { click: '[data-addon="school"] button:has-text("学校")' },
+      { click: 'button:has-text("授業を追加")' },
+      { fill: { selector: '[role=dialog] input[placeholder="例: 統計学"]', text: '線形代数' } },
+      { click: '[role=dialog] button:has-text("時間を追加")' },
+    ],
+  },
+  {
+    name: 'addons-school-added-course',
+    view: 'addons',
+    state: SCHOOL_ON,
+    steps: [
+      { click: '[data-addon="school"] button:has-text("学校")' },
+      { click: 'ul[aria-labelledby="school-courses"] button:has-text("体育") >> nth=0' },
+    ],
+  },
   {
     name: 'addons-school-term',
     view: 'addons',
