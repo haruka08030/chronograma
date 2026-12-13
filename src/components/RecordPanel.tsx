@@ -31,8 +31,12 @@ import { isLogTask } from '../types/task'
 import { useIsCoarsePointer } from '../hooks/useMediaQuery'
 import { useFocusBackOnClose } from '../hooks/useFocusBackOnClose'
 import { LogTitleInput } from './LogTitleInput'
-import { UntaggedLogList } from './UntaggedLogList'
+import { lazyNamed } from '../lib/lazyComponent'
+import { OverlaySuspense } from './ui/OverlaySuspense'
 import { useLogDraft } from '../hooks/useLogDraft'
+
+/** ラベルなしの記録の一覧は凡例を押したときだけ出るので、起動時に読まない */
+const UntaggedLogList = lazyNamed(() => import('./UntaggedLogList'), 'UntaggedLogList')
 
 /** 「L」キーで今日画面の「記録する」を開くためのイベント */
 /** 「l」で今日を開いて「記録する」を開く（`requestAction`） */
@@ -262,7 +266,9 @@ export function RecordPanel({ dateKey, viewingToday, reviewing }: { dateKey: str
       </ul>
       {untaggedOpen && (
         <div className="mt-1">
-          <UntaggedLogList ids={untaggedOpen} />
+          <OverlaySuspense>
+            <UntaggedLogList ids={untaggedOpen} />
+          </OverlaySuspense>
         </div>
       )}
     </div>

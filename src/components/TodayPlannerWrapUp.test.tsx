@@ -1,5 +1,5 @@
 import { currentLabelText } from '../test/labelPicker'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useTaskStore } from '../store/taskStore'
 import { makeTask } from '../store/taskHelpers'
@@ -132,7 +132,12 @@ describe('ラベルなしの記録（#390・#501）', () => {
     const toggle = screen.getByRole('button', { name: /No label/ })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     act(() => toggle.click())
-    const list = document.querySelector('[data-untagged-logs]') as HTMLElement
+    // 一覧は押したときに読む（起動時に読まない）
+    const list = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-untagged-logs]')
+      if (!el) throw new Error('not loaded yet')
+      return el
+    })
     const rows = within(list).getAllByRole('listitem')
     expect(rows.map((r) => within(r).getAllByRole('button')[0]!.textContent)).toEqual(['読書09:00–10:00', '数学11:00–12:00'])
     act(() => within(rows[0]!).getByRole('button', { name: 'Color and label' }).click())
