@@ -138,7 +138,7 @@ function HabitWeekRow({
       ref={setNodeRef}
       style={dragStyle}
       data-habit-row={h.id}
-      className={`group flex select-none flex-col gap-2 py-3 pl-1 pr-3 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/30 md:flex-row md:items-center md:py-2.5 md:pl-1.5 md:pr-4 ${dragging ? 'bg-white shadow-lg dark:bg-zinc-900' : ''} ${added ? 'animate-sheet-in' : ''}`}
+      className={`group flex select-none flex-col gap-2 px-3 py-3 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/30 md:flex-row md:items-center md:py-2.5 md:pl-1.5 md:pr-4 ${dragging ? 'bg-white shadow-lg dark:bg-zinc-900' : ''} ${added ? 'animate-sheet-in' : ''}`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-1">
         {/* つまみ ⠿ で並べ替え（#753） */}
