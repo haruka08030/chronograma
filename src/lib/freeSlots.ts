@@ -90,3 +90,26 @@ export function findFreeSlots(
   }
   return out
 }
+
+/** 空き時間のひとまとまり（0 時からの分） */
+export type FreeGap = { start: number; end: number }
+
+/**
+ * `from`（15 分に切り上げ）から `until` までの、ふさがっていない時間のまとまり（今日の計画の「空き時間」）。
+ * `minLength` 分より短いすき間は出さない
+ */
+export function freeGaps(
+  busy: readonly BusySpan[],
+  { from, until = DAY_END, minLength = STEP }: { from: number; until?: number; minLength?: number },
+): FreeGap[] {
+  const out: FreeGap[] = []
+  let t = Math.ceil(from / STEP) * STEP
+  for (const b of [...busy].sort((a, c) => a.start - c.start)) {
+    if (b.end <= t) continue
+    if (b.start >= until) break
+    if (b.start - t >= minLength) out.push({ start: t, end: b.start })
+    t = Math.max(t, b.end)
+  }
+  if (until - t >= minLength) out.push({ start: t, end: until })
+  return out
+}

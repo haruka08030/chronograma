@@ -202,6 +202,13 @@ export default {
     clear: '絞り込みを外す',
     remove: '{{name}} の絞り込みを外す',
   },
+  freeTime: {
+    header: '{{date}} の空き時間',
+    noEstimate: '見積もりなし',
+    none: 'この空きに入る To-Do はありません',
+    noGaps: 'これからの空き時間はありません',
+    open: '空き時間に入る To-Do を探す',
+  },
   planner: {
     useHabit: 'To-Do にせず習慣「{{title}}」にする',
     habitAlreadyOnDay: '「{{title}}」はこの日の習慣にあります',

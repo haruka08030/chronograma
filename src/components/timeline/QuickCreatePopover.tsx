@@ -34,7 +34,7 @@ import { useDateFormat } from '../../hooks/useDateFormat'
 import { minutesToTime, toMinutes } from '../../lib/clockTime'
 import { TimeRangeFields } from '../TimeRangeFields'
 import { compareByOrder } from '../../lib/orderCompare'
-import { pickTodoForSlot } from '../../lib/slotFitTodo'
+import { todosForSlot } from '../../lib/slotFitTodo'
 import { formatDuration } from '../../lib/timeGrid'
 import { menuDateHint } from '../../lib/menuDateHint'
 import { toastTitle } from '../../lib/undoWindow'
@@ -43,10 +43,12 @@ import { RecentLogChips } from '../RecentLogChips'
 import { useExitGhost } from '../../hooks/useExitGhost'
 import { habitsMatchingTitle } from '../../lib/habitSuggest'
 import { buildHabitRecordIndex } from '../../lib/habitTiming'
-import { isLogTask } from '../../types/task'
+import { isLogTask, type Task } from '../../types/task'
 import { placeHabitAt } from '../../lib/timelineBlockEdit'
 import { timeRange } from '../../lib/timeRange'
 
+/** 枠に入る To-Do を出す数 */
+const FIT_LIMIT = 3
 const WIDTH = 340
 let lastListId: string = INBOX_LIST_ID
 /** リストの欄で Google のカレンダーを選んだとき（予定だけ。Google の予定として作る）。後ろにカレンダー ID */
@@ -184,11 +186,11 @@ export function QuickCreatePopover({
   const slotStart = toMinutes(startTime) ?? 0
   const slotMinutes = (toMinutes(endTime) ?? 0) - slotStart
   // 枠に入る To-Do を 1 件だけ（記録の列では出さない。書き始めたら消す）
-  const fit = useMemo(
-    () => (asLog ? null : pickTodoForSlot(tasks, dateKey, slotMinutes, excludedListIds)),
+  const fits = useMemo(
+    () => (asLog ? [] : todosForSlot(tasks, dateKey, slotMinutes, excludedListIds, { limit: FIT_LIMIT })),
     [asLog, tasks, dateKey, slotMinutes, excludedListIds],
   )
-  const showFit = fit != null && title.trim() === ''
+  const showFit = fits.length > 0 && title.trim() === ''
   // 題名に名前の合う習慣（選ぶと予定は作らず、その日の習慣の枠をこの時間に置く。決めた曜日以外の日は「この日もやる」日）
   const habits = useTaskStore((s) => s.habits)
   const habitRecords = useMemo(() => buildHabitRecordIndex(tasks.filter(isLogTask)), [tasks])
@@ -263,8 +265,8 @@ export function QuickCreatePopover({
     onCreated(id, openDetail)
   }
 
-  const placeFit = () => {
-    if (!fit?.estimateMinutes) return
+  const placeFit = (fit: Task) => {
+    if (!fit.estimateMinutes) return
     const end = minutesToTime(Math.min(slotStart + fit.estimateMinutes, 24 * 60))
     updateTask(
       fit.id,
@@ -281,18 +283,16 @@ export function QuickCreatePopover({
   const habitText = t('quickCreate.habit', { title: FIT_TITLE }).split(FIT_TITLE)
 
   // 題名だけ切り詰めるので、文の前後（言語で語順が違う）を分けて出す
-  const fitText =
-    fit?.estimateMinutes != null
-      ? t('quickCreate.fit', {
-          title: FIT_TITLE,
-          meta: fit.dueDate
-            ? t('quickCreate.fitMetaDue', {
-                length: formatDuration(fit.estimateMinutes),
-                due: menuDateHint([{ date: fit.dueDate, time: fit.dueTime }], i18n.resolvedLanguage),
-              })
-            : formatDuration(fit.estimateMinutes),
-        }).split(FIT_TITLE)
-      : []
+  const fitText = (fit: Task) =>
+    t('quickCreate.fit', {
+      title: FIT_TITLE,
+      meta: fit.dueDate
+        ? t('quickCreate.fitMetaDue', {
+            length: formatDuration(fit.estimateMinutes ?? 0),
+            due: menuDateHint([{ date: fit.dueDate, time: fit.dueTime }], i18n.resolvedLanguage),
+          })
+        : formatDuration(fit.estimateMinutes ?? 0),
+    }).split(FIT_TITLE)
 
   const onTitleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (isSubmitEnter(e)) {
@@ -441,18 +441,25 @@ export function QuickCreatePopover({
           </span>
         </button>
       ))}
-      {showFit && fit.estimateMinutes != null && (
-        // 既にある To-Do を枠の開始に見積もりの長さで置く（1 件だけ。選ぶ前に選択肢を並べない）
-        <button
-          type="button"
-          onClick={placeFit}
-          className={`-mx-1.5 mt-1.5 flex w-[calc(100%+0.75rem)] min-w-0 items-center rounded-md px-1.5 py-1 text-left text-sm text-zinc-600 transition-colors dark:text-zinc-300 ${MENU_ROW_HOVER} ${MENU_ROW_PRESS}`}
-        >
-          <span className="shrink-0 whitespace-pre">{fitText[0]}</span>
-          <span className="min-w-0 truncate font-medium text-zinc-800 dark:text-zinc-100">{fit.title || t('quickCreate.untitled')}</span>
-          <span className="shrink-0 whitespace-pre">{fitText[1]}</span>
-        </button>
-      )}
+      {showFit &&
+        // 既にある To-Do を枠の開始に見積もりの長さで置く（締切の近い順に 3 件まで、#741）
+        fits.map((fit) => {
+          const text = fitText(fit)
+          return (
+            <button
+              key={fit.id}
+              type="button"
+              onClick={() => placeFit(fit)}
+              className={`-mx-1.5 mt-1.5 flex w-[calc(100%+0.75rem)] min-w-0 items-center rounded-md px-1.5 py-1 text-left text-sm text-zinc-600 transition-colors dark:text-zinc-300 ${MENU_ROW_HOVER} ${MENU_ROW_PRESS}`}
+            >
+              <span className="shrink-0 whitespace-pre">{text[0]}</span>
+              <span className="min-w-0 truncate font-medium text-zinc-800 dark:text-zinc-100">
+                {fit.title || t('quickCreate.untitled')}
+              </span>
+              <span className="shrink-0 whitespace-pre">{text[1]}</span>
+            </button>
+          )
+        })}
       <div className={`mt-3 flex gap-2 text-sm text-zinc-600 dark:text-zinc-300 ${editingTime ? 'items-start' : 'items-center'}`}>
         <ClockIcon className={`h-4 w-4 shrink-0 text-zinc-400 ${editingTime ? 'mt-0.5' : ''}`} strokeWidth={1.75} />
         {editingTime ? (

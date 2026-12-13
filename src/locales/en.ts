@@ -216,6 +216,13 @@ export default {
     clear: 'Clear filters',
     remove: 'Remove the {{name}} filter',
   },
+  freeTime: {
+    header: 'Free time on {{date}}',
+    noEstimate: 'No estimate',
+    none: 'No to-dos fit here',
+    noGaps: 'No free time left',
+    open: 'Find to-dos that fit your free time',
+  },
   planner: {
     useHabit: 'Use the habit “{{title}}” instead of a to-do',
     habitAlreadyOnDay: '“{{title}}” is already a habit on this day',

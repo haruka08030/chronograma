@@ -411,6 +411,13 @@ const SCREENS = [
   },
   { name: 'first-run-signin', fresh: true, view: 'settings', click: 'button:has-text("ログイン") >> visible=true' },
   { name: 'planner', view: 'planner' },
+  // 見出しの「空き ▾」から空き時間と、そこに入る To-Do（#741）
+  {
+    name: 'planner-free-time',
+    view: 'planner',
+    at: '13:10',
+    click: ['button[data-day-free] >> visible=true', '[role=menuitem] >> nth=0'],
+  },
   // 睡眠のタイマー（#519）: 夜は睡眠の行に寝る（▶）、押すと ☾ 23:40 ▬╌ と起きた（☀）
   { name: 'sleep-bedtime', view: 'planner', at: '22:30' },
   {

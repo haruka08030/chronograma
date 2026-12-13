@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { FreeTimeMenu } from './FreeTimeMenu'
 import { useTranslation } from 'react-i18next'
 import { useTaskStore } from '../../store/taskStore'
 import type { DayLoad } from '../../lib/dayLoad'
@@ -15,7 +16,7 @@ import { PAGE_TITLE_CLASS } from '../ui/headingClass'
 import { SUBTLE_TEXT } from '../ui/textClass'
 import { DayMoodBadge } from './DayMood'
 import { useOnboardingFinishedToday } from '../../hooks/useShowsOnboarding'
-import { StatsIcon } from '../icons'
+import { ChevronDownIcon, StatsIcon } from '../icons'
 
 /** 今日の計画の上: 題名と日付・日の移動・睡眠・置いた / 空き・記録のパネル */
 export function PlannerHeader({
@@ -54,7 +55,9 @@ export function PlannerHeader({
   const plannedHint = overCapacity
     ? t('planner.overCapacity', { planned: plannedTime, free: freeTime })
     : t('weekCalendar.freeTimeHint', { free: freeTime })
-  const showSummary = showFree && !reviewing && plannedMinutes > 0
+  const showSummary = showFree && !reviewing
+  // 押すとその日の空き時間と、そこに入る To-Do（#741）
+  const [freeMenu, setFreeMenu] = useState<{ x: number; y: number } | null>(null)
   // スマホは To-Do を最初の画面に出したいので、上の部分を詰める（日付は題名の横、間隔は狭く）
   return (
     <header className="px-6 pb-3 pt-[calc(1rem+env(safe-area-inset-top))] md:pb-5 md:pt-8">
@@ -91,17 +94,31 @@ export function PlannerHeader({
         <div className="mt-3 flex items-center justify-between gap-2 md:mt-5">
           {selectButton ? <SelectModeButton onClick={selectButton.onClick} label={selectButton.label} /> : <span />}
           {showSummary && (
-            <span
+            <button
+              type="button"
               {...tip(plannedHint)}
+              aria-haspopup="menu"
+              aria-expanded={freeMenu !== null}
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect()
+                setFreeMenu({ x: r.right, y: r.bottom })
+              }}
               data-day-free={overCapacity ? 'over' : 'ok'}
-              className={`min-w-0 text-right text-xs tabular-nums ${overCapacity ? NOTICE_TONE_CLASS.overdue : 'text-zinc-400 dark:text-zinc-500'}`}
+              className={`-mr-1.5 inline-flex min-w-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 text-right text-xs tabular-nums transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 ${overCapacity ? NOTICE_TONE_CLASS.overdue : 'text-zinc-500 dark:text-zinc-400'}`}
             >
-              {/* 超えた日は濃さと太さに「（超過）」の文字も付ける。締切ではないので赤にしない（週の見出しと同じ） */}
-              {t('planner.summaryPlannedFree', { time: plannedTime, free: freeTime })}
+              {/* 超えた日は濃さと太さに「（超過）」の文字も付ける。締切ではないので赤にしない（週の見出しと同じ）。置いた To-Do が無い日は空きだけ */}
+              {plannedMinutes > 0
+                ? t('planner.summaryPlannedFree', { time: plannedTime, free: freeTime })
+                : t('weekCalendar.freeTime', { free: freeTime })}
               {overCapacity && t('planner.overCapacityShort')}
-              <span className="sr-only"> {plannedHint}</span>
-            </span>
+              <ChevronDownIcon className="h-3 w-3 shrink-0" aria-hidden />
+              <span className="sr-only">
+                {' '}
+                {plannedHint} {t('freeTime.open')}
+              </span>
+            </button>
           )}
+          {freeMenu && <FreeTimeMenu x={freeMenu.x} y={freeMenu.y} dateKey={dateKey} onClose={() => setFreeMenu(null)} />}
         </div>
       )}
       {/* 記録（タイマー・後から記録）。ラベル別の時間は振り返るとき（過ぎた日・今日の締めの時刻から）だけ */}

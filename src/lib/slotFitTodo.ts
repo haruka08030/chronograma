@@ -14,16 +14,38 @@ export function pickTodoForSlot(
   slotMinutes: number,
   excludedListIds: ReadonlySet<string>,
 ): Task | null {
-  let best: Task | null = null
+  return todosForSlot(tasks, dateKey, slotMinutes, excludedListIds, { limit: 1 })[0] ?? null
+}
+
+/** 時刻の無い・未完了の To-Do で、空きに置けるもの（見積もりは見ない） */
+function slotCandidate(task: Task, dateKey: string, excludedListIds: ReadonlySet<string>): boolean {
+  if (!isActiveTask(task) || !isTodoTask(task) || task.completed || task.parentId) return false
+  if (excludedListIds.has(task.listId) || task.startTime) return false
+  return !(task.scheduledDate && task.scheduledDate > dateKey)
+}
+
+/**
+ * 空き（`slotMinutes` 分）に入る To-Do を `pickTodoForSlot` と同じ順に `limit` 件まで（今日の計画の「空き時間」・作成カード）。
+ * `withoutEstimate` のときは、見積もりの無い To-Do も入るものの後ろに同じ順で足す（長さが分からないので、置くときは枠の長さで決める）
+ */
+export function todosForSlot(
+  tasks: readonly Task[],
+  dateKey: string,
+  slotMinutes: number,
+  excludedListIds: ReadonlySet<string>,
+  { limit = 3, withoutEstimate = false }: { limit?: number; withoutEstimate?: boolean } = {},
+): Task[] {
+  const fits: Task[] = []
+  const unknown: Task[] = []
   for (const task of tasks) {
-    if (!isActiveTask(task) || !isTodoTask(task) || task.completed || task.parentId) continue
-    if (excludedListIds.has(task.listId) || task.startTime) continue
-    if (task.scheduledDate && task.scheduledDate > dateKey) continue
+    if (!slotCandidate(task, dateKey, excludedListIds)) continue
     const estimate = task.estimateMinutes
-    if (!estimate || estimate <= 0 || estimate > slotMinutes) continue
-    if (!best || compareForSlot(task, best, dateKey) < 0) best = task
+    if (estimate && estimate > 0) {
+      if (estimate <= slotMinutes) fits.push(task)
+    } else if (withoutEstimate) unknown.push(task)
   }
-  return best
+  const byOrder = (a: Task, b: Task) => compareForSlot(a, b, dateKey)
+  return [...fits.sort(byOrder), ...unknown.sort(byOrder)].slice(0, limit)
 }
 
 function compareForSlot(a: Task, b: Task, dateKey: string): number {
