@@ -35,7 +35,8 @@ import { minutesToTime, toMinutes } from '../../lib/clockTime'
 import { TimeRangeFields } from '../TimeRangeFields'
 import { compareByOrder } from '../../lib/orderCompare'
 import { todosForSlot } from '../../lib/slotFitTodo'
-import { formatDuration } from '../../lib/timeGrid'
+import { useEstimateScale } from '../../hooks/useEstimateScale'
+import { scaledEstimateText } from '../../lib/scaledEstimateText'
 import { menuDateHint } from '../../lib/menuDateHint'
 import { toastTitle } from '../../lib/undoWindow'
 import { MENU_ROW_HOVER, MENU_ROW_PRESS } from '../ui/surface'
@@ -186,9 +187,11 @@ export function QuickCreatePopover({
   const slotStart = toMinutes(startTime) ?? 0
   const slotMinutes = (toMinutes(endTime) ?? 0) - slotStart
   // 枠に入る To-Do を 1 件だけ（記録の列では出さない。書き始めたら消す）
+  // 入るかどうか・置く長さは見積もりのくせを掛けた長さ（#742）
+  const scale = useEstimateScale()
   const fits = useMemo(
-    () => (asLog ? [] : todosForSlot(tasks, dateKey, slotMinutes, excludedListIds, { limit: FIT_LIMIT })),
-    [asLog, tasks, dateKey, slotMinutes, excludedListIds],
+    () => (asLog ? [] : todosForSlot(tasks, dateKey, slotMinutes, excludedListIds, { limit: FIT_LIMIT, scale })),
+    [asLog, tasks, dateKey, slotMinutes, excludedListIds, scale],
   )
   const showFit = fits.length > 0 && title.trim() === ''
   // 題名に名前の合う習慣（選ぶと予定は作らず、その日の習慣の枠をこの時間に置く。決めた曜日以外の日は「この日もやる」日）
@@ -266,8 +269,9 @@ export function QuickCreatePopover({
   }
 
   const placeFit = (fit: Task) => {
-    if (!fit.estimateMinutes) return
-    const end = minutesToTime(Math.min(slotStart + fit.estimateMinutes, 24 * 60))
+    const minutes = scale(fit).minutes
+    if (!minutes) return
+    const end = minutesToTime(Math.min(slotStart + minutes, 24 * 60))
     updateTask(
       fit.id,
       { scheduledDate: dateKey, startTime, endTime: end },
@@ -288,10 +292,10 @@ export function QuickCreatePopover({
       title: FIT_TITLE,
       meta: fit.dueDate
         ? t('quickCreate.fitMetaDue', {
-            length: formatDuration(fit.estimateMinutes ?? 0),
+            length: scaledEstimateText(t, fit.estimateMinutes ?? 0, scale(fit)),
             due: menuDateHint([{ date: fit.dueDate, time: fit.dueTime }], i18n.resolvedLanguage),
           })
-        : formatDuration(fit.estimateMinutes ?? 0),
+        : scaledEstimateText(t, fit.estimateMinutes ?? 0, scale(fit)),
     }).split(FIT_TITLE)
 
   const onTitleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {

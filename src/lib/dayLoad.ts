@@ -5,6 +5,7 @@ import { durationMinutesForTaskSlot, taskPlacementDate } from './taskTimeRange'
 import { busyMinutes, commitmentSpans } from './freeSlots'
 import { addDays } from 'date-fns'
 import { fromDateKey, toDateKey } from './dateKey'
+import { NO_SCALE, type EstimateScale } from './estimateActual'
 
 /** その日の空き時間と、その日にやると置いた To-Do の時間 */
 export interface DayLoad {
@@ -14,19 +15,27 @@ export interface DayLoad {
   plannedMinutes: number
   /** 置いた To-Do が空きに入りきらない */
   over: boolean
+  /** 時刻なしの To-Do の見積もりにくせ（#742）を掛ける前の `plannedMinutes`。掛けていなければ同じ */
+  unscaledMinutes: number
 }
 
 /**
  * その日（`yyyy-MM-dd`）に置いた To-Do の時間。今日の計画の「予定」と同じものを数える:
  * 記録・予定（授業・バイト）・いつか / チェックリストのリストは入れない（サブタスクはその日に置いたものだけ、`isDayPlanTask`）
  */
-export function plannedTodoMinutes(tasks: readonly Task[], dateKey: string, excludedListIds: ReadonlySet<string> = new Set()): number {
+export function plannedTodoMinutes(
+  tasks: readonly Task[],
+  dateKey: string,
+  excludedListIds: ReadonlySet<string> = new Set(),
+  scale: EstimateScale = NO_SCALE,
+): number {
   let total = 0
   for (const task of tasks) {
     if (!isActiveTask(task) || isLogTask(task) || isEventTask(task)) continue
     if (excludedListIds.has(task.listId)) continue
     if (taskPlacementDate(task) !== dateKey) continue
-    total += (task.startTime && task.endTime ? durationMinutesForTaskSlot(task) : task.estimateMinutes) ?? 0
+    // 時刻なしは見積もり（`scale` でくせを掛けた長さ）。見積もりの無いものは数えない
+    total += task.startTime && task.endTime ? (durationMinutesForTaskSlot(task) ?? 0) : scale(task).minutes
   }
   return total
 }
@@ -46,16 +55,19 @@ export function dayLoad(
   tasks: readonly Task[],
   events: readonly CalendarEvent[],
   dateKey: string,
-  { capacityMinutes, excludedListIds }: { capacityMinutes: number; excludedListIds?: ReadonlySet<string> },
+  { capacityMinutes, excludedListIds, scale }: { capacityMinutes: number; excludedListIds?: ReadonlySet<string>; scale?: EstimateScale },
 ): DayLoad {
   const freeMinutes = freeMinutesOfDay(tasks, events, dateKey, capacityMinutes)
-  const plannedMinutes = plannedTodoMinutes(tasks, dateKey, excludedListIds)
-  return { freeMinutes, plannedMinutes, over: plannedMinutes > freeMinutes }
+  const plannedMinutes = plannedTodoMinutes(tasks, dateKey, excludedListIds, scale)
+  const unscaledMinutes = scale ? plannedTodoMinutes(tasks, dateKey, excludedListIds) : plannedMinutes
+  return { freeMinutes, plannedMinutes, unscaledMinutes, over: plannedMinutes > freeMinutes }
 }
 
 /** 締切の見出しの「入りきらない」に使う、そこまでの見積もりと空き（分） */
 export interface DueFit {
   estimateMinutes: number
+  /** くせを掛ける前の見積もりの合計（掛けていなければ同じ） */
+  unscaledMinutes: number
   freeMinutes: number
   /** 見積もりが空きに入りきらない */
   over: boolean
@@ -75,16 +87,19 @@ export function daysBeforeDue(todayKey: string, dueDate: string): string[] {
  * `groups` は締切の早い順。見積もりが 0 のまとまりは入りきるとみなす
  */
 export function dueFits(
-  groups: readonly { dueDate: string; tasks: readonly Pick<Task, 'estimateMinutes'>[] }[],
+  groups: readonly { dueDate: string; tasks: readonly Pick<Task, 'estimateMinutes' | 'labelId'>[] }[],
   todayKey: string,
   freeOf: (dateKey: string) => number,
+  scale: EstimateScale = NO_SCALE,
 ): Map<string, DueFit> {
   const out = new Map<string, DueFit>()
   let estimate = 0
+  let unscaled = 0
   for (const g of groups) {
-    estimate += g.tasks.reduce((a, t) => a + (t.estimateMinutes ?? 0), 0)
+    estimate += g.tasks.reduce((a, t) => a + scale(t).minutes, 0)
+    unscaled += g.tasks.reduce((a, t) => a + (t.estimateMinutes ?? 0), 0)
     const free = daysBeforeDue(todayKey, g.dueDate).reduce((a, k) => a + freeOf(k), 0)
-    out.set(g.dueDate, { estimateMinutes: estimate, freeMinutes: free, over: estimate > 0 && estimate > free })
+    out.set(g.dueDate, { estimateMinutes: estimate, unscaledMinutes: unscaled, freeMinutes: free, over: estimate > 0 && estimate > free })
   }
   return out
 }

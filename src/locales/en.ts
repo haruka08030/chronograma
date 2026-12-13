@@ -1136,6 +1136,8 @@ export default {
     label: 'This label usually takes {{ratio}}× your estimate',
     all: 'Things usually take {{ratio}}× your estimate',
     apply: 'Make it {{time}}',
+    scaled: 'estimate {{estimate}} × {{ratio}}',
+    scaledFrom: 'Adjusted for how long your estimates usually run ({{time}} before)',
   },
   timeSlot: {
     title: 'Set a time',

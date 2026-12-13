@@ -52,9 +52,11 @@ export function PlannerHeader({
   const overCapacity = showFree && load.over
   const plannedTime = formatDuration(plannedMinutes)
   const freeTime = formatDuration(freeMinutes)
-  const plannedHint = overCapacity
-    ? t('planner.overCapacity', { planned: plannedTime, free: freeTime })
-    : t('weekCalendar.freeTimeHint', { free: freeTime })
+  const plannedHint =
+    (overCapacity
+      ? t('planner.overCapacity', { planned: plannedTime, free: freeTime })
+      : t('weekCalendar.freeTimeHint', { free: freeTime })) +
+    (load.unscaledMinutes !== plannedMinutes ? ` ${t('estimateBias.scaledFrom', { time: formatDuration(load.unscaledMinutes) })}` : '')
   const showSummary = showFree && !reviewing
   // 押すとその日の空き時間と、そこに入る To-Do（#741）
   const [freeMenu, setFreeMenu] = useState<{ x: number; y: number } | null>(null)

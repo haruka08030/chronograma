@@ -5,6 +5,8 @@ import { useAppTodayKey, useNowMinutes } from '../../hooks/useAppClock'
 import { useDateFormat } from '../../hooks/useDateFormat'
 import { busySpans, freeGaps } from '../../lib/freeSlots'
 import { todosForSlot } from '../../lib/slotFitTodo'
+import { useEstimateScale } from '../../hooks/useEstimateScale'
+import { scaledEstimateText } from '../../lib/scaledEstimateText'
 import { unplannedListIds } from '../../lib/listKind'
 import { minutesToTime } from '../../lib/clockTime'
 import { formatDuration } from '../../lib/timeGrid'
@@ -33,6 +35,7 @@ export function FreeTimeMenu({ x, y, dateKey, onClose }: { x: number; y: number;
   const defaultBlockMinutes = useTaskStore((s) => s.defaultBlockMinutes)
   const todayKey = useAppTodayKey()
   const nowMinutes = useNowMinutes()
+  const scale = useEstimateScale()
 
   const entries = useMemo<ActionEntry[]>(() => {
     const excluded = unplannedListIds(lists)
@@ -41,7 +44,7 @@ export function FreeTimeMenu({ x, y, dateKey, onClose }: { x: number; y: number;
     const from = dateKey === todayKey ? nowMinutes : dateKey > todayKey ? FUTURE_DAY_FROM : 24 * 60
     return freeGaps(busy, { from, minLength: 15 }).map((gap) => {
       const length = gap.end - gap.start
-      const todos = todosForSlot(tasks, dateKey, length, excluded, { limit: PER_GAP, withoutEstimate: true })
+      const todos = todosForSlot(tasks, dateKey, length, excluded, { limit: PER_GAP, withoutEstimate: true, scale })
       const range = timeRange(minutesToTime(gap.start), minutesToTime(Math.min(gap.end, 24 * 60 - 1)))
       return {
         kind: 'sub' as const,
@@ -50,14 +53,16 @@ export function FreeTimeMenu({ x, y, dateKey, onClose }: { x: number; y: number;
         hint: formatDuration(length),
         icon: <ClockIcon className="h-4 w-4" />,
         leaves: todos.map((task) => {
-          const minutes = Math.min(task.estimateMinutes || defaultBlockMinutes, length)
+          // 見積もりはくせを掛けた長さ（#742）、無ければ既定の長さ
+          const scaled = scale(task)
+          const minutes = Math.min(scaled.minutes || defaultBlockMinutes, length)
           const start = minutesToTime(gap.start)
           const end = minutesToTime(Math.min(gap.start + minutes, 24 * 60 - 1))
           const due = task.dueDate ? menuDateHint([{ date: task.dueDate, time: task.dueTime }], i18n.resolvedLanguage) : null
           return {
             id: task.id,
             label: task.title || t('quickCreate.untitled'),
-            detail: [task.estimateMinutes ? formatDuration(task.estimateMinutes) : t('freeTime.noEstimate'), due]
+            detail: [scaled.minutes ? scaledEstimateText(t, task.estimateMinutes ?? 0, scaled) : t('freeTime.noEstimate'), due]
               .filter(Boolean)
               .join(' · '),
             run: () =>
@@ -72,7 +77,7 @@ export function FreeTimeMenu({ x, y, dateKey, onClose }: { x: number; y: number;
           todos.length === 0 ? () => <p className="px-3 py-2 text-sm text-zinc-500 dark:text-zinc-400">{t('freeTime.none')}</p> : undefined,
       }
     })
-  }, [tasks, events, lists, dateKey, todayKey, nowMinutes, defaultBlockMinutes, updateTask, t, i18n.resolvedLanguage])
+  }, [tasks, events, lists, dateKey, todayKey, nowMinutes, defaultBlockMinutes, updateTask, t, i18n.resolvedLanguage, scale])
 
   return (
     <ActionMenu

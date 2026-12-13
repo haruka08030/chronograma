@@ -3,6 +3,7 @@ import type { Task } from '../types/task'
 import type { CalendarEvent } from '../types/calendarEvent'
 import { dayLoad, daysBeforeDue, dueFits, freeMinutesOfDay, plannedTodoMinutes } from './dayLoad'
 import { busyMinutes } from './freeSlots'
+import type { EstimateScale } from './estimateActual'
 import { TASK_DEFAULTS } from './taskDefaults'
 
 const task = (id: string, over: Partial<Task> = {}): Task => ({
@@ -114,7 +115,12 @@ describe('dayLoad', () => {
 
   it('is over when the placed To-Dos do not fit the free time', () => {
     const tasks = [...busyDay, task('report', { scheduledDate: DAY, estimateMinutes: 120 })]
-    expect(dayLoad(tasks, [], DAY, { capacityMinutes: h(8) })).toEqual({ freeMinutes: h(1), plannedMinutes: h(2), over: true })
+    expect(dayLoad(tasks, [], DAY, { capacityMinutes: h(8) })).toEqual({
+      freeMinutes: h(1),
+      plannedMinutes: h(2),
+      unscaledMinutes: h(2),
+      over: true,
+    })
   })
 
   it('is not over when they fit exactly', () => {
@@ -123,7 +129,12 @@ describe('dayLoad', () => {
   })
 
   it('a day with no events has the whole target free', () => {
-    expect(dayLoad([], [], DAY, { capacityMinutes: h(8) })).toEqual({ freeMinutes: h(8), plannedMinutes: 0, over: false })
+    expect(dayLoad([], [], DAY, { capacityMinutes: h(8) })).toEqual({
+      freeMinutes: h(8),
+      plannedMinutes: 0,
+      unscaledMinutes: 0,
+      over: false,
+    })
   })
 })
 
@@ -144,13 +155,32 @@ describe('dueFits（締切の見出しの「入りきらない」、#332）', ()
       '2026-10-13',
       (k) => free[k] ?? 0,
     )
-    expect(fits.get('2026-10-14')).toEqual({ estimateMinutes: 60, freeMinutes: 60, over: false })
-    expect(fits.get('2026-10-16')).toEqual({ estimateMinutes: 300, freeMinutes: 180, over: true })
+    expect(fits.get('2026-10-14')).toEqual({ estimateMinutes: 60, unscaledMinutes: 60, freeMinutes: 60, over: false })
+    expect(fits.get('2026-10-16')).toEqual({ estimateMinutes: 300, unscaledMinutes: 300, freeMinutes: 180, over: true })
   })
 
   it('見積もりが無ければ空きが 0 でも入りきる', () => {
     expect(dueFits([{ dueDate: '2026-10-14', tasks: [{ estimateMinutes: null }] }], '2026-10-13', () => 0).get('2026-10-14')!.over).toBe(
       false,
     )
+  })
+})
+
+describe('見積もりのくせを掛ける（#742）', () => {
+  const double: EstimateScale = (task) => ({ minutes: (task.estimateMinutes ?? 0) * 2, ratio: task.estimateMinutes ? 2 : null })
+
+  it('時刻なしの To-Do の見積もりに掛け、掛ける前の時間も返す', () => {
+    const tasks = [task('r', { scheduledDate: DAY, estimateMinutes: 60 })]
+    expect(dayLoad(tasks, [], DAY, { capacityMinutes: 90, scale: double })).toEqual({
+      freeMinutes: 90,
+      plannedMinutes: 120,
+      unscaledMinutes: 60,
+      over: true,
+    })
+  })
+
+  it('締切までの見積もりにも掛ける', () => {
+    const fits = dueFits([{ dueDate: '2026-10-14', tasks: [{ estimateMinutes: 60 }] }], '2026-10-13', () => 90, double)
+    expect(fits.get('2026-10-14')).toMatchObject({ estimateMinutes: 120, unscaledMinutes: 60, over: true })
   })
 })

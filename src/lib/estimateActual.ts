@@ -198,3 +198,38 @@ export function estimateBias(
 export function adjustedMinutes(minutes: number, ratio: number): number {
   return Math.max(15, Math.round((minutes * ratio) / 15) * 15)
 }
+
+/** 見積もりのくせを掛けた長さ。`ratio` は掛けた倍率（くせが出ない間・見積もりが無いときは null で、`minutes` は見積もりのまま） */
+export type ScaledEstimate = { minutes: number; ratio: number | null }
+export type EstimateScale = (task: Pick<Task, 'estimateMinutes' | 'labelId'>) => ScaledEstimate
+
+/** くせを掛けない（記録が少ない間・テスト） */
+export const NO_SCALE: EstimateScale = (task) => ({ minutes: task.estimateMinutes ?? 0, ratio: null })
+
+/**
+ * 空き・入りきらない・枠に入る To-Do を決めるときの見積もり（#742）。その To-Do のラベルの倍率（`estimateBias`、無ければ全体）を掛け、
+ * 15 分単位にする（`adjustedMinutes`）。くせが出ない（記録が 5 件未満・0.8〜1.2 倍）ときは見積もりのまま。倍率はラベルごとに 1 回だけ数える
+ */
+export function estimateScale(
+  tasks: readonly Task[],
+  excludedListIds: ReadonlySet<string> = new Set(),
+  todayKey: string = toDateKey(zonedNow()),
+): EstimateScale {
+  const cache = new Map<string | null, EstimateBias | null>()
+  const biasOf = (labelId: string | null) => {
+    if (!cache.has(labelId)) cache.set(labelId, estimateBias(tasks, labelId, excludedListIds, todayKey))
+    return cache.get(labelId) ?? null
+  }
+  return (task) => {
+    const estimate = task.estimateMinutes ?? 0
+    if (estimate <= 0) return { minutes: 0, ratio: null }
+    const bias = biasOf(task.labelId ?? null)
+    if (!bias) return { minutes: estimate, ratio: null }
+    return { minutes: adjustedMinutes(estimate, bias.ratio), ratio: bias.ratio }
+  }
+}
+
+/** ヒントに出す倍率（小数 1 桁、「1.4」） */
+export function ratioText(ratio: number): string {
+  return (Math.round(ratio * 10) / 10).toFixed(1)
+}

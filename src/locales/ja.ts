@@ -1099,6 +1099,8 @@ export default {
     label: 'このラベルはいつも {{ratio}} 倍かかっています',
     all: 'いつも見積もりの {{ratio}} 倍かかっています',
     apply: '{{time}}にする',
+    scaled: '見積もり {{estimate}} × {{ratio}}',
+    scaledFrom: '見積もりのくせを掛けた時間（掛ける前は {{time}}）',
   },
   timeSlot: {
     title: '時間を決める',

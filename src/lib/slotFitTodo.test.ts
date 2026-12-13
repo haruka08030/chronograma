@@ -60,3 +60,12 @@ describe('todosForSlot (#741)', () => {
     expect(ids(true)).toEqual(['soon', 'late', 'none'])
   })
 })
+
+describe('todosForSlot with estimate bias (#742)', () => {
+  it('decides fit by the scaled length', () => {
+    const tasks = [todo('a', { estimateMinutes: 45 })]
+    const x2 = (t: Pick<Task, 'estimateMinutes'>) => ({ minutes: (t.estimateMinutes ?? 0) * 2, ratio: 2 })
+    expect(todosForSlot(tasks, DAY, 60, new Set(), { scale: x2 })).toEqual([])
+    expect(todosForSlot(tasks, DAY, 90, new Set(), { scale: x2 }).map((t) => t.id)).toEqual(['a'])
+  })
+})

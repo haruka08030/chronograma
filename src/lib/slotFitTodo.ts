@@ -1,6 +1,7 @@
 import { isTodoTask, type Task } from '../types/task'
 import { isActiveTask } from './taskLifecycle'
 import { compareByOrder } from './orderCompare'
+import { NO_SCALE, type EstimateScale } from './estimateActual'
 
 /**
  * タイムラインの空きをドラッグしたとき、その枠に置ける To-Do を 1 件だけ選ぶ（作成カードの「◯◯を置く」）。
@@ -13,8 +14,9 @@ export function pickTodoForSlot(
   dateKey: string,
   slotMinutes: number,
   excludedListIds: ReadonlySet<string>,
+  scale: EstimateScale = NO_SCALE,
 ): Task | null {
-  return todosForSlot(tasks, dateKey, slotMinutes, excludedListIds, { limit: 1 })[0] ?? null
+  return todosForSlot(tasks, dateKey, slotMinutes, excludedListIds, { limit: 1, scale })[0] ?? null
 }
 
 /** 時刻の無い・未完了の To-Do で、空きに置けるもの（見積もりは見ない） */
@@ -33,14 +35,15 @@ export function todosForSlot(
   dateKey: string,
   slotMinutes: number,
   excludedListIds: ReadonlySet<string>,
-  { limit = 3, withoutEstimate = false }: { limit?: number; withoutEstimate?: boolean } = {},
+  { limit = 3, withoutEstimate = false, scale = NO_SCALE }: { limit?: number; withoutEstimate?: boolean; scale?: EstimateScale } = {},
 ): Task[] {
   const fits: Task[] = []
   const unknown: Task[] = []
   for (const task of tasks) {
     if (!slotCandidate(task, dateKey, excludedListIds)) continue
-    const estimate = task.estimateMinutes
-    if (estimate && estimate > 0) {
+    // 入るかどうかは見積もりのくせを掛けた長さで（#742）
+    const estimate = scale(task).minutes
+    if (estimate > 0) {
       if (estimate <= slotMinutes) fits.push(task)
     } else if (withoutEstimate) unknown.push(task)
   }
