@@ -156,6 +156,7 @@ export const WeekDayColumn = memo(function WeekDayColumn({
   const toggleHabitDate = useTaskStore((s) => s.toggleHabitDate)
   const sleepSchedule = useTaskStore((s) => s.addons.sleepSchedule)
   const sleepDays = useTaskStore((s) => s.addons.sleepDays)
+  const sleepPast = useTaskStore((s) => s.addons.sleepPast)
   const logSleep = useTaskStore((s) => s.logSleep)
   const deleteTasks = useTaskStore((s) => s.deleteTasks)
   const df = useDateFormat()
@@ -164,7 +165,7 @@ export const WeekDayColumn = memo(function WeekDayColumn({
   const activeTimer = useTaskStore((s) => s.activeTimer)
   const absentOn = useAbsentOn()
   const key = toDateKey(day)
-  const sleepSlots = sleepSchedule || sleepDays ? sleepSlotsOnDay(sleepSchedule ?? {}, key, sleepDays) : []
+  const sleepSlots = sleepSchedule || sleepDays ? sleepSlotsOnDay(sleepSchedule ?? {}, key, sleepDays, sleepPast) : []
   // 睡眠の枠の朝の睡眠の記録の id（文字で受けて、ほかの記録が変わっても列を描き直さない）
   const sleepRecordIds = useTaskStore((s) => sleepSlots.map((x) => sleepEndingOn(s.tasks, x.wakeDate)?.id ?? '').join('|')).split('|')
   // 記録中は、記録の列に始めた時刻から今まで伸びる枠（止めたら入る記録と同じ形。分の境目で描き直す）
@@ -665,7 +666,8 @@ export const WeekDayColumn = memo(function WeekDayColumn({
         const done = !!recordId
         const woke = limitMin === null ? wakeDate <= key : wakeDate < key || (wakeDate === key && timeToMinutes(plan.wake) <= limitMin)
         return (
-          <div key={id}>
+          // 習慣の枠と同じく、動かしている間は元の枠を薄く
+          <div className="group/slot" key={id} style={{ opacity: movingTaskId === id ? 0.3 : 1 }}>
             <TimeBlock
               task={{ id, title: t('sleep.title'), startTime: plan.bed, endTime: plan.wake, completed: done, segment: seg }}
               dayKey={key}
@@ -702,10 +704,11 @@ export const WeekDayColumn = memo(function WeekDayColumn({
           </div>
         )
       })}
-      {dayHabitSlots.map(({ habit, slot, slotDate, seg, crossesDay, done }) => {
+      {dayHabitSlots.map(({ habit, slot, slotDate, seg, crossesDay, foreignZone, done }) => {
         if (mergedPlanIds.has(slot.id)) return null
-        // 日をまたぐ枠は列ごとに区間しか描いていないので、済んだ枠と同じくドラッグでは動かさない（押すとカード）
-        const fixed = done || crossesDay
+        // 日をまたぐ枠は列ごとに区間しか描いていないので、済んだ枠と同じくドラッグでは動かさない（押すとカード）。
+        // 今と違うタイムゾーンで過ごした日の枠も動かさない（前の日の時刻はそのタイムゾーンの時刻、#791）
+        const fixed = done || crossesDay || foreignZone
         return (
           <div className="group/slot" key={slot.id} style={{ opacity: movingTaskId === slot.id ? 0.3 : 1 }}>
             <TimeBlock

@@ -34,6 +34,7 @@ export function SleepSlotPopover({ wakeDate, anchor, onClose }: { wakeDate: stri
   const df = useDateFormat()
   const schedule = useTaskStore((s) => s.addons.sleepSchedule)
   const days = useTaskStore((s) => s.addons.sleepDays)
+  const past = useTaskStore((s) => s.addons.sleepPast)
   const record = useTaskStore((s) => sleepEndingOn(s.tasks, wakeDate))
   const setSleepPlanDay = useTaskStore((s) => s.setSleepPlanDay)
   const logSleep = useTaskStore((s) => s.logSleep)
@@ -47,9 +48,9 @@ export function SleepSlotPopover({ wakeDate, anchor, onClose }: { wakeDate: stri
   }, [])
   const { style, sheet } = useAnchoredCard(ref, anchor, WIDTH)
 
-  const plan = sleepPlanOn(schedule ?? {}, wakeDate, days)
+  const plan = sleepPlanOn(schedule ?? {}, wakeDate, days, past)
   if (!plan) return null
-  const usual = sleepPlanOn(schedule ?? {}, wakeDate)
+  const usual = sleepPlanOn(schedule ?? {}, wakeDate, undefined, past)
   const changed = !!days && wakeDate in days
   const date = shortDate(wakeDate)
   const setTimes = (bed: string, wake: string) => {

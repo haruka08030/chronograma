@@ -4,6 +4,7 @@ import { isActiveTask } from './taskLifecycle'
 import { fromDateKey, toDateKey } from './dateKey'
 import { minutesToTime, timeToMinutes } from './clockTime'
 import type { SleepPlan } from './sleepSchedule'
+import { asLivedTask, isForeignDay } from './zoneHistory'
 
 /** 睡眠の記録が 1 件も無いときの初期値 */
 export const DEFAULT_BED_TIME = '23:30'
@@ -168,9 +169,22 @@ export const sleepTaskMinutes = (t: Task) =>
 /** 夜の睡眠と昼寝を足した長さ（目標との差・日の違いはこれで比べる） */
 export const totalSleepMinutes = (n: Pick<SleepNight, 'minutes' | 'napMinutes'>) => n.minutes + n.napMinutes
 
+/**
+ * 今と違うタイムゾーンで過ごした朝は、睡眠をその日を過ごしたタイムゾーンの時刻で見る（東京の 23:30–7:00 はニューヨークに移っても 23:30–7:00、#791）。
+ * 集計・図だけに使う（直す欄は元の記録）
+ */
+function livedSleepsEndingOn(tasks: readonly Task[], wakeDateKey: string): Task[] {
+  if (!isForeignDay(wakeDateKey)) return sleepsEndingOn(tasks, wakeDateKey)
+  return tasks
+    .filter((t) => isSleepTask(t) && isActiveTask(t))
+    .map(asLivedTask)
+    .filter((t) => wakeDateOf(t) === wakeDateKey)
+    .sort((a, b) => bedKey(a).localeCompare(bedKey(b)))
+}
+
 /** その日の朝に起きた睡眠を 1 晩分に（記録が無い・寝た時刻と起きた時刻が同じなら null）。寝た・起きた時刻は夜の睡眠、昼寝は長さだけ足す */
 export function sleepNightOn(tasks: readonly Task[], dateKey: string): SleepNight | null {
-  const [r, ...naps] = sleepsEndingOn(tasks, dateKey)
+  const [r, ...naps] = livedSleepsEndingOn(tasks, dateKey)
   if (!r?.startTime || !r.endTime || r.startTime === r.endTime) return null
   const minutes = sleepMinutes(r.startTime, r.endTime)
   return {

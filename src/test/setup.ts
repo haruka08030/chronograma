@@ -6,6 +6,12 @@ import { useTaskStore } from '../store/taskStore'
 import { clearDialogDrafts } from '../lib/dialogDrafts'
 
 // ストアの初期状態（最初に読み込んだ時点）。テストごとにここへ戻す
+// 右クリックのメニューは本番では開いたときに読む（`ui/ActionMenu`）。テストでは中身をそのまま出し、開いてすぐの行を見られるようにする
+vi.mock('../components/ui/ActionMenu', async () => {
+  const body = await import('../components/ui/ActionMenuBody')
+  return { ActionMenu: body.ActionMenuBody }
+})
+
 const initialStoreState = useTaskStore.getInitialState()
 
 beforeAll(async () => {

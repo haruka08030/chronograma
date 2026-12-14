@@ -5,7 +5,15 @@ import { INBOX_LIST_ID } from '../store/storeConstants'
 import type { CalendarEvent } from '../types/calendarEvent'
 import type { Task } from '../types/task'
 import { appTimeZone, instantFromWall } from './timeZone'
-import { applyBlockMove, applyBlockResize, logLimitAt, nudgedDayRange, nudgeTimelineBlock } from './timelineBlockEdit'
+import {
+  applyBlockMove,
+  applyBlockResize,
+  applyGroupMove,
+  blockSelectable,
+  logLimitAt,
+  nudgedDayRange,
+  nudgeTimelineBlock,
+} from './timelineBlockEdit'
 import { everyDaySleepSchedule, sleepPlanOn, sleepSlotId } from './sleepSchedule'
 
 const setMyGoogleEventTime = vi.hoisted(() => vi.fn())
@@ -244,5 +252,66 @@ describe('睡眠の予定の枠（#660）', () => {
     useTaskStore.getState().setSleepPlanDay(WAKE, null)
     expect(planOn(WAKE)).toBeNull()
     expect(planOn('2026-10-09')).toEqual({ bed: '23:30', wake: '07:00' })
+  })
+})
+
+describe('まとめて動かす（#786）', () => {
+  const tz = () => appTimeZone()
+  const google = (): CalendarEvent => ({
+    id: 'g',
+    summary: 'Meeting',
+    start: new Date(instantFromWall('2026-10-07', '13:00', tz())).toISOString(),
+    end: new Date(instantFromWall('2026-10-07', '14:00', tz())).toISOString(),
+    startTime: '13:00',
+    endTime: '14:00',
+    date: '2026-10-07',
+    isAllDay: false,
+  })
+
+  it('選べるのは時刻のある予定・To-Do と時刻つきの Google の予定。記録・習慣・睡眠の枠は選べない', () => {
+    useTaskStore.setState({
+      tasks: [
+        plan('p', '10:00', '11:00'),
+        log('l', '2026-10-07', '09:00', '10:00'),
+        plan('nt', '', '', { startTime: null, endTime: null }),
+      ],
+      calendarEvents: [google()],
+      googleCanWrite: true,
+    })
+    expect(blockSelectable('p')).toBe(true)
+    expect(blockSelectable('event-g')).toBe(true)
+    expect(blockSelectable('l')).toBe(false)
+    expect(blockSelectable('nt')).toBe(false)
+    expect(blockSelectable('habit-slot::h::2026-10-07')).toBe(false)
+  })
+
+  it('選んだ全部を同じだけずらし、1 回の取り消しで全部戻る。Google の予定は自分の時間にする', async () => {
+    useTaskStore.setState({
+      tasks: [plan('a', '10:00', '11:00'), plan('b', '15:00', '16:30')],
+      calendarEvents: [google()],
+      googleCanWrite: true,
+    })
+    expect(applyGroupMove(['a', 'b', 'event-g'], 30)).toBe(3)
+    expect(times('a')).toMatchObject({ scheduledDate: '2026-10-07', startTime: '10:30', endTime: '11:30' })
+    expect(times('b')).toMatchObject({ scheduledDate: '2026-10-07', startTime: '15:30', endTime: '17:00' })
+    expect(setMyGoogleEventTime).toHaveBeenCalledTimes(1)
+    expect(setMyGoogleEventTime.mock.calls[0]![1]).toMatchObject({ startTime: '13:30', endTime: '14:30' })
+    expect(useTaskStore.getState().undoBanner?.text).toEqual({ key: 'undo.blocksMoved', params: { count: 3 } })
+    await tick()
+    expect(useTaskStore.getState().undoLastOperation()).toBe(true)
+    expect(times('a')).toMatchObject({ startTime: '10:00', endTime: '11:00' })
+    expect(times('b')).toMatchObject({ startTime: '15:00', endTime: '16:30' })
+  })
+
+  it('日をまたいでよい。0 時を越えた予定は次の日へ、ずらして 0 時をまたぐ予定は 23:59 で止める', () => {
+    useTaskStore.setState({ tasks: [plan('late', '22:00', '23:00'), plan('edge', '22:30', '23:30')], calendarEvents: [] })
+    applyGroupMove(['late', 'edge'], 120)
+    expect(times('late')).toMatchObject({ scheduledDate: '2026-10-08', startTime: '00:00', endTime: '01:00' })
+    expect(times('edge')).toMatchObject({ scheduledDate: '2026-10-08', startTime: '00:30', endTime: '01:30' })
+    applyGroupMove(['late'], -90)
+    expect(times('late')).toMatchObject({ scheduledDate: '2026-10-07', startTime: '22:30', endTime: '23:30' })
+    useTaskStore.setState({ tasks: [plan('x', '22:30', '23:30')] })
+    applyGroupMove(['x'], 60)
+    expect(times('x')).toMatchObject({ scheduledDate: '2026-10-07', startTime: '23:30', endTime: '23:59' })
   })
 })

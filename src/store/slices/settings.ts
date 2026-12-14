@@ -220,6 +220,8 @@ export function createSettingsSlice({ set, get, undo }: SliceContext): SettingsA
     setAppTimeZone: (tz) => {
       const next = tz && isValidTimeZone(tz) ? tz : null
       setAppTimeZoneSetting(next)
+      // 前の日はそれまでのタイムゾーンで過ごした（習慣の判定・前の日の枠、#791）
+      get().noteZoneHistory(get().tasks)
       // 時刻のある予定・記録は、すべて同じ瞬間のまま新しいタイムゾーンの時刻に（Google と同じ）
       set((s) => ({ appTimeZone: next, tasks: reanchorTasks(s.tasks) }))
     },

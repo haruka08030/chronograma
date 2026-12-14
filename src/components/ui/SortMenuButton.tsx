@@ -45,12 +45,25 @@ function MenuButton({
   )
 }
 
-/** 並び順のボタン（To-Do 一覧の見出し・今日やる候補で共通）。今の並び順を出し、押すと並び順のメニュー */
-export function SortMenuButton({ label, entries, ariaLabel }: { label: string; entries: ActionEntry[]; ariaLabel?: string }) {
+/**
+ * 並び順のボタン（To-Do 一覧の見出し・今日やる候補で共通）。今の並び順を出し、押すと並び順のメニュー。
+ * iconOnlyOnMobile: スマホ幅は文字を出さずアイコンだけ（To-Do 一覧の見出し）
+ */
+export function SortMenuButton({
+  label,
+  entries,
+  ariaLabel,
+  iconOnlyOnMobile = false,
+}: {
+  label: string
+  entries: ActionEntry[]
+  ariaLabel?: string
+  iconOnlyOnMobile?: boolean
+}) {
   return (
     <MenuButton entries={entries} ariaLabel={ariaLabel}>
       <SortIcon className="w-3.5 h-3.5" />
-      {label}
+      <span className={iconOnlyOnMobile ? 'max-md:sr-only' : undefined}>{label}</span>
     </MenuButton>
   )
 }
@@ -65,7 +78,16 @@ export function FilterMenuButton({ entries, ariaLabel, active }: { entries: Acti
 }
 
 /** 「選ぶ」のボタン（To-Do 一覧の見出し・今日の計画）。押すと行に四角を出して選べる状態にする（長押し・⌘クリックを知らなくても選べる） */
-export function SelectModeButton({ onClick, label }: { onClick: () => void; label: string }) {
+export function SelectModeButton({
+  onClick,
+  label,
+  iconOnlyOnMobile = false,
+}: {
+  onClick: () => void
+  label: string
+  /** スマホ幅は文字を出さずアイコンだけ（To-Do 一覧の見出しの「選ぶ」） */
+  iconOnlyOnMobile?: boolean
+}) {
   return (
     <button
       type="button"
@@ -74,7 +96,7 @@ export function SelectModeButton({ onClick, label }: { onClick: () => void; labe
       className="flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs text-zinc-500 transition-colors hover:bg-zinc-100 md:min-h-0 dark:text-zinc-400 dark:hover:bg-zinc-800"
     >
       <SelectBoxIcon className="w-3.5 h-3.5" />
-      {label}
+      <span className={iconOnlyOnMobile ? 'max-md:sr-only' : undefined}>{label}</span>
     </button>
   )
 }

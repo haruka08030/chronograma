@@ -5,7 +5,8 @@ import { useShowsOnboarding } from '../../hooks/useShowsOnboarding'
 import { useIsDesktop } from '../../hooks/useMediaQuery'
 import { getDayPlan } from '../../lib/dayPlan'
 import { unplannedListIds } from '../../lib/listKind'
-import { onboardingSteps } from '../../lib/onboarding'
+import { onboardingSlotFrom, onboardingSteps } from '../../lib/onboarding'
+import { sleepPlanIn } from '../../lib/sleepSchedule'
 import { busySpans, findFreeSlots } from '../../lib/freeSlots'
 import { minutesToTime } from '../../lib/clockTime'
 import { fromDateKey } from '../../lib/dateKey'
@@ -17,7 +18,7 @@ import { tip } from '../../lib/tooltip'
 import { timeRange } from '../../lib/timeRange'
 
 /**
- * はじめの案内の間（PC の今日の計画のタイムライン）: 時間の決まっていない To-Do しかないとき、今より後の最初の空き時間に
+ * はじめの案内の間（PC の今日の計画のタイムライン）: 時間の決まっていない To-Do しかないとき、今より後（深夜は起きる時刻より後）の最初の空き時間に
  * 点線の枠「ここに置く」を出す。押すとそこに置く（長さは見積もり、無ければ既定の予定の長さ）。ステップ ② を説明でなく 1 回押して済ませる
  */
 export function OnboardingPlaceSlot({ dateKey, splitLanes }: { dateKey: string; splitLanes: boolean }) {
@@ -30,6 +31,8 @@ export function OnboardingPlaceSlot({ dateKey, splitLanes }: { dateKey: string; 
   const timerRunning = useTaskStore((s) => s.activeTimer !== null)
   const defaultBlockMinutes = useTaskStore((s) => s.defaultBlockMinutes)
   const updateTask = useTaskStore((s) => s.updateTask)
+  // 深夜に開いたら、その朝の起きる予定の時刻から探す（#774）
+  const wakeTime = useTaskStore((s) => sleepPlanIn(s.addons, dateKey)?.wake ?? null)
   // 今より後の最初の空き。時間がたったら過ぎた時刻の枠を残さない
   const nowMinutes = useNowMinutes()
 
@@ -38,9 +41,13 @@ export function OnboardingPlaceSlot({ dateKey, splitLanes }: { dateKey: string; 
     const task = getDayPlan(tasks, dateKey, unplannedListIds(lists)).open.find((x) => !(x.startTime && x.endTime))
     if (!task) return null
     const duration = task.estimateMinutes ?? defaultBlockMinutes
-    const [start] = findFreeSlots(busySpans(tasks, events, dateKey), { from: nowMinutes, duration, count: 1 })
+    const [start] = findFreeSlots(busySpans(tasks, events, dateKey), {
+      from: onboardingSlotFrom(nowMinutes, wakeTime),
+      duration,
+      count: 1,
+    })
     return start === undefined ? null : { task, start, end: Math.min(start + duration, 24 * 60) }
-  }, [showsOnboarding, isDesktop, tasks, timerRunning, events, lists, dateKey, defaultBlockMinutes, nowMinutes])
+  }, [showsOnboarding, isDesktop, tasks, timerRunning, events, lists, dateKey, defaultBlockMinutes, nowMinutes, wakeTime])
 
   if (!slot) return null
   const startTime = minutesToTime(slot.start)

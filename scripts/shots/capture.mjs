@@ -396,6 +396,14 @@ const SCREENS = [
   // 初めて開いた人が見る画面（種データなし。`fresh` は保存データを入れずに開く）
   { name: 'first-run', fresh: true },
   { name: 'first-run-todo', fresh: true, view: 'all' },
+  // 深夜に初めて開き 1 件入れたとき、「ここに置く」は深夜でなく朝の空きに出る（#774）
+  {
+    name: 'first-run-night-place',
+    fresh: true,
+    at: '02:00',
+    desktopOnly: true,
+    steps: [{ fill: { selector: 'input[data-quickadd] >> visible=true', text: 'ゼミの文献を読む' } }, { press: 'Enter' }, { wait: 500 }],
+  },
   { name: 'first-run-calendar', fresh: true, view: 'calendar' },
   { name: 'first-run-habits', fresh: true, view: 'habits' },
   // 習慣がまだないときに追加フォームを開いた状態（空の案内は出さない）
@@ -452,6 +460,42 @@ const SCREENS = [
   // 浮いているタイマーの「あと何分」（#290）: 残り時間・長さを選ぶ並び・時間を過ぎた（`timer` は撮る瞬間からの分で動いているタイマーを置く）
   // 行の ▶ で記録しているとき、行の同じ場所は ■（#772）、スマホの一番上の行は「記録中」（#776）
   { name: 'planner-recording-row', view: 'planner', timer: { title: 'ES 書く（第一志望）', taskId: 's2', startedAgo: 8 } },
+  // 記録中のカレンダー: 右下の ＋ はタイマーの上へ逃げる（#779）
+  { name: 'calendar-timer', view: 'calendar', timer: { title: 'レポート', tags: ['課題'], startedAgo: 3 } },
+  // 英語のスマホの今日の計画: 見出しの日付が切れずに読める（#780）
+  { name: 'planner-en', view: 'planner', lang: 'en', mobileOnly: true },
+  // 深夜に今日の画面の「後から記録」で昨夜の 23:00–01:00 を入れる: 「前日から」（#787）
+  {
+    name: 'log-later-prev-day',
+    view: 'planner',
+    at: '01:30',
+    steps: [
+      { click: 'button:has-text("後から記録") >> visible=true' },
+      { fill: { selector: '[role=combobox][aria-label="開始"] >> visible=true', text: '23:00' } },
+      { press: 'Tab' },
+      { fill: { selector: '[role=combobox][aria-label="終了"] >> visible=true', text: '01:00' } },
+      { press: 'Tab' },
+    ],
+  },
+  // タイルを選んでまとめて動かす（#786）: PC は Shift＋クリック、スマホは長押しで選び、続けてタップで足す
+  {
+    name: 'timeline-select',
+    view: 'calendar',
+    steps: [
+      { click: '[data-block-id="s6"] >> visible=true', modifiers: ['Shift'], longPress: '[data-block-id="s6"] >> visible=true' },
+      { click: '[data-block-id="s7"] >> visible=true', modifiers: ['Shift'], mobileClick: '[data-block-id="s7"] >> visible=true' },
+      { wait: 300 },
+    ],
+  },
+  // ナビのリストを開くとセクションが出る（#788）。スマホはドロワーを開いて撮る
+  {
+    name: 'nav-sections-open',
+    list: 'seed-someday',
+    steps: [
+      { mobileClick: 'button[aria-label="リストを開く"] >> visible=true' },
+      { click: 'button[aria-expanded="false"]:has-text("やりたいこと") >> visible=true' },
+    ],
+  },
   { name: 'timer-remaining', view: 'planner', timer: { title: 'レポート', tags: ['課題'], startedAgo: 12.4, endsIn: 12.6 } },
   {
     name: 'timer-length-menu',
@@ -792,6 +836,7 @@ const SCREENS = [
   },
 
   { name: 'todo', view: 'all' },
+  { name: 'todo-today', view: 'today', mobileOnly: true },
   // スマホで題名の左の ≡ を押した状態・画面を右へ払った状態（どちらもリストのドロワーが出る）
   { name: 'todo-mobile-open-lists', view: 'all', mobileOnly: true, click: 'button[aria-label="リストを開く"] >> visible=true' },
   { name: 'todo-mobile-swipe', view: 'all', mobileOnly: true, swipeRight: true },
@@ -2173,7 +2218,8 @@ async function main() {
               } else if (step.rightClick && !vp.hasTouch) {
                 await page.click(step.rightClick, { button: 'right' })
               } else if (step.click) {
-                await page.click(step.click)
+                // `modifiers`（['Shift'] など）を押しながら押す
+                await page.click(step.click, step.modifiers ? { modifiers: step.modifiers } : undefined)
               } else if (step.hover && !vp.hasTouch) {
                 // マウスを乗せる（ヒントが出るまで待つ。PC 幅だけ）
                 await page.hover(step.hover)

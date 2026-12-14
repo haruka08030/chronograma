@@ -13,8 +13,9 @@ import type { PlannedItem } from '../types/plannedItem'
 import { fromDateKey } from './dateKey'
 import { timeToMinutes } from './clockTime'
 import { intervalSegmentClockOnDay } from './taskTimeRange'
-import { dateKeyOfDayIndex, dayIndexOf, wallMinutes } from './wallTime'
+import { dateKeyOfDayIndex, dayIndexOf, wallMinutes, wallParts } from './wallTime'
 import { habitSlotId } from '../../supabase/functions/_shared/dayResult.ts'
+import { fromLivedWall, isForeignDay, zoneHistory } from './zoneHistory'
 
 /** タイムラインの習慣の枠の id（`habit-slot::<習慣の id>::<yyyy-MM-dd>`）。通知の数え方（`dayResult.ts`）と同じ */
 export { habitSlotId, parseHabitSlotId } from '../../supabase/functions/_shared/dayResult.ts'
@@ -39,25 +40,46 @@ export function habitToPlannedItem(habit: Habit, dateKey: string, records?: Habi
 /**
  * その日の列に描く、始まりと終わりを決めた習慣の枠（時刻ひとつの習慣は習慣の段なので除く）。
  * 日をまたぐ枠（睡眠の 23:00–7:00 など）は、始まった日は 24:00 まで、次の日は 0:00 から終わりまでを `seg` に入れる。
- * `slotDate` は枠の習慣の日（達成・記録はこの日のもの）、`crossesDay` は次の日までかかるか
+ * `slotDate` は枠の習慣の日（達成・記録はこの日のもの）、`crossesDay` は次の日までかかるか。
+ * 今と違うタイムゾーンで過ごした日の枠は、その日の時刻を同じ瞬間の今のタイムゾーンの位置に出す（記録と並ぶ。`foreignZone`、#791）。
+ * `slot` の時刻は今のタイムゾーンの時刻
  */
 export function habitSlotsOnDay(
   habits: Habit[],
   dateKey: string,
   records?: HabitRecordIndex,
-): { habit: Habit; slot: PlannedItem; slotDate: string; seg: { startTime: string; endTime: string }; crossesDay: boolean }[] {
-  const prevKey = dateKeyOfDayIndex(dayIndexOf(dateKey) - 1)
+): {
+  habit: Habit
+  slot: PlannedItem
+  slotDate: string
+  seg: { startTime: string; endTime: string }
+  crossesDay: boolean
+  foreignZone: boolean
+}[] {
+  const day = dayIndexOf(dateKey)
+  // 過ごしたタイムゾーンの枠は前後の日の列にずれて入ることがある
+  const shifted = zoneHistory().length > 0
+  const slotDates = shifted ? [day - 1, day, day + 1].map(dateKeyOfDayIndex) : [dateKeyOfDayIndex(day - 1), dateKey]
   return habits.flatMap((habit) =>
-    [prevKey, dateKey].flatMap((slotDate) => {
+    slotDates.flatMap((slotDate) => {
       if (isPointHabitOn(habit, slotDate)) return []
-      const slot = habitToPlannedItem(habit, slotDate, records)
-      if (!slot) return []
-      const start = wallMinutes(slotDate, slot.startTime)
-      let end = wallMinutes(slotDate, slot.endTime)
+      const planned = habitToPlannedItem(habit, slotDate, records)
+      if (!planned) return []
+      let start = wallMinutes(slotDate, planned.startTime)
+      let end = wallMinutes(slotDate, planned.endTime)
       if (end <= start) end += 24 * 60
+      const foreignZone = shifted && isForeignDay(slotDate)
+      let slot = planned
+      if (foreignZone) {
+        const s = fromLivedWall(slotDate, planned.startTime)
+        start = wallMinutes(s.date, s.time)
+        end = start + (end - wallMinutes(slotDate, planned.startTime))
+        slot = { ...planned, startTime: s.time, endTime: wallParts(end).time }
+      }
       const seg = intervalSegmentClockOnDay({ start, end }, dateKey)
       if (!seg) return []
-      return [{ habit, slot, slotDate, seg, crossesDay: end > wallMinutes(slotDate, '24:00') }]
+      const slotStartDay = Math.floor(start / 1440)
+      return [{ habit, slot, slotDate, seg, crossesDay: end > (slotStartDay + 1) * 1440, foreignZone }]
     }),
   )
 }

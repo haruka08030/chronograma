@@ -108,7 +108,7 @@ export function TaskListHeader({
 
   // 見出しは下のリスト（「タスクを追加」の＋・行の頭）と同じ 32px にそろえる
   return (
-    <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2 px-8 pb-2 pt-6 md:pt-8">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-8 pb-2 pt-4 md:items-end md:pt-8">
       <div className="min-w-0">
         <h1 className={`flex items-center gap-2.5 ${PAGE_TITLE_CLASS}`}>
           {onOpenNav && (
@@ -124,10 +124,11 @@ export function TaskListHeader({
           {colorView && filterColor && (
             <span className="gc-dot h-3.5 w-3.5 shrink-0 rounded-full" style={colorVars(filterColor)} aria-hidden />
           )}
-          {title}
+          {/* スマホ幅は名前と件数を出さない（下のタブの「今日」と重なる。どこを見ているかは ≡ のドロワーで分かる） */}
+          <span className="max-md:sr-only">{title}</span>
         </h1>
-        <div className="flex items-center gap-2 mt-1">
-          <p className={META_TEXT}>{t('taskList.incompleteTasks', { count: incompleteCount })}</p>
+        <div className="flex items-center gap-2 md:mt-1">
+          <p className={`max-md:hidden ${META_TEXT}`}>{t('taskList.incompleteTasks', { count: incompleteCount })}</p>
           <FilterChips chips={filterMenu.chips} />
         </div>
       </div>
@@ -140,8 +141,16 @@ export function TaskListHeader({
           </button>
         )}
         <div className="flex items-center">
-          {selectButton && <SelectModeButton onClick={selectButton.onClick} label={selectButton.label} />}
-          {!selecting && <SortMenuButton label={sortOptions.find((o) => o.value === sortMode)?.label ?? ''} entries={sortEntries} />}
+          {/* スマホ幅はアイコンだけ（選んでいる間の「すべて選択」は文字を残す） */}
+          {selectButton && <SelectModeButton onClick={selectButton.onClick} label={selectButton.label} iconOnlyOnMobile={!selecting} />}
+          {!selecting && (
+            <SortMenuButton
+              label={sortOptions.find((o) => o.value === sortMode)?.label ?? ''}
+              ariaLabel={t('taskList.sortMenu', { mode: sortOptions.find((o) => o.value === sortMode)?.label ?? '' })}
+              entries={sortEntries}
+              iconOnlyOnMobile
+            />
+          )}
           {filterMenu.entries.length > 0 && !selecting && (
             <FilterMenuButton entries={filterMenu.entries} ariaLabel={t('taskList.filterMenu')} active={filterMenu.chips.length > 0} />
           )}

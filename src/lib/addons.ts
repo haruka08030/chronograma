@@ -3,7 +3,15 @@ import { normalizeDues, type DueItem } from './dues'
 import { googleSkipKey, normalizeGoogleSkip } from './googleSkip'
 import { normalizeAbsenceCourses } from './absenceCourses'
 import { mergeSchool, normalizeSchool, type School } from './schoolTerms'
-import { normalizeSleepDays, normalizeSleepSchedule, type SleepDays, type SleepSchedule } from './sleepSchedule'
+import {
+  normalizeSleepDays,
+  normalizeSleepPast,
+  normalizeSleepSchedule,
+  type SleepDays,
+  type SleepPast,
+  type SleepSchedule,
+} from './sleepSchedule'
+import { normalizeZoneHistory, type ZoneChange } from './zoneHistory'
 import { courseKey } from './courseLinks'
 import { merge3, merge3ById, merge3Record, merge3Set, type Side } from './settingMerge'
 import { normalizeEventColorChoices, type EventColorChoices } from './googleEventColors'
@@ -46,6 +54,13 @@ export type Addons = {
   sleepSchedule?: SleepSchedule
   /** その朝だけの睡眠の予定（#660、`SleepDays`）。無いのは変えた日が無い・前の版のアプリが送った値 */
   sleepDays?: SleepDays
+  /** 直す前の睡眠の予定（#790、`SleepPast`）。無いのは直したことが無い・前の版のアプリが送った値 */
+  sleepPast?: SleepPast
+  /**
+   * 前の日をどのタイムゾーンで過ごしたか（#791、`lib/zoneHistory.ts`）。追加機能ではないが、利用者ごとに同期する値なのでこの行に置く。
+   * 無いのはタイムゾーンが変わったことが無い・前の版のアプリが送った値
+   */
+  zoneHistory?: ZoneChange[]
   /**
    * Google のカレンダーのチェックをアプリで変えたもの（#730、`lib/googleCalendars.ts`。カレンダー ID → 出すか）。
    * 無いカレンダーは Google のチェックのまま。無いのは変えていない・前の版のアプリが送った値
@@ -100,6 +115,8 @@ export function normalizeAddons(raw: unknown): Addons {
     ...('googleEventColors' in x ? { googleEventColors: normalizeEventColorChoices(x.googleEventColors) } : {}),
     ...('sleepSchedule' in x ? { sleepSchedule: normalizeSleepSchedule(x.sleepSchedule) } : {}),
     ...('sleepDays' in x ? { sleepDays: normalizeSleepDays(x.sleepDays) } : {}),
+    ...('sleepPast' in x ? { sleepPast: normalizeSleepPast(x.sleepPast) } : {}),
+    ...('zoneHistory' in x ? { zoneHistory: normalizeZoneHistory(x.zoneHistory) } : {}),
     ...('googleCalendars' in x ? { googleCalendars: normalizeCalendarVisibility(x.googleCalendars) } : {}),
     ...('notify' in x ? { notify: normalizeNotify(x.notify) } : {}),
     ...('countedTags' in x ? { countedTags: normalizeCountedTags(x.countedTags) } : {}),

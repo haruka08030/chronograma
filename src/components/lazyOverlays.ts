@@ -18,6 +18,8 @@ export const HabitSlotPopover = lazyNamed(() => import('./timeline/HabitSlotPopo
 export const SleepSlotPopover = lazyNamed(() => import('./timeline/SleepSlotPopover'), 'SleepSlotPopover')
 export const HabitDayPopover = lazyNamed(() => import('./calendar/HabitDayPopover'), 'HabitDayPopover')
 export const HabitDetailSheet = lazyNamed(() => import('./habits/HabitDetailSheet'), 'HabitDetailSheet')
+// 右クリック・⋯ のメニューの中身（描くのは `ui/ActionMenu`）
+export const ActionMenuBody = lazyNamed(() => import('./ui/ActionMenuBody'), 'ActionMenuBody')
 export const HelpGuide = lazyNamed(() => import('./help/HelpGuide'), 'HelpGuide')
 
 export const preloadOverlays = () =>
@@ -35,4 +37,5 @@ export const preloadOverlays = () =>
     SleepSlotPopover.preload,
     HabitDayPopover.preload,
     HabitDetailSheet.preload,
+    ActionMenuBody.preload,
   )

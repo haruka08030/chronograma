@@ -6,6 +6,7 @@ import { HOUR_HEIGHT } from '../lib/timeGrid'
 import { makeTask } from '../store/taskHelpers'
 import { INBOX_LIST_ID } from '../store/storeConstants'
 import { WeekCalendarView } from './WeekCalendarView'
+import { useTimelineSelection } from '../lib/timelineSelection'
 
 // 日の列は 1 回描くごとに重なりの配置（layoutPlanAndLog）を 1 回呼ぶ。その回数で列の描き直しを数える
 const layoutCalls = vi.hoisted(() => ({ byDay: new Map<string, number>() }))
@@ -170,5 +171,44 @@ describe('WeekCalendarView: ⌥ を押しながら動かすと複製（#398）',
     act(() => void fireEvent.pointerUp(grid, { clientX: x + COL_W, clientY: y0, pointerId: 1 }))
     expect(tasks().length).toBe(before)
     expect(tasks().find((t) => t.id === 'p')).toMatchObject({ scheduledDate: '2026-10-08' })
+  })
+})
+
+describe('WeekCalendarView: 選んだタイルをまとめて動かす（#786）', () => {
+  const x = 2 * COL_W + 20
+  const y0 = 10.5 * HOUR_HEIGHT
+  afterEach(() => useTimelineSelection.getState().clear())
+
+  it('Shift＋クリックで選び、1 つを 1 時間後ろへ動かすと選んだ全部が 1 時間後ろへ。Esc で選択を外す', async () => {
+    const { grid, block, container, findByRole, queryByRole } = renderWeek()
+    const other = container.querySelector<HTMLElement>('[data-block-id="o2"]')!
+    fireEvent.pointerDown(block, { clientX: x, clientY: y0, button: 0, pointerId: 1, shiftKey: true })
+    fireEvent.pointerDown(other, { clientX: 3 * COL_W + 20, clientY: 14.5 * HOUR_HEIGHT, button: 0, pointerId: 1, metaKey: true })
+    expect(block.dataset.selected).toBe('true')
+    expect(container.querySelector<HTMLElement>('[data-block-id="o2"]')!.dataset.selected).toBe('true')
+    // 選んでいる間の下のバーは選んだときに読む
+    expect(await findByRole('toolbar', { name: '2 selected' })).toBeInTheDocument()
+
+    fireEvent.pointerDown(block, { clientX: x, clientY: y0, button: 0, pointerId: 1 })
+    for (let dy = 1; dy <= HOUR_HEIGHT; dy++) fireEvent.pointerMove(grid, { clientX: x, clientY: y0 + dy, pointerId: 1 })
+    act(() => void fireEvent.pointerUp(grid, { clientX: x, clientY: y0 + HOUR_HEIGHT, pointerId: 1 }))
+    const task = (id: string) => useTaskStore.getState().tasks.find((t) => t.id === id)
+    expect(task('p')).toMatchObject({ scheduledDate: '2026-10-07', startTime: '11:00', endTime: '12:00' })
+    expect(task('o2')).toMatchObject({ scheduledDate: '2026-10-08', startTime: '15:00', endTime: '16:00' })
+    // 選んでいない予定は動かない
+    expect(task('o0')).toMatchObject({ startTime: '14:00' })
+
+    act(() => void fireEvent.keyDown(document.body, { key: 'Escape' }))
+    expect(queryByRole('toolbar', { name: /selected/ })).toBeNull()
+  })
+
+  it('選んでいる間は押すと付け外し（カードは開かない）', () => {
+    const { grid, block } = renderWeek()
+    fireEvent.pointerDown(block, { clientX: x, clientY: y0, button: 0, pointerId: 1, shiftKey: true })
+    expect(useTimelineSelection.getState().ids).toEqual(['p'])
+    // 動かさずに離す = 押した
+    fireEvent.pointerDown(block, { clientX: x, clientY: y0, button: 0, pointerId: 1 })
+    act(() => void fireEvent.pointerUp(grid, { clientX: x, clientY: y0, pointerId: 1 }))
+    expect(useTimelineSelection.getState().ids).toEqual([])
   })
 })

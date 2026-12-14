@@ -1,8 +1,8 @@
+import { pastLogRange } from '../lib/pastLogRange'
 import { useMemo, useRef, useState } from 'react'
 import { formatDuration } from '../lib/timeGrid'
 import { useTranslation } from 'react-i18next'
 import { shortcutTip, tip } from '../lib/tooltip'
-import { addDays } from 'date-fns'
 import { useTaskStore } from '../store/taskStore'
 import { frequentLogs, isUnlabeledLog } from '../lib/logCategory'
 import { categoryHex, colorVars, recordLabelKey, recordLabelKeyHex } from '../lib/logCategoryColors'
@@ -17,7 +17,7 @@ import { ChevronRightIcon, PlayIcon, PlusIcon } from './icons'
 import { buttonClass } from './ui/buttonClass'
 import { isCancelEscape, isModKey, isSubmitEnter } from '../lib/keyboard'
 import { openTaskDetail } from '../lib/overlays'
-import { fromDateKey, toDateKey } from '../lib/dateKey'
+import { toDateKey } from '../lib/dateKey'
 import { addClockMinutes, clockOf, minutesOfDay, minutesToTime, timeToMinutes } from '../lib/clockTime'
 import { chipClass } from './ui/chipClass'
 import { ERROR_TEXT } from './ui/textClass'
@@ -163,10 +163,11 @@ export function RecordPanel({ dateKey, viewingToday, reviewing }: { dateKey: str
 
   // 題名もラベルも空なら「記録」で始める（あとから題名・ラベルを付けられる。押せないボタンで止めない）
   const name = title.trim() || category.trim() || t('quickLog.untitled')
-  const overnight = Boolean(start && end && timeToMinutes(end) < timeToMinutes(start))
-  // 記録は今より先には作れない（今日は「今」まで。日をまたぐのも不可）
+  // どの日からどの日までの記録か。今日を見ていて開始が今より後で日をまたぐなら前の日から（深夜に昨夜の 23:00–01:00、#787）
   const nowMin = minutesOfDay(zonedNow())
-  const inFuture = viewingToday && Boolean(start && end) && (overnight || timeToMinutes(end) > nowMin)
+  const range = start && end ? pastLogRange(dateKey, start, end, { viewingToday, nowMinutes: nowMin }) : null
+  // 記録は今より先には作れない（今日は「今」まで）
+  const inFuture = Boolean(range?.future)
   // 候補の予定・いつもやっていることを引く時間（タイマーは今、後から記録は入れた時間）
   const nowHm = clockOf(zonedNow())
   const logWhen = useMemo(
@@ -183,9 +184,8 @@ export function RecordPanel({ dateKey, viewingToday, reviewing }: { dateKey: str
       startTimer(name, tags, taskId, color, habitId ? { habitId } : undefined)
     } else {
       if (!canSaveManual) return
-      // 終わりが始まりより前なら日をまたいだ記録（夜〜翌朝の睡眠など）
-      const endDate = overnight ? toDateKey(addDays(fromDateKey(dateKey), 1)) : null
-      const id = addTimeLog(name, dateKey, start, end, tags, undefined, endDate, color, taskId, habitId)
+      // 終わりが始まりより前なら日をまたいだ記録（夜〜翌朝の睡眠・前の晩から今日まで）
+      const id = addTimeLog(name, range!.startDate, start, end, tags, undefined, range!.endDate, color, taskId, habitId)
       if (details) openTaskDetail(id)
     }
     close()
@@ -337,7 +337,9 @@ export function RecordPanel({ dateKey, viewingToday, reviewing }: { dateKey: str
               {inFuture ? (
                 <span className={ERROR_TEXT}>{t('records.noFuture')}</span>
               ) : (
-                overnight && <span className="text-xs">{t('records.nextDay')}</span>
+                (range?.untilNextDay || range?.fromPrevDay) && (
+                  <span className="text-xs">{t(range.fromPrevDay ? 'records.prevDay' : 'records.nextDay')}</span>
+                )
               )}
             </TimeRangeFields>
           )}

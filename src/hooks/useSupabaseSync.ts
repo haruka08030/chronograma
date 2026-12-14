@@ -245,6 +245,8 @@ function withLabelsResolved(local: SyncSnapshot, remote: SyncSnapshot): { local:
   const localTasks = fillLabelIds(local.tasks, idx)
   // 取得した行はこの端末のタイムゾーンの書き方にもそろえる（手元の行と同じ書き方）。そろえた行を前回の内容に入れ、
   // 書き方の印の無い行を同期のたびに写し直して全部の行を比べ直さない（#257）
+  // まだ履歴が無ければ、前のタイムゾーンで書かれたままの行から前の日を過ごしたタイムゾーンを推す（手元の行はもう書き直してあるので、#791）
+  useTaskStore.getState().noteZoneHistory(remote.tasks, true)
   const remoteTasks = resolveIncomingLabels(reanchorTasks(remote.tasks), idx)
   return {
     local: localTasks === local.tasks ? local : { ...local, tasks: localTasks },

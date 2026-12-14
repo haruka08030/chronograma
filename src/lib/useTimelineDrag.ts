@@ -236,7 +236,8 @@ function nextDrag(prev: DragState, next: DragState): DragState {
 interface UseTimelineDragOptions {
   getRelativeY: (clientY: number, dateKey: string) => number
   getDateKeyFromX?: (clientX: number) => string | null
-  onMoveDone: (taskId: string, dateKey: string, startTime: string, endTime: string) => void
+  /** `from` は動かす前の日と開始（まとめて動かすときのずらす分に使う、#786） */
+  onMoveDone: (taskId: string, dateKey: string, startTime: string, endTime: string, from: { dateKey: string; startTime: string }) => void
   /** `dateKey` は引いた列の日（日をまたぐ記録は、その日の区間の時刻で返す） */
   onResizeDone: (taskId: string, startTime: string, endTime: string, dateKey: string) => void
   /** ドラッグ作成時のデフォルト（週カレンダーは schedule） */
@@ -252,6 +253,8 @@ interface UseTimelineDragOptions {
   onBlockLongPress?: (taskId: string, clientX: number, clientY: number) => void
   /** その日の、引いているブロックと同じ列のブロック（自身は除く）。動かす・伸び縮みさせる端を境目で止める */
   getBlockStops?: (dateKey: string, taskId: string) => readonly CreateStop[]
+  /** PC で Shift / ⌘（Ctrl）を押しながらブロックを押した: 選択を付け外しする（#786）。扱ったら true（動かさない） */
+  onBlockSelectToggle?: (taskId: string) => boolean
 }
 
 export function useTimelineDrag(options: UseTimelineDragOptions) {
@@ -265,6 +268,7 @@ export function useTimelineDrag(options: UseTimelineDragOptions) {
     clickCreateMinutes,
     onBlockLongPress,
     getBlockStops,
+    onBlockSelectToggle,
   } = options
   const getBlockStopsRef = useRef(getBlockStops)
   useEffect(() => {
@@ -428,6 +432,12 @@ export function useTimelineDrag(options: UseTimelineDragOptions) {
         return
       }
 
+      // Shift / ⌘（Ctrl）＋クリックは選択の付け外し（動かさない、#786）
+      if ((e.shiftKey || e.metaKey || e.ctrlKey) && onBlockSelectToggle?.(taskId)) {
+        e.preventDefault()
+        e.stopPropagation()
+        return
+      }
       const blockEl = e.currentTarget as HTMLElement
       const rect = blockEl.getBoundingClientRect()
       const localY = e.clientY - rect.top
@@ -484,7 +494,7 @@ export function useTimelineDrag(options: UseTimelineDragOptions) {
         })
       }
     },
-    [getRelativeY, popup, stopsFor],
+    [getRelativeY, popup, stopsFor, onBlockSelectToggle],
   )
 
   /** 指・カーソルの位置からドラッグ中の位置を出し直す（スクロールで格子が動いたときも使う） */
@@ -609,7 +619,10 @@ export function useTimelineDrag(options: UseTimelineDragOptions) {
         const newStart = minutesToTime(newStartMin)
         const M = 24 * 60
         const endWallMin = (newStartMin + durationMin) % M
-        onMoveDone(drag.taskId, drag.dateKey, newStart, minutesToTime(endWallMin))
+        onMoveDone(drag.taskId, drag.dateKey, newStart, minutesToTime(endWallMin), {
+          dateKey: drag.origDateKey,
+          startTime: drag.origStartTime,
+        })
       } else {
         onBlockTap?.(drag.taskId)
       }

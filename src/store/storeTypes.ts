@@ -547,6 +547,11 @@ export interface TaskState {
   /** 睡眠の予定（曜日ごとの寝る・起きる時刻、#652）を決める。⌘Z で戻せる */
   setSleepSchedule: (schedule: SleepSchedule) => void
   /**
+   * タイムゾーンを書き直す前の記録を見て、前の日を過ごしたタイムゾーンの履歴（#791、`lib/zoneHistory.ts`）を進める。
+   * `onlyIfEmpty` は履歴がまだ無いときだけ推す（同期で届いた、前のタイムゾーンで書かれた行から）
+   */
+  noteZoneHistory: (tasksBefore: readonly Task[], onlyIfEmpty?: boolean) => void
+  /**
    * その朝（起きる日）だけの睡眠の予定（#660）。plan が null ならその日は予定なし、undefined なら曜日の予定に戻す。
    * `label` を渡すと「元に戻す」付きで知らせる
    */

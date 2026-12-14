@@ -1,3 +1,4 @@
+import { useTimelineSelection } from '../../lib/timelineSelection'
 import { useTranslation } from 'react-i18next'
 import { HOUR_HEIGHT, timeToY } from '../../lib/timeGrid'
 import { getResizeCursor, type CreatePopup } from '../../lib/useTimelineDrag'
@@ -13,6 +14,9 @@ import { SKIPPED_EVENT_CLASS } from '../ui/rowStateClass'
 import { dueToneOf } from '../../lib/dueTone'
 import { blockGeometry, type TimeBlockTask } from './timeBlockGeometry'
 import { timeRange } from '../../lib/timeRange'
+
+/** 睡眠の予定の枠の色（テーマで変わる睡眠の色。`gc-plan` の `--c`） */
+const SLEEP_PLAN_VARS = { '--c': 'var(--color-sleep)', '--on-c': '#fff' } as React.CSSProperties
 
 /**
  * タイムライン上の 1 ブロック（Google カレンダー風）。
@@ -52,13 +56,15 @@ export function TimeBlock({
   onPointerDown: (e: React.PointerEvent) => void
   onOpenDetail: () => void
   isLog?: boolean
-  /** 睡眠の記録。色の付いた記録と並べても目立たない、落ち着いた帯にする */
+  /** 睡眠。記録は色の付いた記録と並べても目立たない落ち着いた帯、予定の枠（`isLog` なし）は習慣の枠と同じ見せ方 */
   sleep?: boolean
   /** 重なり回避の横位置（left/width） */
   hStyle?: React.CSSProperties
   /** 予定はリストの色、記録は分類の色、外部の予定は Google の青 */
   colorHex: string
 }) {
+  // まとめて動かすために選んでいるタイル（#786）
+  const selected = useTimelineSelection((st) => st.ids.includes(task.id))
   const { t } = useTranslation()
   const { top, height } = blockGeometry(task, dayKey, Boolean(isLog))
 
@@ -74,9 +80,21 @@ export function TimeBlock({
 
   // 記録（実績）は分類の色、予定はその色で、どちらも薄い塗り＋枠。予定は終わったら（完了・未完了とも）グレー
   // Google の予定（外部）も予定と同じ見せ方
-  const state = !isLog && dayKey ? planVisualState(task, dayKey) : 'upcoming'
+  // 睡眠の予定の枠は習慣の枠と同じ見せ方（これからは睡眠の色の縁つきの薄い塗り、時間が過ぎた・済んだらグレー、#790）。
+  // 日をまたぐ枠は、この列の区間の終わりで過ぎたかを見る。睡眠の記録は夜の色の帯のまま
+  const sleepPlan = sleep && !isLog
+  const state =
+    !isLog && dayKey ? planVisualState(sleepPlan && task.segment ? { ...task, endTime: task.segment.endTime } : task, dayKey) : 'upcoming'
   const fillHex = colorHex
-  const variant = sleep ? 'gc-sleep' : isLog ? 'gc-plan' : planTileClass(state, fillHex)
+  const variant = sleepPlan
+    ? state === 'upcoming'
+      ? 'gc-plan'
+      : 'gc-missed'
+    : sleep
+      ? 'gc-sleep'
+      : isLog
+        ? 'gc-plan'
+        : planTileClass(state, fillHex)
   const plannedRange = planned ? timeRange(planned.startTime, planned.endTime) : null
   // 予定と記録の時刻が違うときだけ、予定の時刻を添える
   const showPlanned = plannedRange !== null && plannedRange !== timeRange(task.startTime, task.endTime)
@@ -133,9 +151,10 @@ export function TimeBlock({
         }
       }}
       className={`${variant} ${skipped ? SKIPPED_EVENT_CLASS : ''} absolute flex flex-col justify-start overflow-hidden ${bare ? 'rounded-[2px]' : 'rounded-[5px]'} ${tight ? 'py-0 leading-none' : 'py-0.5 leading-tight'} pl-1.5 ${withCheck ? 'pr-1.5 @[5.5rem]:pr-5' : 'pr-1.5'} @container text-left text-[11px]
-        cursor-grab select-none touch-none pointer-coarse:touch-auto ring-1 ring-[var(--gc-surface)] transition-shadow hover:z-30! hover:shadow-md active:cursor-grabbing
+        cursor-grab select-none touch-none pointer-coarse:touch-auto ${selected ? 'z-30 ring-2 ring-date-500 shadow-md dark:ring-date-400' : 'ring-1 ring-[var(--gc-surface)]'} transition-shadow hover:z-30! hover:shadow-md active:cursor-grabbing
         `}
       data-block-id={task.id}
+      data-selected={selected || undefined}
       aria-label={ariaLabel}
       {...tip(timeLabel)}
       style={{
@@ -144,7 +163,7 @@ export function TimeBlock({
         left: 2,
         right: 2,
         ...hStyle,
-        ...colorVars(fillHex),
+        ...(sleepPlan ? SLEEP_PLAN_VARS : colorVars(fillHex)),
       }}
     >
       {bare ? null : compact ? (

@@ -85,9 +85,11 @@ export function HabitSlotPopover({
   const index = buildHabitRecordIndex(tasks.filter(isLogTask))
   const done = habitDayStatus(habit, dateKey, index) !== 'missed'
   const extra = isHabitExtraOn(habit, dateKey)
-  // その日の習慣の記録（済んだ枠だけ。同じ記録は 1 行）
+  // その日の習慣の記録（済んだ枠だけ。同じ記録は 1 行）。時刻はタイムラインと同じ今のタイムゾーンの記録で出す（判定は過ごしたタイムゾーンの時刻、#791）
   const records = done
-    ? habitRecordsFor(index, habit, dateKey).filter((r, i, all) => r.startTime && r.endTime && all.findIndex((x) => x.id === r.id) === i)
+    ? habitRecordsFor(index, habit, dateKey)
+        .map((r) => tasks.find((x) => x.id === r.id) ?? r)
+        .filter((r, i, all) => r.startTime && r.endTime && all.findIndex((x) => x.id === r.id) === i)
     : []
   // タイムラインの ✓ と同じ: 始まった枠だけ予定どおり達成にできる（今より先の記録は作らない）。▶ は達成していなければ終わった後も（今から記録を始める）。
   // 時間なしは今日と過ぎた日に ✓
