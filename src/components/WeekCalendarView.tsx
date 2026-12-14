@@ -1,4 +1,4 @@
-import { SelectionBarBody } from './ui/SelectionBarBody'
+import { SelectionBar } from './ui/SelectionBar'
 import { timelineSelectionIds, useTimelineSelection } from '../lib/timelineSelection'
 import { wallMinutes } from '../lib/wallTime'
 import { habitDurationMinutes, isPlacedPointHabitOn, parseHabitSlotId } from '../lib/habitSlots'
@@ -789,7 +789,7 @@ export function WeekCalendarView({
         )}
       </OverlaySuspense>
       {/* タイルを選んでいる間: 件数と外す ×。選んだうちの 1 つを動かすと全部が動く（#786） */}
-      <SelectionBarBody selectedIds={new Set(selectedBlockIds)} onClear={clearBlockSelection} menu={false} />
+      <SelectionBar selectedIds={new Set(selectedBlockIds)} onClear={clearBlockSelection} menu={false} />
     </div>
   )
 }

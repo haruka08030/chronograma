@@ -179,14 +179,15 @@ describe('WeekCalendarView: 選んだタイルをまとめて動かす（#786）
   const y0 = 10.5 * HOUR_HEIGHT
   afterEach(() => useTimelineSelection.getState().clear())
 
-  it('Shift＋クリックで選び、1 つを 1 時間後ろへ動かすと選んだ全部が 1 時間後ろへ。Esc で選択を外す', () => {
-    const { grid, block, container, getByRole, queryByRole } = renderWeek()
+  it('Shift＋クリックで選び、1 つを 1 時間後ろへ動かすと選んだ全部が 1 時間後ろへ。Esc で選択を外す', async () => {
+    const { grid, block, container, findByRole, queryByRole } = renderWeek()
     const other = container.querySelector<HTMLElement>('[data-block-id="o2"]')!
     fireEvent.pointerDown(block, { clientX: x, clientY: y0, button: 0, pointerId: 1, shiftKey: true })
     fireEvent.pointerDown(other, { clientX: 3 * COL_W + 20, clientY: 14.5 * HOUR_HEIGHT, button: 0, pointerId: 1, metaKey: true })
     expect(block.dataset.selected).toBe('true')
     expect(container.querySelector<HTMLElement>('[data-block-id="o2"]')!.dataset.selected).toBe('true')
-    expect(getByRole('toolbar', { name: '2 selected' })).toBeInTheDocument()
+    // 選んでいる間の下のバーは選んだときに読む
+    expect(await findByRole('toolbar', { name: '2 selected' })).toBeInTheDocument()
 
     fireEvent.pointerDown(block, { clientX: x, clientY: y0, button: 0, pointerId: 1 })
     for (let dy = 1; dy <= HOUR_HEIGHT; dy++) fireEvent.pointerMove(grid, { clientX: x, clientY: y0 + dy, pointerId: 1 })
