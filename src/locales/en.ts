@@ -1052,6 +1052,7 @@ export default {
   taskList: {
     openLists: 'Open lists',
     defaultTitle: 'Tasks',
+    sortMenu: 'Sort ({{mode}})',
     incompleteTasks: '{{count}} open tasks',
     incompleteTasks_one: '{{count}} open task',
     addSection: '+ Section',
@@ -1571,7 +1572,8 @@ export default {
     dropToUnschedule: 'Drop here to unschedule',
     calendarTabsAria: 'Calendar view',
     dockToggle: 'Tasks without a time',
-    dockToggleShort: 'No time',
+    dockToggleCount_one: 'Tasks without a time ({{count}})',
+    dockToggleCount_other: 'Tasks without a time ({{count}})',
     dockHint: 'Opens below; drag onto the calendar to schedule',
     today: 'Today',
     openDatePickerAria: 'Open date picker',

@@ -99,16 +99,16 @@ export function MobileBottomNav({
                     : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200'
                 }`}
               aria-current={isActive ? 'page' : undefined}
+              aria-label={tab.label}
             >
-              {/* Google のアプリと同じく、選んでいるタブはアイコンの後ろに薄いピル。押している間も同じ形で薄く出す */}
+              {/* 名前は出さずアイコンだけ（名前は読み上げ用の aria-label）。Google のアプリと同じく、選んでいるタブはアイコンの後ろに薄いピル。押している間も同じ形で薄く出す */}
               <span
-                className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors ${
+                className={`flex h-8 w-16 items-center justify-center rounded-full transition-colors ${
                   isActive ? 'bg-accent-100' : 'group-active:bg-zinc-100 dark:group-active:bg-zinc-800'
                 }`}
               >
                 {tab.icon}
               </span>
-              <span className="max-w-full truncate px-0.5 text-[10px] font-medium leading-none">{tab.label}</span>
             </button>
           )
         })}

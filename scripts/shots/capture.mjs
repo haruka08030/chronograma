@@ -836,6 +836,7 @@ const SCREENS = [
   },
 
   { name: 'todo', view: 'all' },
+  { name: 'todo-today', view: 'today', mobileOnly: true },
   // スマホで題名の左の ≡ を押した状態・画面を右へ払った状態（どちらもリストのドロワーが出る）
   { name: 'todo-mobile-open-lists', view: 'all', mobileOnly: true, click: 'button[aria-label="リストを開く"] >> visible=true' },
   { name: 'todo-mobile-swipe', view: 'all', mobileOnly: true, swipeRight: true },

@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTaskStore } from '../store/taskStore'
-import { unplannedListIds } from '../lib/listKind'
-import { isActiveTask } from '../lib/taskLifecycle'
-import { compareByOrder } from '../lib/orderCompare'
 import { DOCK_FILTER_KEYS, filterTasks, hasTaskFilter } from '../lib/taskFilter'
 import { TaskItem } from './TaskItem'
+import { useUnscheduledTasks } from '../hooks/useUnscheduledTasks'
 import { useTaskListSelection } from '../hooks/useTaskListSelection'
 import { useBulkTaskActions } from '../hooks/useBulkTaskActions'
 import { EmptyState } from './ui/EmptyState'
@@ -15,16 +13,13 @@ import { FilterMenuButton } from './ui/SortMenuButton'
 import { useTaskFilterMenu } from './ui/useTaskFilterMenu'
 import { openTaskDetail, openTaskMenu } from '../lib/overlays'
 import { META_TEXT } from './ui/textClass'
-import { isLogTask } from '../types/task'
 
 /**
- * カレンダーの「時間未定のタスク」: 時刻の無い To-Do（全部。いつか・チェックリストは入れない）を締切の近い順に。
+ * カレンダーの「時間未定の To-Do」（useUnscheduledTasks）。
  * 絞り込みは To-Do 一覧・今日やる候補と同じじょうご（ラベル・タグ・優先度・見積もり。覚えておく）
  */
 export function CalendarTaskDock() {
   const { t } = useTranslation()
-  const tasks = useTaskStore((s) => s.tasks)
-  const lists = useTaskStore((s) => s.lists)
   const filter = useTaskStore((s) => s.calendarDockFilter)
   const setFilter = useTaskStore((s) => s.setCalendarDockFilter)
   const openDetail = openTaskDetail
@@ -32,22 +27,7 @@ export function CalendarTaskDock() {
   const deleteTasks = useTaskStore((s) => s.deleteTasks)
   const bulk = useBulkTaskActions()
 
-  const excludedListIds = useMemo(() => unplannedListIds(lists), [lists])
-  const unscheduled = useMemo(
-    () =>
-      tasks
-        .filter(
-          (t) =>
-            !t.parentId &&
-            isActiveTask(t) &&
-            !t.completed &&
-            !isLogTask(t) &&
-            !excludedListIds.has(t.listId) &&
-            !(t.startTime && t.endTime),
-        )
-        .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || compareByOrder(a, b)),
-    [tasks, excludedListIds],
-  )
+  const unscheduled = useUnscheduledTasks()
   const filterMenu = useTaskFilterMenu({ filter, setFilter, keys: DOCK_FILTER_KEYS, pool: unscheduled })
   const filtering = hasTaskFilter(filter)
   const active = useMemo(() => filterTasks(unscheduled, filter), [unscheduled, filter])

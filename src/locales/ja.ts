@@ -1020,6 +1020,7 @@ export default {
   taskList: {
     openLists: 'リストを開く',
     defaultTitle: 'To-Do',
+    sortMenu: '並び順（{{mode}}）',
     incompleteTasks: '未完了の To-Do {{count}} 件',
     addSection: '＋セクション',
     reorderSection: 'セクションを並べ替え',
@@ -1496,7 +1497,7 @@ export default {
     dropToUnschedule: 'ここに落とすと日付を外して To-Do に戻します',
     calendarTabsAria: 'カレンダー表示',
     dockToggle: '時間未定の To-Do',
-    dockToggleShort: '時間未定',
+    dockToggleCount: '時間未定の To-Do（{{count}} 件）',
     dockHint: '下に開いて、カレンダーへドラッグで置けます',
     today: '今日',
     openDatePickerAria: '日付を選択',

@@ -1,11 +1,15 @@
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { format, startOfMonth } from 'date-fns'
 import type { CalendarMode } from '../store/storeTypes'
 import { DatePickerBody } from './DatePickerBody'
 import { GoogleStatusDot } from './GoogleStatusDot'
 import { ActionMenu, type ActionEntry } from './ui/ActionMenu'
-import { CaretDownIcon } from './icons'
+import { CaretDownIcon, CheckCircleIcon } from './icons'
+import { tip } from '../lib/tooltip'
+import { useTaskStore } from '../store/taskStore'
+import { filterTasks } from '../lib/taskFilter'
+import { useUnscheduledTasks } from '../hooks/useUnscheduledTasks'
 import { dateFnsLocale, fromDateKey } from '../lib/dateKey'
 import { zonedNow } from '../lib/timeZone'
 import { formatDate } from '../lib/dateFormat'
@@ -14,7 +18,7 @@ import { formatDate } from '../lib/dateFormat'
 const MOBILE_MODES: CalendarMode[] = ['schedule', 'week', 'threeDay', 'month']
 
 /**
- * スマホ幅のカレンダーの見出し（1 行）: 「10月 ▾」（押すとミニ月が下に開く）・今日・表示の切り替え・時間未定のタスク。
+ * スマホ幅のカレンダーの見出し（1 行）: 「10月 ▾」（押すとミニ月が下に開く）・今日・表示の切り替え・時間未定の To-Do（To-Do のアイコンと件数）。
  * 前後へはスワイプで動く（‹ › は PC 幅だけ）
  */
 export function CalendarMobileHeader({
@@ -43,6 +47,10 @@ export function CalendarMobileHeader({
   const dateLocale = dateFnsLocale(i18n.resolvedLanguage)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [modeMenu, setModeMenu] = useState<{ x: number; y: number } | null>(null)
+  // 時間未定の To-Do は To-Do のアイコンと件数で出す（開くと出る数＝置き場の絞り込み後の数）
+  const unscheduled = useUnscheduledTasks()
+  const dockFilter = useTaskStore((s) => s.calendarDockFilter)
+  const dockCount = useMemo(() => filterTasks(unscheduled, dockFilter).length, [unscheduled, dockFilter])
 
   const shownMonth = mode === 'month' ? monthCursor : fromDateKey(selectedDateKey)
   // 今年なら「10月」、他の年は年も付ける
@@ -107,13 +115,16 @@ export function CalendarMobileHeader({
           type="button"
           onClick={onToggleDock}
           aria-pressed={dockOpen}
-          className={`touch-hit shrink-0 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+          aria-label={t('calendarHub.dockToggleCount', { count: dockCount })}
+          {...tip(t('calendarHub.dockToggleCount', { count: dockCount }))}
+          className={`touch-hit inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
             dockOpen
               ? 'bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-300'
               : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
           }`}
         >
-          {t('calendarHub.dockToggleShort')}
+          <CheckCircleIcon className="h-4 w-4" strokeWidth={2} />
+          {dockCount > 0 && <span className="tabular-nums">{dockCount}</span>}
         </button>
       </div>
       {/* Google カレンダーと同じく、ミニ月は見出しの下に開いて下を押し下げる */}
