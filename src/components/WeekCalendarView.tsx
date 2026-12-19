@@ -780,6 +780,11 @@ export function WeekCalendarView({
             endTime={timelineDrag.popup.endTime}
             asLog={timelineDrag.popup.intent === 'log'}
             onTimesChange={timelineDrag.setPopupTimes}
+            onDateChange={(key) => {
+              timelineDrag.setPopupDate(key)
+              // 見ている週・日の外なら、その日へ移る（仮の枠と同じ列にカードを付ける）
+              if (!gridDays.some((d) => toDateKey(d) === key)) onSelectDate?.(key)
+            }}
             onClose={timelineDrag.dismissPopup}
             onCreated={(id, more) => {
               timelineDrag.dismissPopup()

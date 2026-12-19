@@ -333,3 +333,30 @@ describe('QuickCreatePopover: よく入れる予定（#743）', () => {
     expect(view.queryByRole('button', { name: /早番/ })).toBeNull()
   })
 })
+
+describe('QuickCreatePopover: 日付を変える（#797）', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('日時を押して広げると日付がボタンになり、カレンダーで選んだ日を知らせ、カードは閉じない', () => {
+    useTaskStore.setState({ tasks: [] })
+    const onDateChange = vi.fn()
+    const onClose = vi.fn()
+    const view = render(
+      <QuickCreatePopover
+        anchor={anchor}
+        dateKey={today()}
+        startTime="10:00"
+        endTime="11:00"
+        onTimesChange={() => {}}
+        onDateChange={onDateChange}
+        onClose={onClose}
+        onCreated={() => {}}
+      />,
+    )
+    fireEvent.click(view.getByRole('button', { name: /10:00/ }))
+    fireEvent.click(view.getByRole('button', { name: /Change date/ }))
+    fireEvent.click(view.getByRole('button', { name: 'Tomorrow' }))
+    expect(onDateChange).toHaveBeenCalledWith(tomorrow())
+    expect(onClose).not.toHaveBeenCalled()
+  })
+})

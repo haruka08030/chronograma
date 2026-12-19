@@ -775,6 +775,7 @@ export default {
     startLog: '記録を開始',
   },
   quickCreate: {
+    changeDate: '日付を変える（{{date}}）',
     logAria: '記録を作成',
     logPlaceholder: '何をした？（空欄ならラベル名）',
     aria: '予定を作成',

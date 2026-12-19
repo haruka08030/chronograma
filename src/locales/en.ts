@@ -802,6 +802,7 @@ export default {
     startLog: 'Start logging',
   },
   quickCreate: {
+    changeDate: 'Change date ({{date}})',
     logAria: 'Create log',
     logPlaceholder: 'What did you do?',
     aria: 'Create event',

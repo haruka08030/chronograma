@@ -124,7 +124,10 @@ export function useCalendarCards(gridRef?: RefObject<HTMLDivElement | null>) {
   )
   const closeSleepCard = useCallback(() => setSleepCard(null), [])
   // 安定した ref コールバック（毎回作り直すと描画のたびに state が変わって無限ループになる）
-  const setCreateAnchorFromEl = useCallback((el: HTMLDivElement | null) => setCreateAnchor(el ? rectOf(el) : null), [])
+  // 仮の枠が見えない日（1 日表示で作成カードの日付を変えた）へ移っても、カードは前の位置に残す（null では消さない）
+  const setCreateAnchorFromEl = useCallback((el: HTMLDivElement | null) => {
+    if (el) setCreateAnchor(rectOf(el))
+  }, [])
   const openDetailFromCard = useCallback(
     (taskId: string) => {
       setEventCard(null)

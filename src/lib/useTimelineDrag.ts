@@ -662,6 +662,11 @@ export function useTimelineDrag(options: UseTimelineDragOptions) {
     setPopup((p) => (p ? { ...p, startTime, endTime } : p))
   }, [])
 
+  /** 作成カードで日付を変えたとき（仮の枠もその日の列へ動く） */
+  const setPopupDate = useCallback((dateKey: string) => {
+    setPopup((p) => (p ? { ...p, dateKey } : p))
+  }, [])
+
   /** 移動中に週をめくったとき、置く日を同じ曜日のまま前後の週へ付け替える */
   const shiftMoveDragDate = useCallback(
     (days: number) => {
@@ -763,6 +768,7 @@ export function useTimelineDrag(options: UseTimelineDragOptions) {
     dismissPopup,
     openPopup,
     setPopupTimes,
+    setPopupDate,
     shiftMoveDragDate,
     /** タッチで長押しして持ち上げている間 true（縦スクロール・スワイプを止める、端で送る） */
     touchLifted,

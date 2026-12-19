@@ -33,6 +33,7 @@ import { addTaskFromQuickText } from '../../lib/quickAddTask'
 import { useDateFormat } from '../../hooks/useDateFormat'
 import { minutesToTime, toMinutes } from '../../lib/clockTime'
 import { TimeRangeFields } from '../TimeRangeFields'
+import { DueDatePopover } from '../DueDatePopover'
 import { compareByOrder } from '../../lib/orderCompare'
 import { todosForSlot } from '../../lib/slotFitTodo'
 import { useEstimateScale } from '../../hooks/useEstimateScale'
@@ -103,6 +104,7 @@ export function QuickCreatePopover({
   endTime,
   asLog = false,
   onTimesChange,
+  onDateChange,
   onClose,
   onCreated,
 }: {
@@ -113,6 +115,8 @@ export function QuickCreatePopover({
   asLog?: boolean
   /** 時刻欄で直したとき（開始・終了の両方） */
   onTimesChange: (startTime: string, endTime: string) => void
+  /** 日付を変えたとき（仮の枠もその日へ動く） */
+  onDateChange?: (dateKey: string) => void
   onClose: () => void
   /** 作成後。`openDetail` が true なら詳細を開く */
   onCreated: (taskId: string, openDetail: boolean) => void
@@ -468,7 +472,30 @@ export function QuickCreatePopover({
         <ClockIcon className={`h-4 w-4 shrink-0 text-zinc-400 ${editingTime ? 'mt-0.5' : ''}`} strokeWidth={1.75} />
         {editingTime ? (
           <div className="min-w-0">
-            <p>{df.monthDayWeekdayLong(dateKey)}</p>
+            {onDateChange ? (
+              // 日付も押して変えられる（Google のクイック作成と同じ。仮の枠もその日へ動く）
+              <DueDatePopover
+                kind="date"
+                align="left"
+                value={dateKey}
+                onChange={(v) => v && v !== dateKey && onDateChange(v)}
+                wrapperClassName="relative inline-block"
+                trigger={({ open, toggle }) => (
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    aria-expanded={open}
+                    aria-label={t('quickCreate.changeDate', { date: df.monthDayWeekdayLong(dateKey) })}
+                    onClick={toggle}
+                    className={`-mx-1.5 rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-700 ${open ? 'bg-zinc-100 dark:bg-zinc-700' : ''}`}
+                  >
+                    {df.monthDayWeekdayLong(dateKey)}
+                  </button>
+                )}
+              />
+            ) : (
+              <p>{df.monthDayWeekdayLong(dateKey)}</p>
+            )}
             <div className="mt-1.5">
               <TimeRangeFields
                 required
