@@ -1257,6 +1257,11 @@ export default {
     set: 'Set',
   },
   dueDatePicker: {
+    type: 'Type a date',
+    typePlaceholder: 'Or type (e.g. 12/25, tomorrow, fri)',
+    unreadable: "Can't read this date (e.g. 12/25, tomorrow, next fri)",
+    readAs: '{{date}} (Enter to set)',
+    outOfRange: "{{date}} can't be chosen here",
     title: 'Choose due date',
     prevMonth: 'Previous month',
     nextMonth: 'Next month',

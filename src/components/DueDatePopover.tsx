@@ -7,6 +7,10 @@ import { DatePickerBody } from './DatePickerBody'
 import { useFocusBackOnClose } from '../hooks/useFocusBackOnClose'
 import { useExitGhost } from '../hooks/useExitGhost'
 import { useFitInViewport } from '../hooks/useFitInViewport'
+import { useDateFormat } from '../hooks/useDateFormat'
+import { isPartialDateInput, parseDateInput } from '../lib/parseDateInput'
+import { isSubmitEnter } from '../lib/keyboard'
+import { fieldClass } from './ui/fieldClass'
 
 type TriggerArgs = {
   open: boolean
@@ -71,7 +75,12 @@ export function DueDatePopover({
     disabled: !open,
   })
 
-  const toggle = () => setOpen((o) => !o)
+  /** 上の欄に打って読んだ日（カレンダーで縁を付けて示す） */
+  const [preview, setPreview] = useState<string | null>(null)
+  const toggle = () => {
+    setPreview(null)
+    setOpen((o) => !o)
+  }
 
   const pick = (key: string | null) => {
     onChange(key)
@@ -98,10 +107,68 @@ export function DueDatePopover({
             )}
             className={`fixed z-[90] w-[272px] p-3 ${POPOVER_PANEL}`}
           >
-            <DatePickerBody value={value} min={min} max={max} kind={kind} onPick={pick} autoFocus />
+            <DateTypeField min={min} max={max} onPick={pick} onPreview={setPreview} />
+            <DatePickerBody value={value} min={min} max={max} kind={kind} onPick={pick} autoFocus preview={preview} />
           </div>,
           document.body,
         )}
+    </div>
+  )
+}
+
+/**
+ * 日付のポップオーバーの上の、日付を打つ欄（#798）。12/25・12月25日・2027/1/5・明日・金曜・来週金曜・tomorrow などを読み
+ * （`parseDateInput`）、読んだ日をカレンダーで示して Enter で決める。読めない間は知らせる
+ */
+function DateTypeField({
+  min,
+  max,
+  onPick,
+  onPreview,
+}: {
+  min?: string
+  max?: string
+  onPick: (key: string) => void
+  onPreview: (key: string | null) => void
+}) {
+  const { t, i18n } = useTranslation()
+  const df = useDateFormat()
+  const [text, setText] = useState('')
+  const parsed = text.trim() ? parseDateInput(text, (i18n.resolvedLanguage ?? 'ja').startsWith('ja')) : null
+  const outOfRange = parsed != null && ((min != null && parsed < min) || (max != null && parsed > max))
+  const unreadable = text.trim() !== '' && parsed === null && !isPartialDateInput(text)
+  return (
+    <div className="mb-2">
+      <input
+        type="text"
+        value={text}
+        aria-label={t('dueDatePicker.type')}
+        aria-invalid={unreadable || outOfRange || undefined}
+        placeholder={t('dueDatePicker.typePlaceholder')}
+        onChange={(e) => {
+          setText(e.target.value)
+          const next = e.target.value.trim() ? parseDateInput(e.target.value, (i18n.resolvedLanguage ?? 'ja').startsWith('ja')) : null
+          onPreview(next)
+        }}
+        onKeyDown={(e) => {
+          if (!isSubmitEnter(e)) return
+          e.preventDefault()
+          if (parsed && !outOfRange) onPick(parsed)
+        }}
+        className={fieldClass({ size: 'sm' }, 'w-full')}
+      />
+      {(parsed || unreadable) && (
+        <p
+          role="status"
+          className={`mt-1 px-1 text-xs ${unreadable || outOfRange ? 'text-red-600 dark:text-red-400' : 'text-zinc-500 dark:text-zinc-400'}`}
+        >
+          {unreadable
+            ? t('dueDatePicker.unreadable')
+            : outOfRange
+              ? t('dueDatePicker.outOfRange', { date: df.fullDate(parsed!) })
+              : t('dueDatePicker.readAs', { date: df.fullDate(parsed!) })}
+        </p>
+      )}
     </div>
   )
 }

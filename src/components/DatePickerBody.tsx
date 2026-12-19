@@ -25,6 +25,7 @@ export function DatePickerBody({
   footer = true,
   month,
   autoFocus = false,
+  preview = null,
 }: {
   value: string | null
   onPick: (key: string | null) => void
@@ -38,6 +39,8 @@ export function DatePickerBody({
   month?: Date
   /** 開いたら日の格子（選んでいる日・なければ今日）にフォーカスする（期限の欄から開くポップオーバー） */
   autoFocus?: boolean
+  /** 打って読んだ日（`yyyy-MM-dd`）。その月を見せて縁で示す（決めるのは Enter・押したとき） */
+  preview?: string | null
 }) {
   const { t } = useTranslation()
   const df = useDateFormat()
@@ -49,6 +52,13 @@ export function DatePickerBody({
   const weekdays = weekdayLabelsFrom(t('calendar.weekdayInitials', { returnObjects: true }) as string[], weekStartsOn)
   const todayKey = appTodayKey()
   const tomorrowKey = toDateKey(addDays(appToday(), 1))
+
+  // 打って読んだ日が変わったら、その月を見せる（描く途中で合わせる）
+  const [shownPreview, setShownPreview] = useState(preview)
+  if (preview !== shownPreview) {
+    setShownPreview(preview)
+    if (preview) setViewMonth(startOfMonth(fromDateKey(preview)))
+  }
 
   // キーで動かす日（格子の中で Tab が止まる 1 日）
   const [activeKey, setActiveKey] = useState(() => value ?? todayKey)
@@ -151,6 +161,7 @@ export function DatePickerBody({
           const inMonth = isSameMonth(day, viewMonth)
           const today = key === todayKey
           const selected = value != null && key === value
+          const previewed = preview === key && !selected
           const outOfRange = (min != null && key < min) || (max != null && key > max)
           return (
             <div key={key} className="flex justify-center">
@@ -161,7 +172,7 @@ export function DatePickerBody({
                 onClick={() => pick(key)}
                 aria-pressed={selected}
                 disabled={outOfRange}
-                className={`flex h-9 w-9 items-center justify-center rounded-full text-[13px] transition-colors disabled:pointer-events-none disabled:opacity-30
+                className={`flex h-9 w-9 items-center justify-center rounded-full text-[13px] transition-colors disabled:pointer-events-none disabled:opacity-30 ${previewed ? 'ring-2 ring-accent-500' : ''}
                   ${
                     today || selected
                       ? dayMarkerClass({ today, selected })

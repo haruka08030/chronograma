@@ -1215,6 +1215,11 @@ export default {
     set: '決める',
   },
   dueDatePicker: {
+    type: '日付を打って入れる',
+    typePlaceholder: '打って入れる（例: 12/25・明日・金曜）',
+    unreadable: '日付として読めません（例: 12/25・12月25日・明日・来週金曜）',
+    readAs: '{{date}}（Enter で決める）',
+    outOfRange: '{{date}} は選べない日です',
     title: '締切を選択',
     prevMonth: '前の月',
     nextMonth: '次の月',
