@@ -36,3 +36,15 @@ describe('日をまたぐ予定（#799）', () => {
     expect(applyTaskPatch(t, { endDate: '2026-10-30' }).endDate).toBeNull()
   })
 })
+
+describe('何日もの予定をかかる日すべてに出す（#802）', () => {
+  it('calendarDayKeys は実行日〜終わりの日、日をまたぐ予定は 2 日', async () => {
+    const { calendarDayKeys, getDayPlan } = await import('./dayPlan')
+    const fest = makeTask({ title: '文化祭', listId: 'inbox', scheduledDate: '2026-11-01', endDate: '2026-11-03' }, 0)
+    expect(calendarDayKeys(fest)).toEqual(['2026-11-01', '2026-11-02', '2026-11-03'])
+    expect(calendarDayKeys(plan('22:00', '01:00'))).toEqual(['2026-12-19', '2026-12-20'])
+    // 何日もの To-Do はその間の日も「やる」
+    expect(getDayPlan([fest], '2026-11-02').open.map((t) => t.title)).toEqual(['文化祭'])
+    expect(getDayPlan([fest], '2026-11-04').open).toEqual([])
+  })
+})

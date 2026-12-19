@@ -775,6 +775,8 @@ export default {
     startLog: '記録を開始',
   },
   quickCreate: {
+    noTime: '時間を決めない',
+    addEndDay: '終わりの日を足す',
     changeDate: '日付を変える（{{date}}）',
     logAria: '記録を作成',
     logPlaceholder: '何をした？（空欄ならラベル名）',
@@ -1097,6 +1099,8 @@ export default {
       monthly: 'か月ごと',
       yearly: '年ごと',
     },
+    endDay: '終わりの日',
+    endDayNone: '終わりの日（何日も続くとき）',
     recurrenceNone: '繰り返さない',
     recurrenceNoEnd: '終わりなし',
     recurrenceClearEnd: '終わりの日を外す',

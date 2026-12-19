@@ -30,7 +30,7 @@ import {
 } from '../lib/googleEventEdit'
 import { movedGoogleEventTiming } from '../lib/googleCalendar'
 import { isActiveTask } from '../lib/taskLifecycle'
-import { calendarDayKey, dueMarkDayKey, keepsTimeSlot } from '../lib/dayPlan'
+import { calendarDayKeys, dueMarkDayKey, keepsTimeSlot } from '../lib/dayPlan'
 import { DueIcon } from './icons'
 import { DUE_TONE_CLASS, type DateTone } from './ui/dueTone'
 import { dueToneOf } from '../lib/dueTone'
@@ -160,11 +160,12 @@ export function CalendarView({
     for (const t of tasks) {
       if (t.parentId || isLogTask(t) || !isActiveTask(t) || excludedListIds.has(t.listId)) continue
       // 完了していれば終わらせた日へ（時刻つきも予定の日以外に終えたなら。週のタイムライン・終日の行と同じ）
-      const key = calendarDayKey(t)
-      if (!key) continue
-      const arr = map.get(key) ?? []
-      arr.push(t)
-      map.set(key, arr)
+      // 日をまたぐ予定・何日もの予定（文化祭など、#802）はかかる日すべてのマスに出す
+      for (const key of calendarDayKeys(t)) {
+        const arr = map.get(key) ?? []
+        arr.push(t)
+        map.set(key, arr)
+      }
     }
     return map
   }, [tasks, excludedListIds])

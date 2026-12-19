@@ -100,6 +100,34 @@ export function TaskPlanFields({ task }: { task: Task }) {
             {tzOnScheduled && <TaskTimeZoneButton task={task} view={tv} />}
           </TimeRangeFields>
         )}
+        {tv.scheduledDate && !tv.startTime && (
+          // 時間を決めない何日もの予定（文化祭・旅行、#802）は終わりの日を付けられる
+          <div className="mt-2 flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
+            <span aria-hidden>{t('common.timeRangeSeparator')}</span>
+            <DueDatePopover
+              value={task.endDate && task.endDate > tv.scheduledDate ? task.endDate : null}
+              min={tv.scheduledDate}
+              onChange={(v) => updateTask(task.id, { endDate: v && v > tv.scheduledDate! ? v : null })}
+              kind="scheduled"
+              align="left"
+              wrapperClassName="relative inline-block"
+              trigger={({ open, toggle }) => (
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-haspopup="dialog"
+                  aria-label={t('taskDetail.endDay')}
+                  onClick={toggle}
+                  className={fieldClass({ active: open, size: 'sm' }, 'flex items-center gap-2')}
+                >
+                  <span className={task.endDate ? '' : 'text-zinc-400 dark:text-zinc-500'}>
+                    {task.endDate && task.endDate > tv.scheduledDate! ? df.fullDate(task.endDate) : t('taskDetail.endDayNone')}
+                  </span>
+                </button>
+              )}
+            />
+          </div>
+        )}
         {tzOnScheduled && <TaskTimeZoneNote task={task} />}
       </div>
       {/* 予定の繰り返し（毎週・終わりの日つき、#279）。To-Do の繰り返しは締切の下 */}

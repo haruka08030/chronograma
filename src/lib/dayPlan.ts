@@ -1,3 +1,4 @@
+import { planCrossesDay, planDateKeys } from './planEndDate'
 import { addDays } from 'date-fns'
 import { isEventTask, isLogTask, isSleepTask, isTodoTask, type Task } from '../types/task'
 import { isActiveTask } from './taskLifecycle'
@@ -55,6 +56,26 @@ export function calendarDayKey(task: CalendarPlacedTask): string | null {
   if (!placement) return null
   if (keepsTimeSlot(task)) return placement
   return task.completed ? completionDayKey(task) : placement
+}
+
+/**
+ * カレンダーに出す日すべて（`calendarDayKey` の日に加えて、未完了の日をまたぐ予定・何日もの予定はかかる日すべて）。
+ * 日をまたぐ時刻つきの予定は 0:00 ちょうどに終わる日を含めない（#799）。時刻の無い何日もの予定は実行日〜終わりの日（#802）
+ */
+export function calendarDayKeys(task: Task): string[] {
+  const key = calendarDayKey(task)
+  if (!key) return []
+  if (task.completed || isLogTask(task) || key !== task.scheduledDate) return [key]
+  if (task.startTime && task.endTime) return planCrossesDay(task) ? planDateKeys(task) : [key]
+  if (!task.endDate || task.endDate <= key) return [key]
+  const keys: string[] = []
+  for (let d = fromDateKey(key); toDateKey(d) <= task.endDate; d = addDays(d, 1)) keys.push(toDateKey(d))
+  return keys
+}
+
+/** 時刻の無い何日もの予定・To-Do が、その日にかかっているか（実行日の翌日〜終わりの日、#802） */
+export function spansOnto(task: Pick<Task, 'scheduledDate' | 'endDate' | 'startTime'>, dateKey: string): boolean {
+  return !task.startTime && !!task.scheduledDate && !!task.endDate && task.scheduledDate < dateKey && dateKey <= task.endDate
 }
 
 /**
@@ -120,7 +141,8 @@ export function getDayPlan(
     if (task.completed) {
       // やった日が優先: 置いた日・締切ではなく、完了した日の「完了」に出す
       if (completionDayKey(task) === dateKey) done.push(task)
-    } else if (placed === dateKey) {
+    } else if (placed === dateKey || spansOnto(task, dateKey)) {
+      // 何日もの To-Do（#802）はその間の日も「やる」に出す
       open.push(task)
     } else if (task.dueDate && task.dueDate < dateKey) {
       overdue.push(task)

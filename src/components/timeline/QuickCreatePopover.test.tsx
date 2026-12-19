@@ -360,3 +360,55 @@ describe('QuickCreatePopover: 日付を変える（#797）', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 })
+
+describe('QuickCreatePopover: 時間を決めない・繰り返し・何日もの予定（#801・#802）', () => {
+  beforeEach(() => localStorage.clear())
+
+  function openWide() {
+    useTaskStore.setState({ tasks: [] })
+    const view = render(
+      <QuickCreatePopover
+        anchor={anchor}
+        dateKey={today()}
+        startTime="10:00"
+        endTime="11:00"
+        onTimesChange={() => {}}
+        onDateChange={() => {}}
+        onClose={() => {}}
+        onCreated={() => {}}
+      />,
+    )
+    fireEvent.click(view.getByRole('button', { name: /10:00/ }))
+    return view
+  }
+
+  it('「時間を決めない」にすると時刻の欄を隠し、時刻の無い To-Do として作る。繰り返しも付く', () => {
+    const view = openWide()
+    fireEvent.change(view.getByPlaceholderText(i18n.t('quickCreate.titlePlaceholder')), { target: { value: '洗濯' } })
+    fireEvent.click(view.getByRole('checkbox', { name: 'No set time' }))
+    expect(view.queryByRole('combobox', { name: 'Start' })).toBeNull()
+    fireEvent.change(view.getByRole('combobox', { name: 'Repeat' }), { target: { value: 'weekly' } })
+    fireEvent.click(view.getByRole('button', { name: i18n.t('common.save') }))
+    const made = useTaskStore.getState().tasks.find((x) => x.title === '洗濯')
+    expect(made).toMatchObject({ scheduledDate: today(), startTime: null, endTime: null })
+    expect(made?.recurrence?.type).toBe('weekly')
+  })
+
+  it('外すと前の時刻に戻る', () => {
+    const view = openWide()
+    const box = view.getByRole('checkbox', { name: 'No set time' })
+    fireEvent.click(box)
+    fireEvent.click(box)
+    expect(view.getByRole('combobox', { name: 'Start' })).toHaveValue('10:00')
+  })
+
+  it('時間を決めない予定に終わりの日を付けると何日もの予定になる', () => {
+    const view = openWide()
+    fireEvent.change(view.getByPlaceholderText(i18n.t('quickCreate.titlePlaceholder')), { target: { value: '文化祭' } })
+    fireEvent.click(view.getByRole('checkbox', { name: 'No set time' }))
+    fireEvent.click(view.getByRole('button', { name: /Add end date/ }))
+    fireEvent.click(view.getByRole('button', { name: 'Tomorrow' }))
+    fireEvent.click(view.getByRole('button', { name: i18n.t('common.save') }))
+    expect(useTaskStore.getState().tasks.find((x) => x.title === '文化祭')).toMatchObject({ scheduledDate: today(), endDate: tomorrow() })
+  })
+})

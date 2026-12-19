@@ -34,6 +34,7 @@ import { useDateFormat } from '../../hooks/useDateFormat'
 import { minutesToTime, toMinutes } from '../../lib/clockTime'
 import { TimeRangeFields } from '../TimeRangeFields'
 import { DueDatePopover } from '../DueDatePopover'
+import { fieldClass } from '../ui/fieldClass'
 import { compareByOrder } from '../../lib/orderCompare'
 import { todosForSlot } from '../../lib/slotFitTodo'
 import { useEstimateScale } from '../../hooks/useEstimateScale'
@@ -45,7 +46,7 @@ import { RecentLogChips } from '../RecentLogChips'
 import { useExitGhost } from '../../hooks/useExitGhost'
 import { habitsMatchingTitle } from '../../lib/habitSuggest'
 import { buildHabitRecordIndex } from '../../lib/habitTiming'
-import { isLogTask, type Task } from '../../types/task'
+import { isLogTask, type Recurrence, type Task } from '../../types/task'
 import { placeHabitAt } from '../../lib/timelineBlockEdit'
 import { timeRange } from '../../lib/timeRange'
 
@@ -184,6 +185,12 @@ export function QuickCreatePopover({
     inputRef.current?.focus()
   }
   const [editingTime, setEditingTime] = useState(false)
+  /** 時間を決めない（その日の時間未定・Google の終日として作る、#801）。外すと前の時刻に戻る */
+  const [noTime, setNoTime] = useState(false)
+  /** 時間を決めない何日もの予定の終わりの日（文化祭・旅行、#802）。null は 1 日 */
+  const [endDay, setEndDay] = useState<string | null>(null)
+  /** To-Do の繰り返し（詳細の繰り返しと同じ値、#801） */
+  const [repeat, setRepeat] = useState<Recurrence['type'] | 'none'>('none')
   /** 別のタイムゾーンで作る（Google と同じく、時刻の数字はそのままでそのタイムゾーンの時刻になる）。記録はいつも手元の時刻 */
   const [zone, setZone] = useState<string | null>(null)
   const excludedListIds = useMemo(() => unplannedListIds(lists), [lists])
@@ -240,8 +247,16 @@ export function QuickCreatePopover({
     }
     const name = title.trim() || t('quickCreate.untitled')
     saveChoice(choice)
+    const lastDay = noTime && endDay && endDay > dateKey ? endDay : null
     if (toGoogle) {
-      void addGoogleEvent(name, { date: dateKey, startTime, endTime, timeZone: zone }, undefined, googleCalendarId)
+      void addGoogleEvent(
+        name,
+        noTime
+          ? { date: dateKey, endDate: lastDay, startTime: null, endTime: null }
+          : { date: dateKey, startTime, endTime, timeZone: zone },
+        undefined,
+        googleCalendarId,
+      )
       onClose()
       return
     }
@@ -255,12 +270,23 @@ export function QuickCreatePopover({
         defaultListId: listId,
         currentListId: listId,
         defaultDate: dateKey,
-        defaultTime: { startTime, endTime },
+        defaultTime: noTime ? undefined : { startTime, endTime },
         kind: asEvent ? 'event' : undefined,
         color: planHex ?? undefined,
       })
+      if (!id) return
+      // 時間を決めない何日もの予定・繰り返し（カードで選んだもの）
+      const made = useTaskStore.getState().tasks.find((x) => x.id === id)
+      if (lastDay && made?.scheduledDate && !made.startTime) updateTask(id, { endDate: lastDay })
+      if (repeat !== 'none' && !asEvent && made && !made.recurrence) {
+        const base = made.dueDate ? {} : { baseDate: made.scheduledDate ?? dateKey }
+        updateTask(id, {
+          recurrence: { type: repeat, interval: 1, ...base },
+          ...(made.scheduledDate || made.dueDate ? {} : { scheduledDate: dateKey }),
+        })
+      }
       const created = useTaskStore.getState().tasks.find((x) => x.id === id)
-      if (!id || !zone || !created?.scheduledDate || !created.startTime || !created.endTime) return
+      if (!id || noTime || !zone || !created?.scheduledDate || !created.startTime || !created.endTime) return
       // 別のタイムゾーンで作るときは、書いた（またはドラッグした）時刻をそのタイムゾーンの時刻として読む
       const times = { scheduledDate: created.scheduledDate, startTime: created.startTime, endTime: created.endTime }
       updateTask(id, {
@@ -498,21 +524,80 @@ export function QuickCreatePopover({
             ) : (
               <p>{df.monthDayWeekdayLong(dateKey)}</p>
             )}
-            <div className="mt-1.5">
-              <TimeRangeFields
-                required
-                overnight
-                nextDayNote={!asLog}
-                startTime={startTime}
-                endTime={endTime}
-                onChange={(next) =>
-                  next.startTime !== startTime
-                    ? onTimesChange(next.startTime, next.endTime)
-                    : // 終わりが開始より前なら翌日まで（日をまたぐ予定、#799）。同じ時刻だけは受け付けない
-                      next.endTime !== startTime && onTimesChange(startTime, next.endTime)
-                }
-              />
-            </div>
+            {noTime ? (
+              !asLog && (
+                // 何日もの予定（文化祭・旅行）は終わりの日を足す（#802）
+                <div className="mt-1.5 flex items-center gap-1.5">
+                  <span className="text-zinc-400">{t('common.timeRangeSeparator')}</span>
+                  <DueDatePopover
+                    kind="scheduled"
+                    align="left"
+                    value={endDay}
+                    min={dateKey}
+                    onChange={(v) => setEndDay(v && v > dateKey ? v : null)}
+                    wrapperClassName="relative inline-block"
+                    trigger={({ open, toggle }) => (
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        aria-expanded={open}
+                        onClick={toggle}
+                        className={`-mx-1.5 rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-700 ${endDay ? '' : 'text-zinc-400'}`}
+                      >
+                        {endDay ? df.monthDayWeekdayLong(endDay) : t('quickCreate.addEndDay')}
+                      </button>
+                    )}
+                  />
+                </div>
+              )
+            ) : (
+              <div className="mt-1.5">
+                <TimeRangeFields
+                  required
+                  overnight
+                  nextDayNote={!asLog}
+                  startTime={startTime}
+                  endTime={endTime}
+                  onChange={(next) =>
+                    next.startTime !== startTime
+                      ? onTimesChange(next.startTime, next.endTime)
+                      : // 終わりが開始より前なら翌日まで（日をまたぐ予定、#799）。同じ時刻だけは受け付けない
+                        next.endTime !== startTime && onTimesChange(startTime, next.endTime)
+                  }
+                />
+              </div>
+            )}
+            {!asLog && (
+              // Google のクイック作成の「終日」「繰り返さない ▾」と同じ並び（#801）
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <label className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={noTime}
+                    onChange={(e) => {
+                      setNoTime(e.target.checked)
+                      if (!e.target.checked) setEndDay(null)
+                    }}
+                    className="h-4 w-4 accent-accent-600"
+                  />
+                  {t('quickCreate.noTime')}
+                </label>
+                {!asEvent && (
+                  <select
+                    aria-label={t('taskDetail.recurrence')}
+                    value={repeat}
+                    onChange={(e) => setRepeat(e.target.value as Recurrence['type'] | 'none')}
+                    className={fieldClass({ size: 'sm' })}
+                  >
+                    {(['none', 'daily', 'weekly', 'monthly', 'yearly'] as const).map((r) => (
+                      <option key={r} value={r}>
+                        {r === 'none' ? t('taskDetail.recurrenceNone') : t(`taskDetail.recurrenceIntervals.${r}`)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
           </div>
         ) : (
           // Google のクイック作成と同じく、日時を押すと時刻を直せる

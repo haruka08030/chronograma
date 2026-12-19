@@ -802,6 +802,8 @@ export default {
     startLog: 'Start logging',
   },
   quickCreate: {
+    noTime: 'No set time',
+    addEndDay: 'Add end date',
     changeDate: 'Change date ({{date}})',
     logAria: 'Create log',
     logPlaceholder: 'What did you do?',
@@ -1131,6 +1133,8 @@ export default {
       monthly: 'Monthly',
       yearly: 'Yearly',
     },
+    endDay: 'End date',
+    endDayNone: 'End date (for multi-day)',
     recurrenceNone: 'Does not repeat',
     recurrenceNoEnd: 'Never ends',
     recurrenceClearEnd: 'Remove end date',
