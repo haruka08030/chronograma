@@ -79,7 +79,7 @@
 | `help/` | 使い方（`HelpGuide`。検索・記事の一覧・記事。`openHelp` で開き、中身は文言の `help.sections`） |
 | `labels/` | ラベル（色に付けた名前）の選び方・パレット・ラベルの画面 |
 | `ui/` | 共有の部品（`Menu`・`Modal`・`SideSheet`・`ConfirmDialog`・`CompletionCircle`・`DueChip`・`DayRow`・`Segmented`・`Tooltip`・`ErrorBoundary`・`OverlaySuspense` と `*Class.ts` の見た目） |
-| `TaskContextMenu.tsx`・`ListContextMenu.tsx`・`TimeSlotMenu.tsx`・`DueDatePopover.tsx`・`DueDateTimeMenu.tsx`・`DateField.tsx`・`DatePickerBody.tsx`・`TimeInput.tsx`・`TimeRangeFields.tsx`・`TimeZonePicker.tsx`・`TaskTimeZoneField.tsx`・`TaskRemindersField.tsx`・`RepeatWeekdays.tsx`・`ListKindPicker.tsx`・`ListSectionHeading.tsx` | メニューと入力の部品 |
+| `TaskContextMenu.tsx`・`ListContextMenu.tsx`・`TimeSlotMenu.tsx`・`DueDatePopover.tsx`・`DueDateTimeMenu.tsx`・`DateField.tsx`・`DatePickerBody.tsx`・`TimeInput.tsx`・`TimePickerSheet.tsx`・`TimeRangeFields.tsx`・`TimeZonePicker.tsx`・`TaskTimeZoneField.tsx`・`TaskRemindersField.tsx`・`RepeatWeekdays.tsx`・`ListKindPicker.tsx`・`ListSectionHeading.tsx` | メニューと入力の部品 |
 | `AccountSync.tsx`・`AccountSyncLoader.tsx`・`SyncIndicator.tsx`・`syncIndicatorLabel.ts`・`MobileSyncNotice.tsx`・`StorageFullBanner.tsx`・`SignedOutNotice.tsx` | 同期・保存の状態 |
 | `GoogleConnectLine.tsx`・`GoogleStatusDot.tsx`・`IntegrationReconnectLines.tsx`・`ReconnectLine.tsx`・`CanvasSubmittedToast.tsx` | 連携の状態 |
 | `UndoToast.tsx`・`MoveToast.tsx`・`CanvasSubmittedToast.tsx`（どれも `ui/Toast.tsx` の `Toast`、置き場は `ToastStack`）・`ShortcutsHelp.tsx`・`OverlayHost.tsx`・`lazyOverlays.ts`・`icons.tsx`・`PathIcon.tsx` | 画面の周り |

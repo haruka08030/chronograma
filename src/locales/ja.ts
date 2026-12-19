@@ -1208,6 +1208,10 @@ export default {
   timeInput: {
     unreadable: '時刻として読めません（例: 9:30・930・21時・午後9時・9pm）',
     rejected: '「{{text}}」は時刻として読めないので、元に戻しました',
+    from: '{{time}} から',
+    type: '時刻を打って入れる',
+    typePlaceholder: '打って入れる（例: 21:30・930・9pm）',
+    set: '決める',
   },
   dueDatePicker: {
     title: '締切を選択',

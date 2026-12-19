@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useIsCoarsePointer, useIsDesktop } from '../hooks/useMediaQuery'
 import { createPortal } from 'react-dom'
 import { viewportBox } from '../lib/viewportFit'
 import { isPartialClockInput, minutesToTime, pad2, parseClockInput, toMinutes } from '../lib/clockTime'
@@ -51,6 +52,9 @@ function nearestOptionIndex(options: TimeOption[], target: string): number {
   })
   return best
 }
+
+// スマホのシートは初めて開くときに読む（起動時の大きさに入れない）
+const TimePickerSheet = lazy(() => import('./TimePickerSheet'))
 
 /** 打った文字 → `HH:MM`（読めなければ null、空は ''）。読む形は `parseClockInput` */
 const normalizeTime = parseClockInput
@@ -114,6 +118,11 @@ export function TimeInput({
   overnight = false,
 }: TimeInputProps) {
   const { t } = useTranslation()
+  // 指で操作するスマホは、欄の上に候補を浮かせず下からのシートで選ぶ（欄・カードを隠さない、キーボードを出さない、#796）
+  const coarse = useIsCoarsePointer()
+  const desktop = useIsDesktop()
+  const sheet = coarse && !desktop
+  const [sheetOpen, setSheetOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [open, setOpen] = useState(false)
   /** 読めずに元の値へ戻した文字（少しの間、欄の下に知らせる） */
@@ -237,6 +246,13 @@ export function TimeInput({
 
   const handleKeyDown: React.KeyboardEventHandler<HTMLInputElement> = (e) => {
     if (disabled) return
+    if (sheet) {
+      if (isSubmitEnter(e) || e.key === ' ') {
+        e.preventDefault()
+        setSheetOpen(true)
+      }
+      return
+    }
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       if (!open) {
@@ -298,6 +314,10 @@ export function TimeInput({
 
   const handleFocus = () => {
     if (disabled) return
+    if (sheet) {
+      setSheetOpen(true)
+      return
+    }
     const nextDraft = value ?? ''
     setDraft(nextDraft)
     setHighlightIndex(initialHighlightIndex(nextDraft))
@@ -311,7 +331,12 @@ export function TimeInput({
       <input
         ref={inputRef}
         type="text"
-        inputMode="numeric"
+        // スマホはシートで選ぶので、欄ではキーボードを出さない
+        inputMode={sheet ? 'none' : 'numeric'}
+        readOnly={sheet}
+        onClick={() => {
+          if (sheet && !disabled) setSheetOpen(true)
+        }}
         value={open ? draft : (value ?? '')}
         onChange={(e) => {
           const nextDraft = e.target.value
@@ -329,6 +354,7 @@ export function TimeInput({
         }}
         onFocus={handleFocus}
         onBlur={(e) => {
+          if (sheet) return
           const nextTarget = e.relatedTarget
           if (nextTarget && listRef.current?.contains(nextTarget as Node)) return
           commitDraft()
@@ -355,7 +381,24 @@ export function TimeInput({
           {t('timeInput.rejected', { text: rejected })}
         </p>
       )}
-      {open &&
+      {sheet && sheetOpen && !disabled && (
+        <Suspense fallback={null}>
+          <TimePickerSheet
+            label={ariaLabel ?? placeholder}
+            value={value ?? ''}
+            from={durationFrom}
+            options={options}
+            initialIndex={initialHighlightIndex(value ?? '')}
+            onPick={(time) => {
+              onChange(time)
+              setSheetOpen(false)
+            }}
+            onClose={() => setSheetOpen(false)}
+          />
+        </Suspense>
+      )}
+      {!sheet &&
+        open &&
         !disabled &&
         createPortal(
           <div

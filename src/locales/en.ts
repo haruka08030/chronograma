@@ -1250,6 +1250,10 @@ export default {
   timeInput: {
     unreadable: "Can't read this time (e.g. 9:30, 930, 21, 9pm)",
     rejected: "Couldn't read “{{text}}” as a time, so it was put back",
+    from: 'from {{time}}',
+    type: 'Type a time',
+    typePlaceholder: 'Or type (e.g. 21:30, 930, 9pm)',
+    set: 'Set',
   },
   dueDatePicker: {
     title: 'Choose due date',
