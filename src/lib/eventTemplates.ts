@@ -123,7 +123,7 @@ export function templatesMatching(templates: readonly EventTemplate[], query: st
   return templates.filter((t) => foldTitle(t.title).includes(q)).slice(0, 3)
 }
 
-/** 作成カードに入れる終わりの時刻（`00:00`＝その日の終わりは、予定の枠と同じく 23:59） */
+/** 作成カードに入れる終わりの時刻（`00:00` は翌日の 0:00 まで。予定は 0 時をまたげる、#799） */
 export function templateEndInDay(endTime: string): string {
-  return endTime === '00:00' ? '23:59' : endTime
+  return endTime
 }

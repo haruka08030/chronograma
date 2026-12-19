@@ -599,13 +599,10 @@ describe('初見の学生が打つ書き方（2026-10-06 火曜）', () => {
     })
   })
 
-  describe('23:59 で頭打ち', () => {
-    it('長さが 0 になる時刻は予定にせず、題名に戻す', () => {
-      expect(ja6('宿題 23:59')).toMatchObject({ title: '宿題 23:59', startTime: null, endTime: null })
-    })
-
-    it('少しでも長さがあれば予定（23:59 まで）', () => {
-      expect(ja6('宿題 23:30')).toMatchObject({ title: '宿題', startTime: '23:30', endTime: '23:59' })
+  describe('0 時を越える時刻（#799）', () => {
+    it('既定の長さで翌日まで続く予定にする', () => {
+      expect(ja6('宿題 23:59')).toMatchObject({ title: '宿題', startTime: '23:59', endTime: '00:59' })
+      expect(ja6('宿題 23:30')).toMatchObject({ title: '宿題', startTime: '23:30', endTime: '00:30' })
     })
   })
 })

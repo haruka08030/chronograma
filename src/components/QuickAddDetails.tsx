@@ -8,7 +8,7 @@ import { colorVars } from '../lib/logCategoryColors'
 import { colorLabelText } from '../lib/todoColorLabels'
 import { ESTIMATE_OPTIONS } from '../lib/estimate'
 import { formatDuration } from '../lib/timeGrid'
-import { endWithinDay, toMinutes } from '../lib/clockTime'
+import { addClockMinutes, toMinutes } from '../lib/clockTime'
 import { NEUTRAL_HEX } from '../lib/googleColors'
 import { DatePickerBody } from './DatePickerBody'
 import { TimeInput } from './TimeInput'
@@ -224,16 +224,17 @@ export function QuickAddDetails({
       const s = toMinutes(startTime)
       const e = toMinutes(endTime)
       if (s == null) return
-      // 打った終わりが開始より後（または翌 0:00）ならそのまま。無ければ開始＋長さで、
-      // 日をまたぐ分はその日の終わりで止める（翌朝の時刻にするとタイムラインに出ない）
-      const typedEnd = e != null && (e > s || (e === 0 && s > 0))
-      pick({ time: { startTime, endTime: typedEnd ? endTime : endWithinDay(startTime, length) } }, false)
+      // 打った終わりがあればそのまま（開始より前なら翌日まで、#799）。無ければ開始＋長さ
+      const typedEnd = e != null && e !== s
+      pick({ time: { startTime, endTime: typedEnd ? endTime : addClockMinutes(startTime, length) } }, false)
     }
     body = (
       <TimeRangeFields
         startTime={draft.startTime ?? ''}
         endTime={draft.endTime ?? ''}
         fillMinutes={length}
+        overnight
+        nextDayNote
         endNeedsStart
         startLabel={t('quickAdd.chip.start')}
         endLabel={t('quickAdd.chip.end')}

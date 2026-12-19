@@ -324,7 +324,7 @@ describe('QuickCreatePopover: よく入れる予定（#743）', () => {
     fireEvent.focus(input)
     fireEvent.change(input, { target: { value: '遅' } })
     fireEvent.click(view.getByRole('option', { name: /遅番/ }))
-    expect(onTimesChange).toHaveBeenLastCalledWith('17:00', '23:59')
+    expect(onTimesChange).toHaveBeenLastCalledWith('17:00', '00:00')
   })
 
   it('To-Do のときは出さない', () => {

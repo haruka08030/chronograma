@@ -96,6 +96,8 @@ function TaskEventMenuBody({
               <div className="px-3 py-2">
                 <TimeRangeFields
                   kind="plan"
+                  overnight
+                  nextDayNote
                   required
                   startTime={tv.startTime!}
                   endTime={tv.endTime!}

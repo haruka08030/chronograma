@@ -218,6 +218,8 @@ function EventPopoverBody({
               <div className="mt-1.5">
                 <TimeRangeFields
                   kind={isLog ? 'log' : 'plan'}
+                  overnight
+                  nextDayNote={!isLog}
                   required
                   startTime={tv.startTime!}
                   endTime={tv.endTime!}

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TimeInput } from './TimeInput'
 import { SleepBar } from './SleepBar'
-import { addClockMinutes, endAfterStartEdit, endWithinDay } from '../lib/clockTime'
+import { addClockMinutes, endAfterStartEdit, endWithinDay, toMinutes } from '../lib/clockTime'
 import { FIELD_FOCUS_RING, TIME_FIELD_WIDTH, fieldClass } from './ui/fieldClass'
 
 export type TimeRange = { startTime: string; endTime: string }
@@ -20,7 +20,7 @@ const INPUT_CLASS: Record<TimeRangeSize, string> = {
 /**
  * 「開始 – 終了」の時刻の欄（予定・記録・習慣・睡眠・テンプレート・時間割で共通）。
  * - 開始を動かしたときの終わりはここで決める: 予定（`kind: 'plan'`）は長さを保ってずらし（`endAfterStartEdit`。
- *   日をまたげない予定は 23:59 で止め、`overnight` の習慣は 24 時間で回す）、記録・睡眠（`kind: 'log'`）は実際の時刻なので開始だけ直す
+ *   `overnight` の欄（予定・To-Do・習慣）は 24 時間で回して翌日まで、そうでない欄は 23:59 で止める）、記録・睡眠（`kind: 'log'`）は実際の時刻なので開始だけ直す
  * - 終わりの候補は開始の 15 分後から長さを添えて並べる（`durations`。終わりの日を別に選ぶ欄は外す）。
  *   記録・睡眠・`overnight` は翌日の開始の手前まで 1 周
  * - 変えた時刻は 2 つそろえて `onChange` に渡す（同じ値なら呼ばない）。`required` は空にした値を受け取らない
@@ -32,6 +32,7 @@ export function TimeRangeFields({
   onChange,
   kind = 'plan',
   overnight = kind === 'log',
+  nextDayNote = false,
   fillMinutes,
   withEnd = true,
   durations = true,
@@ -53,8 +54,10 @@ export function TimeRangeFields({
   onChange: (next: TimeRange) => void
   /** plan: 予定（開始を動かすと終わりもずらす）。log: 記録・睡眠（開始だけ直す） */
   kind?: 'plan' | 'log'
-  /** 終わりが翌日にかかれる（記録・睡眠・習慣）。既定は記録・睡眠だけ */
+  /** 終わりが翌日にかかれる（記録・睡眠・習慣・予定と To-Do）。既定は記録・睡眠だけ */
   overnight?: boolean
+  /** 予定で終わりが翌日にかかるとき「翌日まで」を添える（習慣の時間帯は出さない） */
+  nextDayNote?: boolean
   /** 終わりが空のときに埋める長さ・終わりの候補の最初の位置（分） */
   fillMinutes?: number
   /** 終わりの欄を出す（時刻だけの習慣は false） */
@@ -129,7 +132,18 @@ export function TimeRangeFields({
           />
         </>
       ) : null}
+      {kind === 'plan' && overnight && nextDayNote && withEnd && endsNextDay(startTime, endTime) && (
+        // 日をまたぐ予定（終わりが開始より前）は「翌日まで」と添える（#799）
+        <span className="text-xs">{t('records.nextDay')}</span>
+      )}
       {children}
     </div>
   )
+}
+
+/** 終わりが開始より前（0:00 終わりも）で、翌日まで続くか */
+function endsNextDay(startTime: string, endTime: string): boolean {
+  const s = toMinutes(startTime)
+  const e = toMinutes(endTime)
+  return s !== null && e !== null && (e < s || (e === 0 && s > 0))
 }

@@ -259,7 +259,9 @@ export function CreateGhost({
 }) {
   const { t } = useTranslation()
   const top = timeToY(popup.startTime)
-  const height = Math.max(timeToY(popup.endTime) - top, 20)
+  // 終わりが開始より前（日をまたぐ枠、#799）は、この日の終わりまで描く
+  const endY = timeToY(popup.endTime) <= top ? 24 * HOUR_HEIGHT : timeToY(popup.endTime)
+  const height = Math.max(endY - top, 20)
   return (
     <div
       ref={onAnchor}

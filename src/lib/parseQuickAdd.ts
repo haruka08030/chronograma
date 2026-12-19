@@ -718,10 +718,10 @@ export function parseQuickAddTitle(
     end = null
   }
 
-  // 終わりが 23:59 で頭打ちになり長さが 0 なら予定にしない（時刻は題名に戻す）
+  // 終わりは開始＋長さ（0 時を越えたら翌日まで、#799）。長さが 0 なら予定にしない（時刻は題名に戻す）
   let timeDropped = false
   if (start != null && end == null) {
-    end = Math.min(start + (duration ?? opts.blockMinutes ?? DEFAULT_BLOCK_MINUTES), 24 * 60 - 1)
+    end = start + (duration ?? opts.blockMinutes ?? DEFAULT_BLOCK_MINUTES)
     if (end <= start) {
       start = null
       end = null

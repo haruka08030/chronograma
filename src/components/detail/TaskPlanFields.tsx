@@ -84,6 +84,8 @@ export function TaskPlanFields({ task }: { task: Task }) {
             endTime={tv.endTime ?? ''}
             // 終わりが空なら見積もり（無ければ既定の長さ）で埋める
             fillMinutes={task.estimateMinutes ?? defaultBlockMinutes}
+            overnight
+            nextDayNote
             onChange={(next) =>
               updateTimes(
                 next.startTime !== (tv.startTime ?? '')

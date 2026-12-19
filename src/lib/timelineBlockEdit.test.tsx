@@ -303,7 +303,7 @@ describe('まとめて動かす（#786）', () => {
     expect(times('b')).toMatchObject({ startTime: '15:00', endTime: '16:30' })
   })
 
-  it('日をまたいでよい。0 時を越えた予定は次の日へ、ずらして 0 時をまたぐ予定は 23:59 で止める', () => {
+  it('日をまたいでよい。0 時を越えた予定は次の日へ、ずらして 0 時をまたぐ予定は翌日まで続く（#799）', () => {
     useTaskStore.setState({ tasks: [plan('late', '22:00', '23:00'), plan('edge', '22:30', '23:30')], calendarEvents: [] })
     applyGroupMove(['late', 'edge'], 120)
     expect(times('late')).toMatchObject({ scheduledDate: '2026-10-08', startTime: '00:00', endTime: '01:00' })
@@ -312,6 +312,6 @@ describe('まとめて動かす（#786）', () => {
     expect(times('late')).toMatchObject({ scheduledDate: '2026-10-07', startTime: '22:30', endTime: '23:30' })
     useTaskStore.setState({ tasks: [plan('x', '22:30', '23:30')] })
     applyGroupMove(['x'], 60)
-    expect(times('x')).toMatchObject({ scheduledDate: '2026-10-07', startTime: '23:30', endTime: '23:59' })
+    expect(times('x')).toMatchObject({ scheduledDate: '2026-10-07', startTime: '23:30', endTime: '00:30', endDate: '2026-10-08' })
   })
 })

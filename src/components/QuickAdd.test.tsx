@@ -109,7 +109,7 @@ describe('QuickAdd', () => {
     expect(task.listId).toBe(shop)
   })
 
-  it('時間チップで遅い開始（23:00）を入れても終わりはその日の中で、足した To-Do はタイムラインに出る', async () => {
+  it('時間チップで遅い開始（23:00）を入れると翌日まで続く To-Do になり、タイムラインに出る（#799）', async () => {
     useTaskStore.setState({ defaultBlockMinutes: 120 })
     const user = userEvent.setup()
     render(<QuickAdd />)
@@ -122,7 +122,7 @@ describe('QuickAdd', () => {
     await user.type(input, '{Enter}')
 
     const [task] = tasks()
-    expect(task).toMatchObject({ title: 'ES', startTime: '23:00', endTime: '23:59' })
+    expect(task).toMatchObject({ title: 'ES', startTime: '23:00', endTime: '01:00', endDate: expect.any(String) })
     expect(taskWallInterval(task)).not.toBeNull()
   })
 

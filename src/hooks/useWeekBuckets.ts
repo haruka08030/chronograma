@@ -1,3 +1,4 @@
+import { planCrossesDay, planDateKeys } from '../lib/planEndDate'
 import { useMemo, useState } from 'react'
 import { isLogTask, type Task } from '../types/task'
 import type { TaskList } from '../types/list'
@@ -84,9 +85,13 @@ export function useWeekBuckets(tasks: Task[], lists: TaskList[], calendarEvents:
       const key = calendarDayKey(t)
       if (!key) continue
       const bucket = keepsTimeSlot(t) ? timed : allDay
-      const arr = bucket.get(key) ?? []
-      arr.push(t)
-      bucket.set(key, arr)
+      // 日をまたぐ予定（22:00〜翌 1:00、#799）は、かかる日すべての列に入れる（記録・Google の予定と同じ）
+      const keys = bucket === timed && key === t.scheduledDate && planCrossesDay(t) ? planDateKeys(t) : [key]
+      for (const k of keys) {
+        const arr = bucket.get(k) ?? []
+        arr.push(t)
+        bucket.set(k, arr)
+      }
     }
     const next = {
       allDay: stabilize('allDay', allDay),

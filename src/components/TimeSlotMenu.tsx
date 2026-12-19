@@ -227,6 +227,8 @@ export function TimeSlotMenu({
             startTime={start}
             endTime={end}
             fillMinutes={duration}
+            overnight
+            nextDayNote
             startLabel={t('timeSlot.start')}
             endLabel={t('timeSlot.end')}
             onChange={(next) => {

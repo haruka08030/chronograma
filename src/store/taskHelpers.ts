@@ -16,6 +16,7 @@ import type { TaskState } from './storeTypes'
 import { withLogCategory } from '../lib/taskDefaults'
 import { sameValue } from '../lib/sameValue'
 import { compareByOrder } from '../lib/orderCompare'
+import { planEndDate, shiftedPlanEndDate } from '../lib/planEndDate'
 
 /** `updateTask` で書き換えられる列 */
 
@@ -123,6 +124,20 @@ export function applyTaskPatch(task: Task, patch: TaskPatch, now: string = new D
     applied.startTime = null
     applied.endTime = null
   }
+  // 予定・To-Do の終わりの日: 時刻があれば終わりが開始より前なら翌日（日をまたぐ予定、#799）。
+  // 時刻の無い何日もの予定は、実行日を動かしたら同じ日数ずらす（#802）
+  if (
+    patch.scheduledDate !== undefined ||
+    patch.startTime !== undefined ||
+    patch.endTime !== undefined ||
+    patch.endDate !== undefined ||
+    patch.kind !== undefined
+  ) {
+    if (patch.scheduledDate && patch.endDate === undefined && !applied.startTime && task.scheduledDate !== patch.scheduledDate)
+      applied.endDate = shiftedPlanEndDate(task, patch.scheduledDate)
+    const end = planEndDate(applied)
+    if (end !== undefined) applied.endDate = end
+  }
   // 繰り返しは締切か実行日から数える。どちらも無くなったら外す
   if ((patch.dueDate === null || patch.scheduledDate === null) && !applied.dueDate && !applied.scheduledDate) applied.recurrence = null
   // 今日・前の日に置いて終わっていない To-Do を後ろの日へ回したら、続けて持ち越した日数を足す（完了・実行日を外すと 0）
@@ -227,6 +242,8 @@ export function makeTask(
     // 列を書いたタイムゾーン。アプリのタイムゾーンを変えたら同じ瞬間のまま書き直す（`taskTimeZone.ts`）
     timeZoneAnchor: appTimeZone(),
   }
+  const end = planEndDate(task)
+  if (end !== undefined) task.endDate = end
   // 題名・ラベルで睡眠にするのは後から記録だけ（`addTimeLog` の `sleepByName`、#519）
   return withLogCategory(task)
 }

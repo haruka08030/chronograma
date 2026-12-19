@@ -10,7 +10,7 @@ import { META_TEXT } from '../ui/textClass'
 import { loggedMinutesForTask } from '../../lib/estimateActual'
 import { useAppTodayKey } from '../../hooks/useAppClock'
 import { EstimateBiasHint } from '../EstimateBiasHint'
-import { endWithinDay } from '../../lib/clockTime'
+import { addClockMinutes } from '../../lib/clockTime'
 import { useTaskTimes } from './useTaskTimes'
 
 /** タスク詳細の見積もり（かかりそうな時間）。タイムラインに置く・時間を決めるときの長さになる */
@@ -23,7 +23,7 @@ export function TaskEstimateField({ task }: { task: Task }) {
   /** 見積もりを変える。時刻のある完了前の To-Do は、終わりも開始＋見積もりにする（タイムラインの枠の長さ） */
   const setEstimate = (m: number | null) => {
     if (m != null && !task.completed && tv.startTime && tv.endTime) {
-      updateTimes({ endTime: endWithinDay(tv.startTime, m) }, { estimateMinutes: m })
+      updateTimes({ endTime: addClockMinutes(tv.startTime, m) }, { estimateMinutes: m })
     } else updateTask(task.id, { estimateMinutes: m })
   }
   // 見積もりを選んだ直後だけクセを添える（開くたび・直した後には出さない）

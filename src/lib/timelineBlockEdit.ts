@@ -9,7 +9,7 @@ import { canSetMyEventTime, setMyGoogleEventTime } from './googleEventEdit'
 import { googleEventTiming, movedGoogleEventTiming } from './googleCalendar'
 import { googleEventCrossesDay } from './googleEventSpan'
 import { SNAP_MINUTES, timeToMinutes } from './timeGrid'
-import { endWithinDay, minutesOfDay, minutesToTime } from './clockTime'
+import { addClockMinutes, endWithinDay, minutesOfDay, minutesToTime } from './clockTime'
 import { fromDateKey, toDateKey } from './dateKey'
 import { shortDate } from './moveToast'
 import { zonedNow } from './timeZone'
@@ -207,7 +207,7 @@ export function blockSelectable(id: string): boolean {
 
 /**
  * 選んだタイルを全部 `deltaMinutes` だけずらす（1 つをドラッグした分。#786）。日をまたいでよく、0 時を越えた分は前・次の日へ。
- * 予定は日をまたげないので、ずらして 0 時を越える予定は 23:59 で止める。Google の予定は 1 つ動かすときと同じく自分の時間にする。
+ * ずらして 0 時を越える予定は翌日までの予定になる（#799）。Google の予定は 1 つ動かすときと同じく自分の時間にする。
  * 元に戻すは 1 回で全部。動かした数
  */
 export function applyGroupMove(ids: readonly string[], deltaMinutes: number): number {
@@ -230,7 +230,7 @@ export function applyGroupMove(ids: readonly string[], deltaMinutes: number): nu
       const iv = taskWallInterval(task)
       if (!iv) continue
       const next = wallParts(iv.start + deltaMinutes)
-      const endTime = endWithinDay(next.time, iv.end - iv.start)
+      const endTime = addClockMinutes(next.time, iv.end - iv.start)
       useTaskStore.getState().updateTask(id, patchAfterTimelineMove(task, next.date, next.time, endTime), label)
       moved++
     }

@@ -47,9 +47,9 @@ import { useTimeGutterWidth } from '../hooks/useTimeGutterWidth'
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from './icons'
 import { shortcutTip } from '../lib/tooltip'
 import { useTranslation } from 'react-i18next'
-import { toDateKey } from '../lib/dateKey'
+import { fromDateKey, toDateKey } from '../lib/dateKey'
 import { shortDate } from '../lib/moveToast'
-import { endWithinDay, minutesToTime } from '../lib/clockTime'
+import { addClockMinutes, minutesToTime } from '../lib/clockTime'
 import { useQuickAddAction } from '../lib/quickAddFocus'
 import { openTaskDetail, openTaskMenu } from '../lib/overlays'
 import { WeekDayHeader } from './calendar/WeekDayHeader'
@@ -545,10 +545,15 @@ export function WeekCalendarView({
   /** 選んでいる日（表示に無ければ最初の日）の次の正時で作成カードを開く（Google カレンダーと同じ） */
   const openCreateAtNextHour = () => {
     if (timelineDrag.popup) return
-    const dateKey = gridDays.some((d) => toDateKey(d) === focusKey) ? focusKey : gridKey0
-    const startMin = Math.min(zonedNow().getHours() + 1, 23) * 60
+    const baseKey = gridDays.some((d) => toDateKey(d) === focusKey) ? focusKey : gridKey0
+    // 23 時台なら翌日の 0:00（Google と同じ。翌日が見えていなければその日の 23:00）。長さは既定の予定の長さ（0 時をまたいでよい、#800）
+    const nextHour = zonedNow().getHours() + 1
+    const nextDayKey = toDateKey(addDays(fromDateKey(baseKey), 1))
+    const toNextDay = nextHour >= 24 && gridDays.some((d) => toDateKey(d) === nextDayKey)
+    const dateKey = toNextDay ? nextDayKey : baseKey
+    const startMin = toNextDay ? 0 : Math.min(nextHour, 23) * 60
     const startTime = minutesToTime(startMin)
-    timelineDrag.openPopup({ dateKey, startTime, endTime: endWithinDay(startTime, defaultBlockMinutes), intent: 'schedule' })
+    timelineDrag.openPopup({ dateKey, startTime, endTime: addClockMinutes(startTime, defaultBlockMinutes), intent: 'schedule' })
     // 見えていない時間なら、作る枠が見える所まで送る
     const el = scrollRef.current
     const y = (startMin / 60) * hourHeight

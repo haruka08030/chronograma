@@ -189,7 +189,8 @@ export function QuickCreatePopover({
   const excludedListIds = useMemo(() => unplannedListIds(lists), [lists])
   const plannable = useMemo(() => [...lists].filter((l) => !excludedListIds.has(l.id)).sort(compareByOrder), [lists, excludedListIds])
   const slotStart = toMinutes(startTime) ?? 0
-  const slotMinutes = (toMinutes(endTime) ?? 0) - slotStart
+  // 日をまたぐ枠（23:00〜1:00）も長さは正（#799）
+  const slotMinutes = ((toMinutes(endTime) ?? 0) - slotStart + 1440) % 1440 || 1440
   // 枠に入る To-Do を 1 件だけ（記録の列では出さない。書き始めたら消す）
   // 入るかどうか・置く長さは見積もりのくせを掛けた長さ（#742）
   const scale = useEstimateScale()
@@ -275,7 +276,8 @@ export function QuickCreatePopover({
   const placeFit = (fit: Task) => {
     const minutes = scale(fit).minutes
     if (!minutes) return
-    const end = minutesToTime(Math.min(slotStart + minutes, 24 * 60))
+    // 日をまたぐ枠では翌日の時刻になる（#799）
+    const end = minutesToTime((slotStart + minutes) % (24 * 60))
     updateTask(
       fit.id,
       { scheduledDate: dateKey, startTime, endTime: end },
@@ -499,13 +501,15 @@ export function QuickCreatePopover({
             <div className="mt-1.5">
               <TimeRangeFields
                 required
+                overnight
+                nextDayNote={!asLog}
                 startTime={startTime}
                 endTime={endTime}
                 onChange={(next) =>
                   next.startTime !== startTime
                     ? onTimesChange(next.startTime, next.endTime)
-                    : // 終わりは開始より後だけ（この日の中の枠）
-                      toMinutes(next.endTime)! > toMinutes(startTime)! && onTimesChange(startTime, next.endTime)
+                    : // 終わりが開始より前なら翌日まで（日をまたぐ予定、#799）。同じ時刻だけは受け付けない
+                      next.endTime !== startTime && onTimesChange(startTime, next.endTime)
                 }
               />
             </div>

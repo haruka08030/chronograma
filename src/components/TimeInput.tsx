@@ -24,7 +24,7 @@ interface TimeInputProps {
   pickerDefault?: string
   /**
    * 終わりの欄の開始（HH:MM）。候補を開始の 15 分後から並べ、それぞれに長さを添える（Google カレンダーと同じ）。
-   * 予定は日をまたげないので 23:59 まで、`overnight` の欄（記録・睡眠）は翌日の開始の手前まで 1 周
+   * `overnight` の欄（予定・To-Do・記録・睡眠・習慣）は翌日の開始の手前まで 1 周、そうでない欄（時間割・テンプレート）は 23:59 まで
    */
   durationFrom?: string
   overnight?: boolean

@@ -11,6 +11,7 @@ import { layoutPlanAndLog } from '../../lib/overlapLayout'
 import { logLabelFromTask, recordHex } from '../../lib/logCategoryColors'
 import { checkRecordTimes, planRecordOn } from '../../lib/planCheck'
 import { endDateFor } from '../../lib/completeWithLogDraft'
+import { planCrossesDay, planSegmentOnDay } from '../../lib/planEndDate'
 import { DEFAULT_GOOGLE_EVENT_HEX } from '../../lib/googleColors'
 import { planHex } from '../../lib/planVisual'
 import { habitSlotsOnDay, parseHabitSlotId } from '../../lib/habitSlots'
@@ -245,7 +246,7 @@ export const WeekDayColumn = memo(function WeekDayColumn({
     }
     for (const t of dayTimed) {
       if (!isEventTask(t) && !t.completed) continue
-      const seg = { startTime: t.startTime!, endTime: t.endTime! }
+      const seg = planSegmentOnDay(t, key)
       merge(t.id, t.title, seg, (rec) =>
         isEventTask(t)
           ? { label: tr('weekCalendar.eventUnrecord'), uncheck: () => deleteTask(rec.id) }
@@ -306,7 +307,9 @@ export const WeekDayColumn = memo(function WeekDayColumn({
     return lane === 'log' && isFullAt(timeToMinutes(yToTime(getRelativeY(clientY, key)))) ? 'schedule' : lane
   }
   const planBlocks = [
-    ...dayTimed.filter((t) => !mergedPlanIds.has(t.id)).map((t) => ({ id: t.id, ...blockGeometry(t as TimeBlockTask, key, false) })),
+    ...dayTimed
+      .filter((t) => !mergedPlanIds.has(t.id))
+      .map((t) => ({ id: t.id, ...blockGeometry({ ...(t as TimeBlockTask), segment: planSegmentOnDay(t, key) }, key, false) })),
     ...dayHabitSlots
       .filter(({ slot }) => !mergedPlanIds.has(slot.id))
       .map(({ slot, seg }) => ({
@@ -556,7 +559,9 @@ export const WeekDayColumn = memo(function WeekDayColumn({
         if (mergedPlanIds.has(t.id)) return null
         // ✓ は「終わった」（#638）。To-Do はいつも出して完了。予定（バイト・授業）は始まってから出して記録にする（Google の予定と同じ）
         const event = isEventTask(t)
-        const seg = { startTime: t.startTime!, endTime: t.endTime! }
+        // 日をまたぐ予定（#799）は、この日にかかる区間だけ描く（始まった日は 24:00 まで、次の日は 0:00 から）
+        const seg = planSegmentOnDay(t, key)
+        const crosses = planCrossesDay(t)
         const record = planRecordOn(dayLogs, t.title, seg)
         // 日をまたぐ予定は列ごとに区間しか描いていないので ✓ は出さない（カードの「記録にする」で記録にする）
         const canCheck = event ? !!record || (hasStarted(seg.startTime) && (!t.endDate || t.endDate === key)) : true
@@ -564,14 +569,21 @@ export const WeekDayColumn = memo(function WeekDayColumn({
         return (
           <div className="group/slot" key={t.id} style={{ opacity: movingTaskId === t.id ? 0.3 : 1 }}>
             <TimeBlock
-              task={{ ...(t as TimeBlockTask), completed: done }}
-              onPointerDown={(e) =>
+              task={{ ...(t as TimeBlockTask), completed: done, segment: crosses ? seg : null }}
+              onPointerDown={(e) => {
+                // 日をまたぐ予定は列ごとに区間しか描いていないので、ドラッグでは動かさない（押すとカードで直せる。Google の予定と同じ）
+                if (crosses) {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  return
+                }
                 handleBlockPointerDown(e, t.id, key, t.startTime!, t.endTime!, gridRef.current, {
                   startTime: t.startTime!,
                   endTime: t.endTime!,
                   kind: 'todo',
                 })
-              }
+              }}
+              onTap={crosses ? () => openCard(t.id) : undefined}
               dayKey={key}
               onOpenDetail={() => openCard(t.id)}
               hStyle={planStyle(t.id)}
@@ -580,7 +592,7 @@ export const WeekDayColumn = memo(function WeekDayColumn({
             />
             {canCheck && (
               <SlotCheck
-                {...blockGeometry(t as TimeBlockTask, key, false)}
+                {...blockGeometry({ ...(t as TimeBlockTask), segment: crosses ? seg : null }, key, false)}
                 hStyle={planStyle(t.id)}
                 done={done}
                 label={
