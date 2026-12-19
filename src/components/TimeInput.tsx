@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { viewportBox } from '../lib/viewportFit'
-import { minutesToTime, pad2, toMinutes } from '../lib/clockTime'
+import { isPartialClockInput, minutesToTime, pad2, parseClockInput, toMinutes } from '../lib/clockTime'
+import { useTranslation } from 'react-i18next'
 import { formatDuration } from '../lib/timeGrid'
 import { isCancelEscape, isSubmitEnter } from '../lib/keyboard'
 import { zonedNow } from '../lib/timeZone'
@@ -51,37 +52,8 @@ function nearestOptionIndex(options: TimeOption[], target: string): number {
   return best
 }
 
-function normalizeTime(raw: string): string | null {
-  const trimmed = raw.trim()
-  if (!trimmed) return ''
-
-  if (/^\d{1,2}:\d{1,2}$/.test(trimmed)) {
-    const [hRaw, mRaw] = trimmed.split(':')
-    const h = Number(hRaw)
-    const m = Number(mRaw)
-    if (!Number.isFinite(h) || !Number.isFinite(m)) return null
-    if (h < 0 || h > 23 || m < 0 || m > 59) return null
-    return `${pad2(h)}:${pad2(m)}`
-  }
-
-  if (!/^\d{1,4}$/.test(trimmed)) return null
-  const digits = trimmed
-  let h = 0
-  let m = 0
-  if (digits.length <= 2) {
-    h = Number(digits)
-    m = 0
-  } else if (digits.length === 3) {
-    h = Number(digits.slice(0, 1))
-    m = Number(digits.slice(1))
-  } else {
-    h = Number(digits.slice(0, 2))
-    m = Number(digits.slice(2))
-  }
-  if (!Number.isFinite(h) || !Number.isFinite(m)) return null
-  if (h < 0 || h > 23 || m < 0 || m > 59) return null
-  return `${pad2(h)}:${pad2(m)}`
-}
+/** 打った文字 → `HH:MM`（読めなければ null、空は ''）。読む形は `parseClockInput` */
+const normalizeTime = parseClockInput
 
 /** 候補の高さの上限（max-h-64）と、画面の端・欄から空ける幅 */
 const LIST_MAX_HEIGHT = 256
@@ -141,8 +113,16 @@ export function TimeInput({
   durationFrom,
   overnight = false,
 }: TimeInputProps) {
+  const { t } = useTranslation()
   const [draft, setDraft] = useState('')
   const [open, setOpen] = useState(false)
+  /** 読めずに元の値へ戻した文字（少しの間、欄の下に知らせる） */
+  const [rejected, setRejected] = useState<string | null>(null)
+  useEffect(() => {
+    if (rejected === null) return
+    const id = window.setTimeout(() => setRejected(null), 3000)
+    return () => window.clearTimeout(id)
+  }, [rejected])
   // 候補はカード・シートの中に置くと切れ、今の行へ送るときにカードごとスクロールするので、画面に対して置く（`listPlacement`）
   const [listStyle, setListStyle] = useState<CSSProperties>({})
   const dropUp = listStyle.bottom !== undefined
@@ -218,9 +198,11 @@ export function TimeInput({
   const commitDraft = useCallback(() => {
     const normalized = normalizeTime(draft)
     if (normalized === null) {
+      setRejected(draft.trim())
       setDraft(value ?? '')
       return
     }
+    setRejected(null)
     onChange(normalized)
     setDraft(normalized)
   }, [draft, onChange, value])
@@ -281,6 +263,12 @@ export function TimeInput({
       const highlightedOption = options[highlightIndex]?.time
       const shouldPreferTypedValue = normalizedDraft !== null && normalizedDraft !== '' && normalizedDraft !== highlightedOption
 
+      // 読めない文字を打って Enter したら、ハイライトの行を選ばずに元の値へ戻して知らせる
+      if (normalizedDraft === null && draft.trim() !== (value ?? '')) {
+        commitDraft()
+        setOpen(false)
+        return
+      }
       if (shouldPreferTypedValue) {
         commitDraft()
         setOpen(false)
@@ -316,6 +304,8 @@ export function TimeInput({
     openList()
   }
 
+  const unreadable = open && draft.trim() !== '' && normalizeTime(draft) === null && !isPartialClockInput(draft)
+
   return (
     <div ref={rootRef} className="relative">
       <input
@@ -326,6 +316,7 @@ export function TimeInput({
         onChange={(e) => {
           const nextDraft = e.target.value
           setDraft(nextDraft)
+          setRejected(null)
           const typed = normalizeTime(nextDraft) ?? ''
           const idx = options.findIndex((o) => o.time === typed)
           // 候補から選んで閉じた後もフォーカスは欄に残る。閉じている間は value を見せるので、打ったら開き直して打った文字を見せる
@@ -353,7 +344,17 @@ export function TimeInput({
         aria-expanded={open}
         aria-activedescendant={open && highlightIndex >= 0 ? `${listId}-${highlightIndex}` : undefined}
         aria-autocomplete="list"
+        aria-invalid={unreadable || undefined}
       />
+      {rejected && !open && (
+        // 読めずに戻したことを欄の下に少しの間だけ知らせる（黙って戻さない）
+        <p
+          role="status"
+          className={`absolute left-0 top-full z-10 mt-1 whitespace-nowrap rounded-md px-2 py-1 text-xs shadow-sm ${FLOATING_SURFACE} text-red-600 dark:text-red-400`}
+        >
+          {t('timeInput.rejected', { text: rejected })}
+        </p>
+      )}
       {open &&
         !disabled &&
         createPortal(
@@ -366,6 +367,12 @@ export function TimeInput({
             className={`z-[95] animate-pop-in ${dropUp ? 'origin-bottom' : 'origin-top'} overflow-y-auto overscroll-contain rounded-md p-1 shadow-[0_8px_20px_rgba(0,0,0,0.16)] ${FLOATING_SURFACE}`}
             role="listbox"
           >
+            {unreadable && (
+              // 読めない文字を打っている間は、候補の頭に読める形を出す（Enter・離れたら元の値に戻す）
+              <p role="status" className="px-2 pb-1 pt-0.5 text-xs text-red-600 dark:text-red-400">
+                {t('timeInput.unreadable')}
+              </p>
+            )}
             {options.map(({ time: option, minutes }, idx) => {
               const active = idx === highlightIndex
               const selected = option === (value ?? '')

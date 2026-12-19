@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { addClockMinutes, clockOf, endAfterStartEdit, endWithinDay, minutesToTime, timeToMinutes, toMinutes } from './clockTime'
+import {
+  addClockMinutes,
+  clockOf,
+  endAfterStartEdit,
+  endWithinDay,
+  isPartialClockInput,
+  minutesToTime,
+  parseClockInput,
+  timeToMinutes,
+  toMinutes,
+} from './clockTime'
 
 describe('clockTime', () => {
   it('timeToMinutes は保存済みの HH:MM を分にし、欠けた分は 0 とみなす', () => {
@@ -52,5 +62,43 @@ describe('clockTime', () => {
     expect(endAfterStartEdit('23:00', '07:00', '23:30', 60, true)).toBe('07:30')
     expect(endAfterStartEdit('10:00', '10:00', '11:00', 45, true)).toBe('11:45')
     expect(endAfterStartEdit('10:00', '', '23:30', 60, true)).toBe('00:30')
+  })
+})
+
+describe('parseClockInput（時刻の欄に打った文字）', () => {
+  it.each([
+    ['9:07', '09:07'],
+    ['930', '09:30'],
+    ['2130', '21:30'],
+    ['21', '21:00'],
+    ['21.30', '21:30'],
+    ['9p', '21:00'],
+    ['9pm', '21:00'],
+    ['9 PM', '21:00'],
+    ['9:30pm', '21:30'],
+    ['930p', '21:30'],
+    ['9a', '09:00'],
+    ['12am', '00:00'],
+    ['12pm', '12:00'],
+    ['21時', '21:00'],
+    ['21時30分', '21:30'],
+    ['9時半', '09:30'],
+    ['午後9時', '21:00'],
+    ['午前9時半', '09:30'],
+    ['午前12時', '00:00'],
+    ['午後9:30', '21:30'],
+    ['２１：３０', '21:30'],
+    ['', ''],
+  ])('%s → %s', (raw, want) => {
+    expect(parseClockInput(raw)).toBe(want)
+  })
+
+  it.each(['25', '9:75', '13pm', '午後13時', 'abc', '9時間', 'p'])('%s は読めない', (raw) => {
+    expect(parseClockInput(raw)).toBeNull()
+  })
+
+  it('打っている途中の文字は、読めなくても知らせない', () => {
+    for (const s of ['9', '9:', '21.', '午後', '午', '21時', '21時3', '午後9時']) expect(isPartialClockInput(s)).toBe(true)
+    for (const s of ['abc', '9時間', 'x9']) expect(isPartialClockInput(s)).toBe(false)
   })
 })

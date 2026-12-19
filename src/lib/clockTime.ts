@@ -86,3 +86,58 @@ export function addClockMinutes(hhmm: string, deltaMinutes: number): string {
   const total = (((base + deltaMinutes) % 1440) + 1440) % 1440
   return minutesToTime(total)
 }
+
+/**
+ * 時刻の欄に打った文字 → `HH:MM`。空なら ''、読めなければ null。
+ * 読む形: 9:07・930・2130・21・21.30・9p・9pm・9:30 PM・9a・12am（0 時）・12pm（12 時）・21時・21時30分・9時半・午後9時・午前9時半。
+ * 全角の数字・記号も読む。12 時間制（am/pm・午前/午後）は 1〜12 時だけ
+ */
+export function parseClockInput(raw: string): string | null {
+  const s = raw.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, '')
+  if (!s) return ''
+  const make = (h: number, m: number): string | null =>
+    Number.isInteger(h) && Number.isInteger(m) && h >= 0 && h <= 23 && m >= 0 && m <= 59 ? `${pad2(h)}:${pad2(m)}` : null
+  const twelve = (h: number, m: number, pm: boolean): string | null => {
+    if (h < 1 || h > 12) return h === 0 && !pm ? make(0, m) : null
+    return make((h % 12) + (pm ? 12 : 0), m)
+  }
+
+  // 日本語: 午前/午後 + 9時 / 9時30分 / 9時半
+  const ja = /^(午前|午後)?(\d{1,2})時(?:(半)|(\d{1,2})分?)?$/.exec(s)
+  if (ja) {
+    const h = Number(ja[2])
+    const m = ja[3] ? 30 : ja[4] ? Number(ja[4]) : 0
+    return ja[1] ? twelve(h, m, ja[1] === '午後') : make(h, m)
+  }
+  // 午前9:30 のように時刻の前に午前/午後
+  const jaPrefix = /^(午前|午後)(\d{1,2})(?:[:.](\d{1,2}))?$/.exec(s)
+  if (jaPrefix) return twelve(Number(jaPrefix[2]), jaPrefix[3] ? Number(jaPrefix[3]) : 0, jaPrefix[1] === '午後')
+
+  // 英語: 9p / 9pm / 9:30pm / 930pm / 9a.m.
+  const en = /^(\d{1,4})(?:[:.](\d{1,2}))?(a|p)\.?(?:m\.?)?$/.exec(s)
+  if (en) {
+    const pm = en[3] === 'p'
+    if (en[2] !== undefined) return twelve(Number(en[1]), Number(en[2]), pm)
+    const d = en[1]!
+    if (d.length <= 2) return twelve(Number(d), 0, pm)
+    return twelve(Number(d.slice(0, d.length - 2)), Number(d.slice(-2)), pm)
+  }
+
+  // 24 時間制: 9:07 / 21.30
+  const colon = /^(\d{1,2})[:.](\d{1,2})$/.exec(s)
+  if (colon) return make(Number(colon[1]), Number(colon[2]))
+  // 数字だけ: 21 / 930 / 2130
+  if (/^\d{1,4}$/.test(s)) {
+    if (s.length <= 2) return make(Number(s), 0)
+    return make(Number(s.slice(0, s.length - 2)), Number(s.slice(-2)))
+  }
+  return null
+}
+
+/**
+ * 打っている途中の文字か（「9:」「午後」「9p」の手前など）。読めないことを、打ち終わる前から知らせないため
+ */
+export function isPartialClockInput(raw: string): boolean {
+  const s = raw.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, '')
+  return /^(午前|午後|午)?(\d{1,2}([:.]\d?|時(\d{0,2}|半)?)?)?$/.test(s)
+}

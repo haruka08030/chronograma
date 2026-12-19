@@ -1205,6 +1205,10 @@ export default {
     habit: '習慣',
     permanentConfirmHabit: 'この習慣を完全に削除しますか？この操作は取り消せません。',
   },
+  timeInput: {
+    unreadable: '時刻として読めません（例: 9:30・930・21時・午後9時・9pm）',
+    rejected: '「{{text}}」は時刻として読めないので、元に戻しました',
+  },
   dueDatePicker: {
     title: '締切を選択',
     prevMonth: '前の月',

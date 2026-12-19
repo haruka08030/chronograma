@@ -54,3 +54,39 @@ describe('TimeInput の候補', () => {
     expect(options.at(-1)).toHaveTextContent('22:15')
   })
 })
+
+describe('TimeInput の読み方', () => {
+  it('「9p」「午後9時」を読む', async () => {
+    const onChange = vi.fn()
+    render(<TimeInput value="15:00" onChange={onChange} ariaLabel="開始" />)
+    const input = screen.getByRole('combobox', { name: '開始' })
+    await userEvent.click(input)
+    await userEvent.clear(input)
+    await userEvent.type(input, '9p{Enter}')
+    expect(onChange).toHaveBeenLastCalledWith('21:00')
+  })
+
+  it('読めない文字は打っている間に知らせ、Enter で元に戻してそのことを出す（ハイライトの行を選ばない）', async () => {
+    const onChange = vi.fn()
+    render(<TimeInput value="15:00" onChange={onChange} ariaLabel="開始" />)
+    const input = screen.getByRole('combobox', { name: '開始' })
+    await userEvent.click(input)
+    await userEvent.clear(input)
+    await userEvent.type(input, 'abc')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('listbox')).toHaveTextContent(/Can't read this time/)
+    await userEvent.keyboard('{Enter}')
+    expect(onChange).not.toHaveBeenCalled()
+    expect(input).toHaveValue('15:00')
+    expect(screen.getByRole('status')).toHaveTextContent(/Couldn't read “abc”/)
+  })
+
+  it('打っている途中（「9:」）は知らせない', async () => {
+    render(<TimeInput value="15:00" onChange={vi.fn()} ariaLabel="開始" />)
+    const input = screen.getByRole('combobox', { name: '開始' })
+    await userEvent.click(input)
+    await userEvent.clear(input)
+    await userEvent.type(input, '9:')
+    expect(input).not.toHaveAttribute('aria-invalid')
+  })
+})

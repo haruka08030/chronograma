@@ -1247,6 +1247,10 @@ export default {
     habit: 'Habit',
     permanentConfirmHabit: 'Permanently delete this habit? This cannot be undone.',
   },
+  timeInput: {
+    unreadable: "Can't read this time (e.g. 9:30, 930, 21, 9pm)",
+    rejected: "Couldn't read “{{text}}” as a time, so it was put back",
+  },
   dueDatePicker: {
     title: 'Choose due date',
     prevMonth: 'Previous month',
