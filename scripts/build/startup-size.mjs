@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
-const LIMIT_GZIP_KB = 370
+// 起動時に描くタイムラインと時刻の欄が使う分（時刻・日付の読み取り、日をまたぐ予定の区間、#795〜#802）で 376 にした
+const LIMIT_GZIP_KB = 376
 
 const args = process.argv.slice(2)
 const outDir = args.find((a) => !a.startsWith('--')) ?? 'dist'
